@@ -33,6 +33,24 @@ own home app chooser, so the original XTRONS launcher stays installed and select
 ## 2026-12-21: no editing or video while driving is not enforced yet
 There is nothing to restrict in this version. An editing lock is needed with the editor.
 
+## 2026-12-21: pages and widgets stored with Room 2.8.5
+Room 2.8 (with KSP 2.3.16) was chosen over the newer Room 3 as the more established line. The schema
+is exported to `app/schemas` and committed, so migrations can be tested from version 1 onwards.
+Pages have no profile yet; Milestone 2 adds that with a migration.
+
+## 2026-12-21: bad saved data must not crash the home screen
+A crashing home app would crash again on every start. Unknown or misplaced widgets are left out but
+kept in the database. If the database cannot be read, the default page is shown with a notice and
+page changes are disabled; nothing is erased.
+
+## 2026-12-21: always start on the first page
+The device's Home button and the dock's Home both return to the first page. The last page is not
+remembered after a full restart. A startup page per profile comes in Milestone 2.
+
+## 2026-12-21: page management is not locked while driving
+There is no verified parked signal yet. The lock arrives with the widget editor and should cover
+page management too.
+
 ## Open: waiting time in Automatic profile mode
 One known phone does not prove that a second is not about to connect, so a strict reading waits
 for the whole timeout on every start. Proposal: show the last active profile while waiting, then

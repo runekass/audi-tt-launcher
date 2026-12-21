@@ -1,0 +1,70 @@
+package no.kasseth.ttlauncher.core.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class PageDao {
+    @Transaction
+    @Query("SELECT * FROM pages ORDER BY position, id")
+    abstract fun observePages(): Flow<List<PageWithWidgets>>
+
+    @Query("SELECT id FROM pages ORDER BY position, id")
+    protected abstract suspend fun orderedIds(): List<String>
+
+    @Insert
+    protected abstract suspend fun insertPage(page: PageEntity)
+
+    @Insert
+    protected abstract suspend fun insertWidgets(widgets: List<WidgetEntity>)
+
+    @Query("UPDATE pages SET name = :name WHERE id = :id")
+    abstract suspend fun rename(id: String, name: String)
+
+    @Query("UPDATE pages SET position = :position WHERE id = :id")
+    protected abstract suspend fun setPosition(id: String, position: Int)
+
+    @Query("DELETE FROM pages WHERE id = :id")
+    protected abstract suspend fun deleteById(id: String)
+
+    /** Creates the first page, unless there already are pages. */
+    @Transaction
+    open suspend fun insertIfEmpty(page: PageEntity, widgets: List<WidgetEntity>) {
+        if (orderedIds().isEmpty()) {
+            insertPage(page)
+            insertWidgets(widgets)
+        }
+    }
+
+    /** Adds [page] after the existing ones, whatever position it carries. */
+    @Transaction
+    open suspend fun append(page: PageEntity) {
+        val ids = orderedIds()
+        savePositions(ids)
+        insertPage(page.copy(position = ids.size))
+    }
+
+    /** Moves a page by [offset] places, stopping at either end. */
+    @Transaction
+    open suspend fun move(id: String, offset: Int) {
+        val ids = orderedIds().toMutableList()
+        val from = ids.indexOf(id)
+        if (from < 0) return
+        val to = (from + offset).coerceIn(ids.indices)
+        ids.add(to, ids.removeAt(from))
+        savePositions(ids)
+    }
+
+    /** Deletes a page and its widgets. The last remaining page is kept. */
+    @Transaction
+    open suspend fun deleteUnlessLast(id: String) {
+        if (orderedIds().size > 1) deleteById(id)
+    }
+
+    private suspend fun savePositions(ids: List<String>) {
+        ids.forEachIndexed { position, id -> setPosition(id, position) }
+    }
+}

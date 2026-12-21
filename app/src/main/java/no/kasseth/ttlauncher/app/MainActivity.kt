@@ -9,33 +9,49 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import no.kasseth.ttlauncher.R
-import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
-import no.kasseth.ttlauncher.feature.home.HomeScreen
-import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
+import no.kasseth.ttlauncher.feature.home.HomeViewModel
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 class MainActivity : ComponentActivity() {
 
+    private val homePresses = Channel<Unit>(Channel.CONFLATED)
+
+    private val viewModel: HomeViewModel by viewModels {
+        viewModelFactory {
+            initializer { HomeViewModel((application as LauncherApplication).pageRepository) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val homePressFlow = homePresses.receiveAsFlow()
         setContent {
             // A home screen has nothing behind it, so Back must not close it.
             BackHandler {}
             LauncherTheme {
-                HomeScreen(
-                    layout = DefaultHomeLayout,
-                    now = rememberCurrentTime(),
-                    onHome = {}, // Only one page exists so far.
+                LauncherApp(
+                    viewModel = viewModel,
+                    homePresses = homePressFlow,
                     onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
                     onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses.trySend(Unit)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

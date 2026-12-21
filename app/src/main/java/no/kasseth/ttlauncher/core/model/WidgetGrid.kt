@@ -21,6 +21,7 @@ data class GridRect(val col: Int, val row: Int, val colSpan: Int, val rowSpan: I
             row < other.row + other.rowSpan && other.row < row + rowSpan
 }
 
+/** Names are stored in the database: renaming one needs a migration. */
 enum class WidgetType { CLOCK, SAMPLE_RADIO, SAMPLE_SHORTCUT }
 
 data class WidgetInstance(val id: String, val type: WidgetType, val rect: GridRect)
@@ -42,8 +43,12 @@ data class PageLayout(val grid: GridSize, val widgets: List<WidgetInstance>) {
         rect.fitsIn(grid) && widgets.none { it.id != ignoringId && it.rect.overlaps(rect) }
 }
 
+data class Page(val id: String, val name: String, val layout: PageLayout)
+
+val DefaultGrid = GridSize(columns = 4, rows = 4)
+
 val DefaultHomeLayout = PageLayout(
-    grid = GridSize(columns = 4, rows = 4),
+    grid = DefaultGrid,
     widgets = listOf(
         WidgetInstance("default-clock", WidgetType.CLOCK, GridRect(col = 0, row = 0, colSpan = 2, rowSpan = 4)),
         WidgetInstance("default-radio", WidgetType.SAMPLE_RADIO, GridRect(col = 2, row = 0, colSpan = 2, rowSpan = 2)),

@@ -18,7 +18,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :app:lintDebug              # static checks
 ./gradlew :app:connectedDebugAndroidTest   # needs a running emulator or device
 ```
-The device tests uninstall the app when they finish. Do not run them on the head unit while
+The device tests erase saved pages and uninstall the app. With several emulators running, choose one
+by putting `ANDROID_SERIAL=emulator-5580` (or its number from `adb devices`) before the command. Do not run them on the head unit while
 TT Launcher is its home app.
 
 Start the emulator without Android Studio:
@@ -37,11 +38,12 @@ before making it the home app; it includes the way back to the original launcher
 | Feature | Status |
 |---|---|
 | Full-screen landscape home, status bar, dock | Working |
-| 4x4 widget grid with bounds and overlap rules | Working, fixed default layout |
+| Several home pages: swipe, add, rename, reorder, delete | Working, saved on the device |
+| 4x4 widget grid with bounds and overlap rules | Working; new pages are empty until the editor exists |
 | Clock widget | Working |
 | Radio and app shortcut widgets | Placeholders, labelled SAMPLE |
 | Selectable as home app | Declared; head unit untested |
-| Widget editing, saved layouts, more pages | Not started |
+| Widget editing | Not started |
 | Profiles, themes, radio, phone, vehicle, TPMS | Not started |
 
 ## Troubleshooting

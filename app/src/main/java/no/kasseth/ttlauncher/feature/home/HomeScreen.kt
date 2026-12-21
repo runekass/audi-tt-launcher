@@ -1,14 +1,17 @@
 package no.kasseth.ttlauncher.feature.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -16,55 +19,108 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import java.time.ZonedDateTime
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
-import no.kasseth.ttlauncher.core.model.PageLayout
+import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
 import no.kasseth.ttlauncher.feature.widgets.formatTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
+private val ScreenMargin = 16.dp
+
+/** [onManagePages] is null when pages cannot be changed. */
 @Composable
 fun HomeScreen(
-    layout: PageLayout,
+    pages: List<Page>,
+    pagerState: PagerState,
     now: ZonedDateTime,
     onHome: () -> Unit,
+    onManagePages: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onChooseHomeApp: () -> Unit,
+    notice: String? = null,
 ) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Column(
+        modifier = Modifier.safeDrawingPadding().padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        StatusBar(pages, pagerState.currentPage, notice, now)
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Padding inside the pager, so swipes that start at the screen edge also count.
+            contentPadding = PaddingValues(horizontal = ScreenMargin),
+            pageSpacing = ScreenMargin,
+            key = { index -> pages.getOrNull(index)?.id ?: index },
+        ) { index ->
+            pages.getOrNull(index)?.let { PageContent(it, now) }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.page_home), style = MaterialTheme.typography.titleLarge)
-                Text(formatTime(now), style = MaterialTheme.typography.titleLarge)
-            }
-            WidgetGridView(layout, Modifier.weight(1f).fillMaxWidth()) { instance, modifier ->
-                LauncherWidget(instance.type, now, modifier)
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DockButton(stringResource(R.string.dock_home), onHome, Modifier.weight(1f))
-                DockButton(stringResource(R.string.dock_settings), onOpenSettings, Modifier.weight(1f))
-                DockButton(stringResource(R.string.dock_home_app), onChooseHomeApp, Modifier.weight(1f))
-            }
+            LauncherButton(stringResource(R.string.dock_home), onHome, Modifier.weight(1f))
+            LauncherButton(
+                stringResource(R.string.dock_pages),
+                onClick = { onManagePages?.invoke() },
+                modifier = Modifier.weight(1f),
+                enabled = onManagePages != null,
+            )
+            LauncherButton(stringResource(R.string.dock_settings), onOpenSettings, Modifier.weight(1f))
+            LauncherButton(stringResource(R.string.dock_home_app), onChooseHomeApp, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun DockButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(72.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
+private fun StatusBar(pages: List<Page>, current: Int, notice: String?, now: ZonedDateTime) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+        Text(
+            pages.getOrNull(current)?.name.orEmpty(),
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (pages.size > 1) {
+            Text(
+                stringResource(R.string.page_position, current + 1, pages.size),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        Text(
+            notice.orEmpty(),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(formatTime(now), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+    }
+}
+
+@Composable
+private fun PageContent(page: Page, now: ZonedDateTime) {
+    if (page.layout.widgets.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                stringResource(R.string.page_empty),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    } else {
+        WidgetGridView(page.layout, Modifier.fillMaxSize()) { instance, modifier ->
+            LauncherWidget(instance.type, now, modifier)
         }
     }
 }
@@ -72,7 +128,10 @@ private fun DockButton(label: String, onClick: () -> Unit, modifier: Modifier = 
 @Preview(widthDp = 1024, heightDp = 600)
 @Composable
 private fun HomeScreenPreview() {
+    val pages = listOf(Page("1", "Home", DefaultHomeLayout), Page("2", "Music", DefaultHomeLayout))
     LauncherTheme {
-        HomeScreen(DefaultHomeLayout, ZonedDateTime.now(), {}, {}, {})
+        Surface(color = MaterialTheme.colorScheme.background) {
+            HomeScreen(pages, rememberPagerState { pages.size }, ZonedDateTime.now(), {}, {}, {}, {})
+        }
     }
 }
