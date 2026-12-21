@@ -1,0 +1,50 @@
+# TT Launcher
+
+Landscape Android home screen for an XTRONS IMHP94TTA head unit in a 2008 Audi TT (8J).
+The product baseline is [PROJECT_SPEC.md](PROJECT_SPEC.md). Progress is in [TASKS.md](TASKS.md).
+
+**Not tested on the head unit yet. Not release-ready.**
+
+## Open the project
+1. Start Android Studio and choose **Open**.
+2. Select this folder (the one containing `settings.gradle.kts`) and wait for Gradle sync.
+3. Choose the `TT_Headunit_API_34` emulator and press **Run**.
+
+## Command line
+```sh
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+./gradlew :app:assembleDebug          # APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testDebugUnitTest      # unit tests
+./gradlew :app:lintDebug              # static checks
+./gradlew :app:connectedDebugAndroidTest   # needs a running emulator or device
+```
+The device tests uninstall the app when they finish. Do not run them on the head unit while
+TT Launcher is its home app.
+
+Start the emulator without Android Studio:
+```sh
+~/Library/Android/sdk/emulator/emulator -avd TT_Headunit_API_34
+```
+
+## Install on a device
+```sh
+~/Library/Android/sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+Open **TT Launcher** from the app list first. Follow [HARDWARE_TESTS.md](HARDWARE_TESTS.md)
+before making it the home app; it includes the way back to the original launcher.
+
+## Feature status
+| Feature | Status |
+|---|---|
+| Full-screen landscape home, status bar, dock | Working |
+| 4x4 widget grid with bounds and overlap rules | Working, fixed default layout |
+| Clock widget | Working |
+| Radio and app shortcut widgets | Placeholders, labelled SAMPLE |
+| Selectable as home app | Declared; head unit untested |
+| Widget editing, saved layouts, more pages | Not started |
+| Profiles, themes, radio, phone, vehicle, TPMS | Not started |
+
+## Troubleshooting
+- **`JAVA_HOME` not set / no Java:** run the `export` line above.
+- **SDK location not found:** open the project once in Android Studio; it writes `local.properties`.
+- **Home always returns to the original launcher:** open Settings > Apps > Default apps > Home app.

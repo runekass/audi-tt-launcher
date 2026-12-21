@@ -1,0 +1,51 @@
+# Hardware tests: XTRONS IMHP94TTA
+
+Nothing has been tested on the head unit yet. Do these parked.
+On the Android 14 emulator, choosing TT Launcher as home app and returning to the original
+launcher by uninstalling both work. The XTRONS firmware may behave differently.
+
+## 1. Device details
+With USB or wireless debugging enabled, run from the Mac:
+```sh
+ADB=~/Library/Android/sdk/platform-tools/adb
+$ADB shell 'wm size; wm density; getprop ro.build.version.release; getprop ro.build.version.sdk; getprop ro.build.display.id; getprop ro.product.cpu.abi; grep MemTotal /proc/meminfo'
+$ADB shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+$ADB shell pm list packages
+```
+If debugging is unavailable, photograph the head unit's About screen.
+Do not commit serial numbers, Bluetooth addresses or phone names.
+
+| Item | Result |
+|---|---|
+| Resolution / density | |
+| Android version / API level | |
+| Firmware build | |
+| CPU type / memory | |
+| Original launcher package | |
+
+## 2. First run
+Android may show a one-time "Viewing full screen" tip. Tap **Got it**.
+
+| Check | Result |
+|---|---|
+| APK installs and opens from the app list | |
+| Landscape, full screen, nothing cut off | |
+| Text readable in daylight; dock easy to hit | |
+| Clock is right after ignition off and on | |
+
+## 3. Home app selection
+First write down the original launcher package from step 1.
+1. Tap **Home app** in the dock, or open Settings > Apps > Default apps > Home app.
+2. Select TT Launcher and press the head unit's Home button.
+3. Turn the ignition off and on, and note which launcher appears.
+
+**Way back:** choose the original launcher on the same screen. If that screen cannot be reached,
+run `adb uninstall no.kasseth.ttlauncher`; Android then falls back to the original launcher.
+Confirm that `adb` works before step 2.
+
+| Check | Result |
+|---|---|
+| Home app screen exists | |
+| TT Launcher can be selected | |
+| Choice survives ignition off and on | |
+| Original launcher can be restored | |
