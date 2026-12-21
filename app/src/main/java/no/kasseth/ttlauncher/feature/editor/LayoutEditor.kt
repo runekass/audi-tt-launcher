@@ -47,6 +47,12 @@ data class LayoutEditor(
         return push(layout.widgets.filterNot { it.id == id }).copy(selectedId = selectedId.takeIf { it != id })
     }
 
+    /** Replaces every widget on the page. */
+    fun replaceAll(widgets: List<WidgetInstance>): LayoutEditor {
+        if (widgets.any { !it.rect.fitsIn(layout.grid) }) return this
+        return push(widgets).copy(selectedId = null)
+    }
+
     /** Adds a widget in the first free spot and selects it. */
     fun add(id: String, type: WidgetType, config: WidgetConfig? = null): LayoutEditor {
         val rect = spotFor(type) ?: return this

@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.core.data.PageRepository
+import no.kasseth.ttlauncher.core.model.AppShortcutConfig
+import no.kasseth.ttlauncher.core.model.LayoutTemplate
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetConfig
 import no.kasseth.ttlauncher.core.model.WidgetType
@@ -71,10 +73,15 @@ class HomeViewModel(
     /** Emits when a change could not be saved. */
     val saveFailures: Flow<Unit> = failures.receiveAsFlow()
 
-    fun addPage(name: String) {
+    fun addPage(name: String, template: LayoutTemplate) {
         val profileId = activeProfile.value ?: return
-        save { repository.add(profileId, name) }
+        val widgets = template.widgets(::newId, ::installedApp)
+        save { repository.add(profileId, name, widgets) }
     }
+
+    private fun newId() = UUID.randomUUID().toString()
+
+    private fun installedApp(packageName: String) = apps.value?.find { it.packageName == packageName }?.toConfig()
 
     /** Ignores blank names. */
     fun renamePage(id: String, name: String) {
@@ -98,7 +105,13 @@ class HomeViewModel(
     fun edit(change: LayoutEditor.() -> LayoutEditor) = _editor.update { it?.change() }
 
     fun addWidget(type: WidgetType, config: WidgetConfig?) =
-        edit { add(UUID.randomUUID().toString(), type, config) }
+        edit { add(newId(), type, config) }
+
+    /** Replaces the page being edited. Its chosen apps move along, as far as there are shortcuts for them. */
+    fun applyTemplate(template: LayoutTemplate) = edit {
+        val chosen = layout.widgets.mapNotNull { it.config as? AppShortcutConfig }
+        replaceAll(template.widgets(::newId, ::installedApp, chosen))
+    }
 
     fun discardEditing() {
         _editor.value = null

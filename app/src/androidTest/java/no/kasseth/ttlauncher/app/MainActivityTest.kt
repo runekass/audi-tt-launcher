@@ -68,6 +68,12 @@ class MainActivityTest {
         compose.onNodeWithText("I am parked").performClick()
     }
 
+    private fun addEmptyPage() {
+        compose.onNodeWithText("Add page").performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Empty"))
+        compose.onNodeWithText("Empty").performClick()
+    }
+
     private fun widget(description: String) = compose.onNodeWithContentDescription(description)
 
     @Test
@@ -96,7 +102,7 @@ class MainActivityTest {
     @Test
     fun addedAndRenamedPageCanBeSwipedToAndSurvivesRecreation() {
         openWhenParked("Pages")
-        compose.onNodeWithText("Add page").performClick()
+        addEmptyPage()
         waitForText("Page 2")
         compose.onAllNodesWithText("Rename")[1].performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("Music")
@@ -119,7 +125,7 @@ class MainActivityTest {
     fun deletingAsksFirstAndBackCancels() {
         openWhenParked("Pages")
         compose.onNodeWithText("Delete").assertIsNotEnabled()
-        compose.onNodeWithText("Add page").performClick()
+        addEmptyPage()
         waitForText("Page 2")
 
         compose.onAllNodesWithText("Delete")[1].performClick()
@@ -223,7 +229,7 @@ class MainActivityTest {
     @Test
     fun profilesHaveTheirOwnPagesAndTheChoiceIsKept() {
         openWhenParked("Pages")
-        click("Add page")
+        addEmptyPage()
         waitForText("Page 2")
         click("Done")
         waitForText("1 of 2")
@@ -332,6 +338,35 @@ class MainActivityTest {
         waitForText("Startup")
         compose.onAllNodesWithText("Theme")[0].performClick()
         waitForSelected("Sport", 1)
+    }
+
+    @Test
+    fun layoutCanStartAPageAndReplaceOne() {
+        openWhenParked("Pages")
+        click("Add page")
+        Espresso.pressBack()
+        click("Add page")
+        click("Radio")
+        waitForText("Done")
+        waitForText("Radio")
+        click("Done")
+        waitForText("1 of 2")
+
+        openWhenParked("Edit")
+        click("Layouts")
+        click("Classic")
+        widget("Clock, column 1, row 1, size 2 by 3").assertIsDisplayed()
+        click("Undo")
+        widget("Clock, column 1, row 1, size 2 by 4").assertIsDisplayed()
+        click("Layouts")
+        click("Wide")
+        click("Save")
+        waitForText("Edit")
+        compose.activityRule.scenario.recreate()
+        waitForText("Edit")
+        openWhenParked("Edit")
+        widget("Clock, column 1, row 1, size 4 by 2").assertIsDisplayed()
+        widget("Radio (sample), column 1, row 3, size 2 by 2").assertIsDisplayed()
     }
 
     @OptIn(ExperimentalTestApi::class)

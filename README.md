@@ -48,6 +48,7 @@ before making it the home app; it includes the way back to the original launcher
 | Profiles with their own pages; startup modes Always ask and Last active | Working |
 | Automatic startup by connected phone | SIMULATED phones in debug builds only |
 | Themes per profile: Neutral, Sport, Elegance | Working |
+| Starter layouts for new and existing pages | Working |
 | Radio, phone, vehicle, TPMS | Not started |
 
 ## Troubleshooting

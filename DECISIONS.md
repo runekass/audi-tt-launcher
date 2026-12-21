@@ -99,6 +99,15 @@ Android backup should include them.
   Real daylight readability still has to be checked in the car.
 - The startup chooser uses the neutral theme until a profile is active.
 
+## 2026-12-21: starter layouts
+- Classic (Audi-inspired), Wide (Mercedes-inspired), Radio, Navigation, Entertainment and Empty (the spec's "Custom").
+- Offered when adding a page, and in the editor, where applying one can be undone and nothing is stored until Save.
+- A layout is copied into the page. Changing a layout in a later version never alters saved pages.
+- Shortcuts are filled with suggested apps only if installed (Google Maps, Waze, NRK Radio, Spotify,
+  YouTube Music). In the editor, apps already on the page take the shortcuts left over.
+- No video apps are suggested until the video hub has its driving restrictions.
+- The radio in them is still the labelled sample until Milestone 4.
+
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
 restarts when the ignition is off, the launcher may keep running and not ask or look for phones again.

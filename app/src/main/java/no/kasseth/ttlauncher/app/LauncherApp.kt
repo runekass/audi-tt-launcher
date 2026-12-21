@@ -135,6 +135,7 @@ fun LauncherApp(
                     onPlace = { id, rect -> viewModel.edit { place(id, rect) } },
                     onAdd = viewModel::addWidget,
                     onConfigure = { id, config -> viewModel.edit { configure(id, config) } },
+                    onTemplate = viewModel::applyTemplate,
                     onRemove = { viewModel.edit { remove(it) } },
                     onUndo = { viewModel.edit { undo() } },
                     onSave = viewModel::saveEditing,

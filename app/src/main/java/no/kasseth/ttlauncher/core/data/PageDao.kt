@@ -53,12 +53,13 @@ abstract class PageDao {
         }
     }
 
-    /** Adds [page] after the profile's existing ones, whatever position it carries. */
+    /** Adds [page] with [widgets] after the profile's existing ones, whatever position it carries. */
     @Transaction
-    open suspend fun append(page: PageEntity) {
+    open suspend fun append(page: PageEntity, widgets: List<WidgetEntity>) {
         val ids = orderedIds(page.profileId)
         savePositions(ids)
         insertPage(page.copy(position = ids.size))
+        insertWidgets(widgets)
     }
 
     /** Moves a page by [offset] places, stopping at either end. */

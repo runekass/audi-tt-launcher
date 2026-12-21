@@ -16,9 +16,12 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import no.kasseth.ttlauncher.core.data.PageRepository
+import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
+import no.kasseth.ttlauncher.core.model.LayoutTemplate
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.PageLayout
+import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.feature.apps.AppCatalog
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import org.junit.After
@@ -33,7 +36,11 @@ class HomeViewModelTest {
     private class FakeRepository(private val saved: Flow<List<Page>>) : PageRepository {
         val renames = mutableListOf<String>()
         override fun pages(profileId: String) = saved.map { pages -> pages.map { it.copy(name = "$profileId ${it.name}") } }
-        override suspend fun add(profileId: String, name: String) = throw IllegalStateException("disk full")
+        val added = mutableListOf<List<WidgetInstance>>()
+        override suspend fun add(profileId: String, name: String, widgets: List<WidgetInstance>) {
+            if (name == "fail") throw IllegalStateException("disk full")
+            added += widgets
+        }
         override suspend fun rename(id: String, name: String) { renames += name }
         override suspend fun move(id: String, offset: Int) = Unit
         override suspend fun delete(id: String) = Unit
@@ -92,7 +99,7 @@ class HomeViewModelTest {
     @Test
     fun `failed save is reported`() = runTest {
         val viewModel = viewModel(FakeRepository(flowOf(pages)))
-        viewModel.addPage("New")
+        viewModel.addPage("fail", LayoutTemplate.EMPTY)
         viewModel.saveFailures.first()
     }
 
@@ -137,6 +144,32 @@ class HomeViewModelTest {
         viewModel.discardEditing()
         assertNull(viewModel.editor.value)
         assertEquals(emptyList<PageLayout>(), repository.savedLayouts)
+    }
+
+    @Test
+    fun `new page gets the installed app its template suggests`() = runTest {
+        val waze = InstalledApp("com.waze", "com.waze.Main", "Waze")
+        val repository = FakeRepository(flowOf(pages))
+        val viewModel = viewModel(repository, flowOf(listOf(waze)))
+        backgroundScope.launch { viewModel.apps.collect {} }
+        viewModel.apps.first { it != null }
+        viewModel.addPage("Navigation", LayoutTemplate.NAVIGATION)
+        assertEquals(listOf(waze.toConfig()), repository.added.single().mapNotNull { it.config })
+    }
+
+    @Test
+    fun `template replaces the edited page but keeps its chosen app, and can be undone`() = runTest {
+        val viewModel = viewModel(FakeRepository(flowOf(pages)))
+        val app = AppShortcutConfig("a", "a.Main", "A")
+        viewModel.startEditing(pages[0])
+        viewModel.edit { configure("default-shortcut", app) }
+        val before = viewModel.editor.value!!.layout
+        viewModel.applyTemplate(LayoutTemplate.CLASSIC)
+        val after = viewModel.editor.value!!.layout
+        assertEquals(LayoutTemplate.CLASSIC.slots.map { it.rect }, after.widgets.map { it.rect })
+        assertEquals(listOf(app), after.widgets.mapNotNull { it.config })
+        viewModel.edit { undo() }
+        assertEquals(before, viewModel.editor.value!!.layout)
     }
 
     @Test

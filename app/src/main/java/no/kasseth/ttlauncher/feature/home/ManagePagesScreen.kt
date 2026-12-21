@@ -18,21 +18,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.core.model.LayoutTemplate
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.feature.editor.TemplatePicker
+import no.kasseth.ttlauncher.feature.editor.namesPage
+import no.kasseth.ttlauncher.feature.editor.title
 
 @Composable
 fun ManagePagesScreen(
     pages: List<Page>,
-    onAdd: (name: String) -> Unit,
+    onAdd: (name: String, template: LayoutTemplate) -> Unit,
     onRename: (id: String, name: String) -> Unit,
     onMove: (id: String, offset: Int) -> Unit,
     onDelete: (id: String) -> Unit,
     onDone: () -> Unit,
 ) {
+    var adding by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
     val renaming = pages.find { it.id == renamingId }
@@ -40,6 +46,7 @@ fun ManagePagesScreen(
 
     BackHandler {
         when {
+            adding -> adding = false
             renaming != null -> renamingId = null
             deleting != null -> deletingId = null
             else -> onDone()
@@ -51,6 +58,17 @@ fun ManagePagesScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when {
+            adding -> {
+                val numberedName = stringResource(R.string.page_default_name, pages.size + 1)
+                val resources = LocalResources.current
+                TemplatePicker(
+                    onPick = {
+                        onAdd(if (it.namesPage) resources.getString(it.title) else numberedName, it)
+                        adding = false
+                    },
+                    onCancel = { adding = false },
+                )
+            }
             renaming != null -> NameEditor(
                 name = renaming.name,
                 label = stringResource(R.string.page_name_label),
@@ -72,7 +90,7 @@ fun ManagePagesScreen(
             )
             else -> PageList(
                 pages = pages,
-                onAdd = onAdd,
+                onAdd = { adding = true },
                 onRename = { renamingId = it },
                 onMove = onMove,
                 onDelete = { deletingId = it },
@@ -85,13 +103,12 @@ fun ManagePagesScreen(
 @Composable
 private fun PageList(
     pages: List<Page>,
-    onAdd: (String) -> Unit,
+    onAdd: () -> Unit,
     onRename: (String) -> Unit,
     onMove: (String, Int) -> Unit,
     onDelete: (String) -> Unit,
     onDone: () -> Unit,
 ) {
-    val newPageName = stringResource(R.string.page_default_name, pages.size + 1)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -102,7 +119,7 @@ private fun PageList(
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.headlineMedium,
         )
-        LauncherButton(stringResource(R.string.pages_add), { onAdd(newPageName) })
+        LauncherButton(stringResource(R.string.pages_add), onAdd)
         LauncherButton(stringResource(R.string.pages_done), onDone)
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {

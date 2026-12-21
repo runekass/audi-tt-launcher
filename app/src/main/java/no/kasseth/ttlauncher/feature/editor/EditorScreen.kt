@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import java.time.ZonedDateTime
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.GridRect
+import no.kasseth.ttlauncher.core.model.LayoutTemplate
 import no.kasseth.ttlauncher.core.model.WidgetConfig
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.apps.AppPicker
@@ -30,7 +31,7 @@ import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.LauncherButton
 import no.kasseth.ttlauncher.feature.widgets.widgetName
 
-private enum class Panel { GRID, ADD, APP_FOR_NEW, APP_FOR_SELECTED, DISCARD }
+private enum class Panel { GRID, ADD, APP_FOR_NEW, APP_FOR_SELECTED, TEMPLATE, DISCARD }
 
 @Composable
 fun EditorScreen(
@@ -41,6 +42,7 @@ fun EditorScreen(
     onPlace: (String, GridRect) -> Unit,
     onAdd: (WidgetType, WidgetConfig?) -> Unit,
     onConfigure: (String, WidgetConfig) -> Unit,
+    onTemplate: (LayoutTemplate) -> Unit,
     onRemove: (String) -> Unit,
     onUndo: () -> Unit,
     onSave: () -> Unit,
@@ -73,6 +75,7 @@ fun EditorScreen(
                     if (selected?.type == WidgetType.APP_SHORTCUT) {
                         LauncherButton(stringResource(R.string.app_choose), { panel = Panel.APP_FOR_SELECTED })
                     }
+                    LauncherButton(stringResource(R.string.editor_layouts), { panel = Panel.TEMPLATE })
                     LauncherButton(stringResource(R.string.editor_add), { panel = Panel.ADD })
                     LauncherButton(
                         stringResource(R.string.editor_remove),
@@ -122,6 +125,13 @@ fun EditorScreen(
                 apps = apps,
                 onPick = {
                     selected?.let { widget -> onConfigure(widget.id, it.toConfig()) }
+                    panel = Panel.GRID
+                },
+                onCancel = { panel = Panel.GRID },
+            )
+            Panel.TEMPLATE -> TemplatePicker(
+                onPick = {
+                    onTemplate(it)
                     panel = Panel.GRID
                 },
                 onCancel = { panel = Panel.GRID },
