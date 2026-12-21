@@ -47,7 +47,8 @@ before making it the home app; it includes the way back to the original launcher
 | Widget editor: add, move, resize, remove, undo, save, cancel | Working; asks whether you are parked |
 | Profiles with their own pages; startup modes Always ask and Last active | Working |
 | Automatic startup by connected phone | SIMULATED phones in debug builds only |
-| Themes, radio, phone, vehicle, TPMS | Not started |
+| Themes per profile: Neutral, Sport, Elegance | Working |
+| Radio, phone, vehicle, TPMS | Not started |
 
 ## Troubleshooting
 - **`JAVA_HOME` not set / no Java:** run the `export` line above.

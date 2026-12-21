@@ -37,9 +37,9 @@ import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
-import no.kasseth.ttlauncher.feature.widgets.WidgetShape
 import no.kasseth.ttlauncher.feature.widgets.formatTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private val ScreenMargin = 16.dp
 
@@ -177,7 +177,7 @@ private fun PageContent(
             val click = if (instance.type == WidgetType.APP_SHORTCUT) {
                 val config = instance.config as? AppShortcutConfig
                 // Handles long press itself, because a clickable widget hides it from the page.
-                Modifier.clip(WidgetShape).combinedClickable(
+                Modifier.clip(LocalSkin.current.shape).combinedClickable(
                     onClick = { if (config != null) onOpenApp(config) else onEdit?.invoke() },
                     onLongClick = { onEdit?.invoke() },
                 )

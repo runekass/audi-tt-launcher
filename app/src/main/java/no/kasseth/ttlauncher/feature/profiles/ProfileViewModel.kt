@@ -29,6 +29,7 @@ import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.StartupMode
+import no.kasseth.ttlauncher.core.model.ThemeId
 
 const val MAX_PROFILE_NAME_LENGTH = 24
 
@@ -182,8 +183,8 @@ class ProfileViewModel(
 
     fun add(name: String) = save { repository.add(name) }
 
-    /** Copies the profile's pages, but not its phones. */
-    fun copy(id: String, name: String) = save { repository.add(name.take(MAX_PROFILE_NAME_LENGTH), copyPagesFrom = id) }
+    /** Copies the profile's pages and theme, but not its phones. */
+    fun copy(id: String, name: String) = save { repository.add(name.take(MAX_PROFILE_NAME_LENGTH), copyFrom = id) }
 
     /** Ignores blank names. */
     fun rename(id: String, name: String) {
@@ -197,6 +198,8 @@ class ProfileViewModel(
         if (_session.value.activeId == id) choose(GUEST_PROFILE_ID)
         save { repository.delete(id) }
     }
+
+    fun setTheme(id: String, theme: ThemeId) = save { repository.setTheme(id, theme) }
 
     /** A phone used for neither calls nor music no longer belongs to the profile. */
     fun setPhoneUse(profileId: String, phone: Phone, calls: Boolean, music: Boolean) = save {

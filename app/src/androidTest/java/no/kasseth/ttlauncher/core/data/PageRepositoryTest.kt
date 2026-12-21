@@ -11,6 +11,7 @@ import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.Phone
+import no.kasseth.ttlauncher.core.model.ThemeId
 import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
 import org.junit.After
@@ -148,10 +149,13 @@ class PageRepositoryTest {
         repository.add(FIRST_PROFILE_ID, "Music")
         val phone = LinkedPhone(Phone("x", "Phone X"))
         profiles.linkPhone(FIRST_PROFILE_ID, phone)
-        profiles.add("Copy", copyPagesFrom = FIRST_PROFILE_ID)
+        profiles.setTheme(FIRST_PROFILE_ID, ThemeId.SPORT)
+        profiles.add("Copy", copyFrom = FIRST_PROFILE_ID)
         val all = profiles.profiles.first()
         assertEquals(listOf("Driver", "Copy", "Guest"), all.map { it.name })
         assertEquals(listOf(listOf(phone), emptyList(), emptyList()), all.map { it.phones })
+
+        assertEquals(listOf(ThemeId.SPORT, ThemeId.SPORT, ThemeId.NEUTRAL), all.map { it.theme })
 
         val original = pages()
         val copy = pages(all[1].id)

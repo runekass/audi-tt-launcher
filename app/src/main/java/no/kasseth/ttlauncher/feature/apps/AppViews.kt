@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.feature.home.LauncherButton
+import no.kasseth.ttlauncher.ui.theme.Tile
 
 /** Loads icons. Shows none by default, which keeps previews working. */
 val LocalAppIcons = staticCompositionLocalOf<suspend (InstalledApp) -> ImageBitmap?> { { null } }
@@ -136,12 +135,7 @@ fun AppPicker(apps: List<InstalledApp>?, onPick: (InstalledApp) -> Unit, onCance
 
 @Composable
 private fun AppRow(app: InstalledApp, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(80.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
+    Tile(onClick = onClick, modifier = Modifier.fillMaxWidth().height(80.dp)) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),

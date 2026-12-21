@@ -51,4 +51,11 @@ val Migration3To4 = object : Migration(3, 4) {
     }
 }
 
-val AllMigrations = arrayOf<Migration>(Migration1To2, Migration2To3, Migration3To4)
+/** Gives every profile a theme, starting with the look they already had. */
+val Migration4To5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE profiles ADD COLUMN theme TEXT NOT NULL DEFAULT 'NEUTRAL'")
+    }
+}
+
+val AllMigrations = arrayOf<Migration>(Migration1To2, Migration2To3, Migration3To4, Migration4To5)

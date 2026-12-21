@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,8 +43,8 @@ import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.home.GridMetrics
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
 import no.kasseth.ttlauncher.feature.widgets.widgetName
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
-private val CellShape = RoundedCornerShape(20.dp)
 
 /** Moves by whole cells, staying inside [grid]. */
 fun GridRect.movedBy(cols: Int, rows: Int, grid: GridSize) = copy(
@@ -77,7 +76,7 @@ fun EditorGrid(
                 Box(
                     Modifier
                         .place(GridRect(col, row, 1, 1), metrics)
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), CellShape),
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), LocalSkin.current.shape),
                 )
             }
         }
@@ -162,7 +161,7 @@ private fun EditableWidget(
     ) {
         LauncherWidget(widget, now, apps, Modifier.fillMaxSize().alpha(if (target != null) 0.6f else 1f))
         if (selected) {
-            Box(Modifier.fillMaxSize().border(3.dp, MaterialTheme.colorScheme.primary, CellShape))
+            Box(Modifier.fillMaxSize().border(3.dp, MaterialTheme.colorScheme.tertiary, LocalSkin.current.shape))
             ResizeHandle(
                 description = stringResource(R.string.editor_resize, name),
                 modifier = Modifier
@@ -187,26 +186,26 @@ private fun EditableWidget(
 
     if (target != null) {
         val fits = layout.canPlace(target, ignoringId = widget.id)
-        val color = if (fits) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+        val color = if (fits) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
         Box(
             Modifier
                 .zIndex(2f)
                 .place(target, metrics)
-                .background(color.copy(alpha = if (fits) 0.15f else 0.4f), CellShape)
-                .border(4.dp, color, CellShape),
+                .background(color.copy(alpha = if (fits) 0.15f else 0.4f), LocalSkin.current.shape)
+                .border(4.dp, color, LocalSkin.current.shape),
         )
     }
 }
 
 @Composable
 private fun ResizeHandle(description: String, modifier: Modifier) {
-    val color = MaterialTheme.colorScheme.onPrimary
+    val color = MaterialTheme.colorScheme.onTertiary
     Canvas(
         modifier
             .size(56.dp)
             // Its own node; otherwise it would be merged into the widget around it.
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .background(MaterialTheme.colorScheme.primary, CellShape),
+            .background(MaterialTheme.colorScheme.tertiary, LocalSkin.current.shape),
     ) {
         val near = size.width * 0.32f
         val far = size.width * 0.68f

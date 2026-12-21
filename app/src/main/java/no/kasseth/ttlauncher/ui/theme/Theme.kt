@@ -1,25 +1,31 @@
 package no.kasseth.ttlauncher.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import no.kasseth.ttlauncher.core.model.ThemeId
 
-/** Neutral skin. Audi- and Mercedes-inspired skins come in Milestone 3. */
-private val NeutralColors = darkColorScheme(
-    primary = Color(0xFFFFB4A2),
-    onPrimary = Color(0xFF2B0A03),
-    // Clearly different from primary: the editor uses the two to show whether a widget fits.
-    error = Color(0xFFFF3B30),
-    background = Color.Black,
-    onBackground = Color.White,
-    surface = Color(0xFF17191C),
-    onSurface = Color.White,
-    onSurfaceVariant = Color(0xFFC9CDD2),
-    outline = Color(0xFF8A9097),
-)
+/** The skin in use, for what [MaterialTheme] does not cover. */
+val LocalSkin = staticCompositionLocalOf { NeutralSkin }
 
 @Composable
-fun LauncherTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = NeutralColors, content = content)
+fun LauncherTheme(theme: ThemeId = ThemeId.NEUTRAL, content: @Composable () -> Unit) {
+    val skin = theme.skin
+    val typography = remember(skin) { Typography().withFont(skin) }
+    CompositionLocalProvider(LocalSkin provides skin) {
+        MaterialTheme(colorScheme = skin.colors, typography = typography, content = content)
+    }
 }
+
+/** Covers the styles the launcher uses. */
+private fun Typography.withFont(skin: Skin) = copy(
+    headlineMedium = headlineMedium.copy(fontFamily = skin.font),
+    headlineSmall = headlineSmall.copy(fontFamily = skin.font),
+    titleLarge = titleLarge.copy(fontFamily = skin.font),
+    titleMedium = titleMedium.copy(fontFamily = skin.font),
+    bodyLarge = bodyLarge.copy(fontFamily = skin.font),
+    labelLarge = labelLarge.copy(fontFamily = skin.font),
+)

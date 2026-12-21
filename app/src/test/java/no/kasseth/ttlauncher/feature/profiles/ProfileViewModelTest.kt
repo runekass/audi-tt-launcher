@@ -23,6 +23,7 @@ import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.StartupMode
+import no.kasseth.ttlauncher.core.model.ThemeId
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,9 +34,10 @@ import org.junit.Test
 class ProfileViewModelTest {
     private class FakeProfiles(override val profiles: Flow<List<Profile>>) : ProfileRepository {
         val deleted = mutableListOf<String>()
-        override suspend fun add(name: String, copyPagesFrom: String?) = throw IOException("disk full")
+        override suspend fun add(name: String, copyFrom: String?) = throw IOException("disk full")
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) { deleted += id }
+        override suspend fun setTheme(id: String, theme: ThemeId) = Unit
         val linked = mutableListOf<LinkedPhone>()
         val unlinked = mutableListOf<String>()
         override suspend fun linkPhone(profileId: String, phone: LinkedPhone) { linked += phone }

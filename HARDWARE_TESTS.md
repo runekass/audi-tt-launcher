@@ -63,6 +63,7 @@ Install the new APK over the old one; do not uninstall first, since that erases 
 | Switching profile shows that profile's pages | |
 | With **Always ask**: chooser appears after a short ignition off/on (1 minute) | |
 | With **Always ask**: chooser appears after a long ignition off (overnight) | |
+| Each theme is readable in sunlight and not too bright at night | |
 
 ## 5. Bluetooth calls and music
 Use the original XTRONS Bluetooth app. Photograph its screens, with phone names covered.

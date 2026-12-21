@@ -2,6 +2,7 @@ package no.kasseth.ttlauncher.app
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -17,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -28,6 +30,7 @@ import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.core.model.ThemeId
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.apps.find
 import no.kasseth.ttlauncher.feature.editor.EditorScreen
@@ -44,6 +47,8 @@ import no.kasseth.ttlauncher.feature.profiles.SimulatedPhones
 import no.kasseth.ttlauncher.feature.profiles.StartupPhase
 import no.kasseth.ttlauncher.feature.profiles.StartupScreen
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
+import no.kasseth.ttlauncher.ui.theme.LauncherTheme
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP
@@ -66,167 +71,176 @@ fun LauncherApp(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        val session by profileViewModel.session.collectAsStateWithLifecycle()
-        val profiles = profileViewModel.profiles.collectAsStateWithLifecycle().value.orEmpty()
-        val connected by profileViewModel.connectedProfiles.collectAsStateWithLifecycle()
-        val simulatedDelays = profileViewModel.simulatedDelays?.collectAsStateWithLifecycle()?.value
-        val simulated = simulatedDelays != null
+    val session by profileViewModel.session.collectAsStateWithLifecycle()
+    val profiles = profileViewModel.profiles.collectAsStateWithLifecycle().value.orEmpty()
+    val activeProfile = profiles.find { it.id == session.activeId }
 
-        val state by viewModel.uiState.collectAsStateWithLifecycle()
-        val loadFailed = state == HomeUiState.LoadFailed
-        val pages = when (val current = state) {
-            HomeUiState.Loading -> null
-            HomeUiState.LoadFailed -> listOf(Page("fallback", stringResource(R.string.page_home), DefaultHomeLayout))
-            is HomeUiState.Ready -> current.pages.takeIf { current.profileId == session.activeId }
-        }
+    LauncherTheme(activeProfile?.theme ?: ThemeId.NEUTRAL) {
+        Surface(
+            modifier = Modifier.fillMaxSize().background(LocalSkin.current.screen),
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ) {
+            val connected by profileViewModel.connectedProfiles.collectAsStateWithLifecycle()
+            val simulatedDelays = profileViewModel.simulatedDelays?.collectAsStateWithLifecycle()?.value
+            val simulated = simulatedDelays != null
 
-        val editor by viewModel.editor.collectAsStateWithLifecycle()
-        var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
-        // Each profile starts on its first page.
-        val pagerState = key(session.activeId) { rememberPagerState { pages.orEmpty().size } }
-        val scope = rememberCoroutineScope()
-        val goHome = { destination = Destination.HOME }
-
-        LaunchedEffect(homePresses, pagerState) {
-            homePresses.collect {
-                goHome()
-                viewModel.discardEditing()
-                pagerState.scrollToPage(0)
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val loadFailed = state == HomeUiState.LoadFailed
+            val pages = when (val current = state) {
+                HomeUiState.Loading -> null
+                HomeUiState.LoadFailed -> listOf(Page("fallback", stringResource(R.string.page_home), DefaultHomeLayout))
+                is HomeUiState.Ready -> current.pages.takeIf { current.profileId == session.activeId }
             }
-        }
 
-        val busy = destination != Destination.HOME || editor != null
-        LaunchedEffect(busy) {
-            // The profile must not change while the user is changing something.
-            if (busy) profileViewModel.stopWaiting()
-        }
+            val editor by viewModel.editor.collectAsStateWithLifecycle()
+            var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
+            // Each profile starts on its first page.
+            val pagerState = key(session.activeId) { rememberPagerState { pages.orEmpty().size } }
+            val scope = rememberCoroutineScope()
+            val goHome = { destination = Destination.HOME }
 
-        val apps by viewModel.apps.collectAsStateWithLifecycle()
-        val now = rememberCurrentTime()
-        val editing = editor
+            LaunchedEffect(homePresses, pagerState) {
+                homePresses.collect {
+                    goHome()
+                    viewModel.discardEditing()
+                    pagerState.scrollToPage(0)
+                }
+            }
 
-        when {
-            session.phase == StartupPhase.LOADING -> Unit
-            session.phase == StartupPhase.CHOOSING -> ProfileChooser(
-                profiles = profiles,
-                activeId = null,
-                connected = connected,
-                simulated = simulated,
-                onChoose = profileViewModel::choose,
-            )
-            editing != null -> EditorScreen(
-                editor = editing,
-                apps = apps,
-                now = now,
-                onSelect = { viewModel.edit { select(it) } },
-                onPlace = { id, rect -> viewModel.edit { place(id, rect) } },
-                onAdd = viewModel::addWidget,
-                onConfigure = { id, config -> viewModel.edit { configure(id, config) } },
-                onRemove = { viewModel.edit { remove(it) } },
-                onUndo = { viewModel.edit { undo() } },
-                onSave = viewModel::saveEditing,
-                onClose = viewModel::discardEditing,
-            )
-            destination == Destination.PROFILES -> {
-                BackHandler(onBack = goHome)
-                ProfileChooser(
+            val busy = destination != Destination.HOME || editor != null
+            LaunchedEffect(busy) {
+                // The profile must not change while the user is changing something.
+                if (busy) profileViewModel.stopWaiting()
+            }
+
+            val apps by viewModel.apps.collectAsStateWithLifecycle()
+            val now = rememberCurrentTime()
+            val editing = editor
+
+            when {
+                session.phase == StartupPhase.LOADING -> Unit
+                session.phase == StartupPhase.CHOOSING -> ProfileChooser(
                     profiles = profiles,
-                    activeId = session.activeId,
+                    activeId = null,
                     connected = connected,
                     simulated = simulated,
-                    onChoose = {
-                        profileViewModel.choose(it)
-                        goHome()
+                    onChoose = profileViewModel::choose,
+                )
+                editing != null -> EditorScreen(
+                    editor = editing,
+                    apps = apps,
+                    now = now,
+                    onSelect = { viewModel.edit { select(it) } },
+                    onPlace = { id, rect -> viewModel.edit { place(id, rect) } },
+                    onAdd = viewModel::addWidget,
+                    onConfigure = { id, config -> viewModel.edit { configure(id, config) } },
+                    onRemove = { viewModel.edit { remove(it) } },
+                    onUndo = { viewModel.edit { undo() } },
+                    onSave = viewModel::saveEditing,
+                    onClose = viewModel::discardEditing,
+                )
+                destination == Destination.PROFILES -> {
+                    BackHandler(onBack = goHome)
+                    ProfileChooser(
+                        profiles = profiles,
+                        activeId = session.activeId,
+                        connected = connected,
+                        simulated = simulated,
+                        onChoose = {
+                            profileViewModel.choose(it)
+                            goHome()
+                        },
+                        onManage = { destination = Destination.CONFIRM_PROFILES },
+                        onCancel = goHome,
+                    )
+                }
+                destination == Destination.MANAGE_PROFILES -> ManageProfilesScreen(
+                    profiles = profiles,
+                    knownPhones = profileViewModel.knownPhones,
+                    simulated = simulated,
+                    onAdd = profileViewModel::add,
+                    onCopy = profileViewModel::copy,
+                    onRename = profileViewModel::rename,
+                    onDelete = profileViewModel::delete,
+                    onSetPhoneUse = profileViewModel::setPhoneUse,
+                    onSetTheme = profileViewModel::setTheme,
+                    onStartup = { destination = Destination.STARTUP },
+                    onDone = { destination = Destination.PROFILES },
+                )
+                destination == Destination.STARTUP -> StartupScreen(
+                    settings = profileViewModel.settings.collectAsStateWithLifecycle().value,
+                    automaticAvailable = profileViewModel.automaticAvailable,
+                    simulated = simulatedDelays?.let {
+                        SimulatedPhones(profileViewModel.knownPhones, it, profileViewModel::setSimulatedDelay)
                     },
-                    onManage = { destination = Destination.CONFIRM_PROFILES },
+                    onMode = profileViewModel::setStartupMode,
+                    onTimeout = profileViewModel::setDiscoveryTimeout,
+                    onRunStartup = {
+                        goHome()
+                        profileViewModel.startUp()
+                    },
+                    onDone = { destination = Destination.MANAGE_PROFILES },
+                )
+                pages == null -> Unit
+                loadFailed || destination == Destination.HOME -> {
+                    val offer by profileViewModel.offer.collectAsStateWithLifecycle()
+                    HomeScreen(
+                        profileName = activeProfile?.name.orEmpty(),
+                        pages = pages,
+                        pagerState = pagerState,
+                        apps = apps,
+                        now = now,
+                        onOpenApp = { onOpenApp(apps?.find(it), it) },
+                        onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
+                        onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed },
+                        onManagePages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed },
+                        onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
+                        onOpenSettings = onOpenSettings,
+                        onChooseHomeApp = onChooseHomeApp,
+                        notice = when {
+                            loadFailed -> stringResource(R.string.pages_load_failed)
+                            session.phase != StartupPhase.WAITING -> null
+                            simulated -> stringResource(R.string.startup_waiting_simulated)
+                            else -> stringResource(R.string.startup_waiting)
+                        },
+                        banner = if (offer.isEmpty()) {
+                            null
+                        } else {
+                            {
+                                ProfileOffer(
+                                    offered = offer,
+                                    simulated = simulated,
+                                    onSwitch = profileViewModel::choose,
+                                    onChoose = { destination = Destination.PROFILES },
+                                    onDismiss = profileViewModel::dismissOffer,
+                                )
+                            }
+                        },
+                    )
+                }
+                destination == Destination.PAGES -> ManagePagesScreen(
+                    pages = pages,
+                    onAdd = viewModel::addPage,
+                    onRename = viewModel::renamePage,
+                    onMove = viewModel::movePage,
+                    onDelete = viewModel::deletePage,
+                    onDone = goHome,
+                )
+                else -> ConfirmParked(
+                    onConfirm = {
+                        when (destination) {
+                            Destination.CONFIRM_PAGES -> destination = Destination.PAGES
+                            Destination.CONFIRM_PROFILES -> destination = Destination.MANAGE_PROFILES
+                            else -> {
+                                goHome()
+                                pages.getOrNull(pagerState.currentPage)?.let(viewModel::startEditing)
+                            }
+                        }
+                    },
                     onCancel = goHome,
                 )
             }
-            destination == Destination.MANAGE_PROFILES -> ManageProfilesScreen(
-                profiles = profiles,
-                knownPhones = profileViewModel.knownPhones,
-                simulated = simulated,
-                onAdd = profileViewModel::add,
-                onCopy = profileViewModel::copy,
-                onRename = profileViewModel::rename,
-                onDelete = profileViewModel::delete,
-                onSetPhoneUse = profileViewModel::setPhoneUse,
-                onStartup = { destination = Destination.STARTUP },
-                onDone = { destination = Destination.PROFILES },
-            )
-            destination == Destination.STARTUP -> StartupScreen(
-                settings = profileViewModel.settings.collectAsStateWithLifecycle().value,
-                automaticAvailable = profileViewModel.automaticAvailable,
-                simulated = simulatedDelays?.let {
-                    SimulatedPhones(profileViewModel.knownPhones, it, profileViewModel::setSimulatedDelay)
-                },
-                onMode = profileViewModel::setStartupMode,
-                onTimeout = profileViewModel::setDiscoveryTimeout,
-                onRunStartup = {
-                    goHome()
-                    profileViewModel.startUp()
-                },
-                onDone = { destination = Destination.MANAGE_PROFILES },
-            )
-            pages == null -> Unit
-            loadFailed || destination == Destination.HOME -> {
-                val offer by profileViewModel.offer.collectAsStateWithLifecycle()
-                HomeScreen(
-                    profileName = profiles.find { it.id == session.activeId }?.name.orEmpty(),
-                    pages = pages,
-                    pagerState = pagerState,
-                    apps = apps,
-                    now = now,
-                    onOpenApp = { onOpenApp(apps?.find(it), it) },
-                    onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
-                    onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed },
-                    onManagePages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed },
-                    onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
-                    onOpenSettings = onOpenSettings,
-                    onChooseHomeApp = onChooseHomeApp,
-                    notice = when {
-                        loadFailed -> stringResource(R.string.pages_load_failed)
-                        session.phase != StartupPhase.WAITING -> null
-                        simulated -> stringResource(R.string.startup_waiting_simulated)
-                        else -> stringResource(R.string.startup_waiting)
-                    },
-                    banner = if (offer.isEmpty()) {
-                        null
-                    } else {
-                        {
-                            ProfileOffer(
-                                offered = offer,
-                                simulated = simulated,
-                                onSwitch = profileViewModel::choose,
-                                onChoose = { destination = Destination.PROFILES },
-                                onDismiss = profileViewModel::dismissOffer,
-                            )
-                        }
-                    },
-                )
-            }
-            destination == Destination.PAGES -> ManagePagesScreen(
-                pages = pages,
-                onAdd = viewModel::addPage,
-                onRename = viewModel::renamePage,
-                onMove = viewModel::movePage,
-                onDelete = viewModel::deletePage,
-                onDone = goHome,
-            )
-            else -> ConfirmParked(
-                onConfirm = {
-                    when (destination) {
-                        Destination.CONFIRM_PAGES -> destination = Destination.PAGES
-                        Destination.CONFIRM_PROFILES -> destination = Destination.MANAGE_PROFILES
-                        else -> {
-                            goHome()
-                            pages.getOrNull(pagerState.currentPage)?.let(viewModel::startEditing)
-                        }
-                    }
-                },
-                onCancel = goHome,
-            )
         }
     }
 }

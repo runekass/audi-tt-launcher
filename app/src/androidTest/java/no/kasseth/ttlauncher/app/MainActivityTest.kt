@@ -314,6 +314,26 @@ class MainActivityTest {
         waitForSelected("Music", 1)
     }
 
+    @Test
+    fun themeBelongsToTheProfileAndIsKept() {
+        manageProfiles()
+        compose.onAllNodesWithText("Theme")[0].performClick()
+        waitForSelected("Neutral", 1)
+        click("Sport")
+        waitForSelected("Sport", 1)
+        waitForSelected("Neutral", 0)
+        click("Done")
+        compose.onAllNodesWithText("Theme")[1].performClick()
+        waitForText("Theme for Guest")
+        waitForSelected("Neutral", 1)
+        click("Done")
+
+        compose.activityRule.scenario.recreate()
+        waitForText("Startup")
+        compose.onAllNodesWithText("Theme")[0].performClick()
+        waitForSelected("Sport", 1)
+    }
+
     @OptIn(ExperimentalTestApi::class)
     private fun waitForScrollable() = compose.waitUntilAtLeastOneExists(hasScrollToNodeAction(), 10_000)
 }

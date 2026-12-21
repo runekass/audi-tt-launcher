@@ -32,7 +32,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO widgets VALUES ('c', 'p', 'CLOCK', 0, 0, 2, 2)")
             db.execSQL("INSERT INTO widgets VALUES ('s', 'p', 'SAMPLE_SHORTCUT', 2, 0, 1, 1)")
         }
-        helper.runMigrationsAndValidate(fileName, 4, true, *AllMigrations).close()
+        helper.runMigrationsAndValidate(fileName, 5, true, *AllMigrations).close()
         assertUpgraded()
     }
 
@@ -44,20 +44,24 @@ class MigrationTest {
             db.execSQL("INSERT INTO widgets VALUES ('c', 'p', 'CLOCK', 0, 0, 2, 2, NULL)")
             db.execSQL("INSERT INTO widgets VALUES ('s', 'p', 'APP_SHORTCUT', 2, 0, 1, 1, NULL)")
         }
-        helper.runMigrationsAndValidate(fileName, 4, true, *AllMigrations).close()
+        helper.runMigrationsAndValidate(fileName, 5, true, *AllMigrations).close()
         assertUpgraded()
     }
 
     @Test
-    fun version3PhonesAreUsedForCallsAndMusic() {
+    fun version3PhonesAreUsedForBothAndProfilesGetTheNeutralTheme() {
         helper.createDatabase(fileName, 3).use { db ->
             db.execSQL("INSERT INTO profiles VALUES ('driver', 'Driver', 0, 0)")
             db.execSQL("INSERT INTO profile_phones VALUES ('driver', 'x', 'Phone X')")
         }
-        helper.runMigrationsAndValidate(fileName, 4, true, *AllMigrations).use { db ->
+        helper.runMigrationsAndValidate(fileName, 5, true, *AllMigrations).use { db ->
             db.query("SELECT phoneId, calls, music FROM profile_phones").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(listOf("x", "1", "1"), (0..2).map(it::getString))
+            }
+            db.query("SELECT theme FROM profiles").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("NEUTRAL", it.getString(0))
             }
         }
     }

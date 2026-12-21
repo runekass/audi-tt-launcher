@@ -24,11 +24,12 @@ import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.Phone
 import no.kasseth.ttlauncher.core.model.Profile
+import no.kasseth.ttlauncher.core.model.ThemeId
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.LauncherButton
 import no.kasseth.ttlauncher.feature.home.NameEditor
 
-private enum class Task { RENAME, DELETE, PHONES }
+private enum class Task { RENAME, DELETE, PHONES, THEME }
 
 /** [knownPhones] is empty if phones cannot be detected. */
 @Composable
@@ -41,6 +42,7 @@ fun ManageProfilesScreen(
     onRename: (id: String, name: String) -> Unit,
     onDelete: (id: String) -> Unit,
     onSetPhoneUse: (profileId: String, phone: Phone, calls: Boolean, music: Boolean) -> Unit,
+    onSetTheme: (id: String, theme: ThemeId) -> Unit,
     onStartup: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -85,6 +87,12 @@ fun ManageProfilesScreen(
                 knownPhones = knownPhones,
                 simulated = simulated,
                 onSetUse = { phone, calls, music -> onSetPhoneUse(profile.id, phone, calls, music) },
+                onDone = finishTask,
+            )
+            Task.THEME -> ThemePicker(
+                profileName = profile!!.name,
+                current = profile.theme,
+                onPick = { onSetTheme(profile.id, it) },
                 onDone = finishTask,
             )
             null -> ProfileList(profiles, knownPhones.isNotEmpty(), onAdd, onCopy, start, onStartup, onDone)
@@ -137,6 +145,9 @@ private fun ProfileList(
                     if (canLinkPhones) {
                         LauncherButton(stringResource(R.string.profile_phones), { onTask(Task.PHONES, profile.id) })
                     }
+                }
+                LauncherButton(stringResource(R.string.profile_theme), { onTask(Task.THEME, profile.id) })
+                if (!profile.isGuest) {
                     LauncherButton(stringResource(R.string.page_rename), { onTask(Task.RENAME, profile.id) })
                     LauncherButton(stringResource(R.string.page_delete), { onTask(Task.DELETE, profile.id) })
                 }

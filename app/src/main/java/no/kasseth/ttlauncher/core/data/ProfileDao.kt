@@ -30,6 +30,12 @@ abstract class ProfileDao {
     @Query("UPDATE profiles SET name = :name WHERE id = :id AND isGuest = 0")
     abstract suspend fun rename(id: String, name: String)
 
+    @Query("UPDATE profiles SET theme = :theme WHERE id = :id")
+    abstract suspend fun setTheme(id: String, theme: String)
+
+    @Query("SELECT theme FROM profiles WHERE id = :id")
+    protected abstract suspend fun themeOf(id: String): String?
+
     /** Also deletes the profile's pages, widgets and phone links. */
     @Query("DELETE FROM profiles WHERE id = :id AND isGuest = 0")
     abstract suspend fun delete(id: String)
@@ -58,11 +64,12 @@ abstract class ProfileDao {
         insertIfMissing(guest)
     }
 
-    /** Adds [profile] after the existing ones, with copies of [copyPagesFrom]'s pages if given. Phones are not copied. */
+    /** Adds [profile] after the existing ones, with the theme and copies of the pages of [copyFrom] if given. Phones are not copied. */
     @Transaction
-    open suspend fun append(profile: ProfileEntity, copyPagesFrom: String?) {
-        insert(profile.copy(position = nextPosition()))
-        val copies = copyPagesFrom?.let { pagesOf(it) }.orEmpty().map { source ->
+    open suspend fun append(profile: ProfileEntity, copyFrom: String?) {
+        val theme = copyFrom?.let { themeOf(it) } ?: profile.theme
+        insert(profile.copy(position = nextPosition(), theme = theme))
+        val copies = copyFrom?.let { pagesOf(it) }.orEmpty().map { source ->
             val page = source.page.copy(id = newId(), profileId = profile.id)
             PageWithWidgets(page, source.widgets.map { it.copy(id = newId(), pageId = page.id) })
         }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.feature.home.LauncherButton
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
+import no.kasseth.ttlauncher.ui.theme.Tile
 
 /**
  * Profiles with a phone [connected] come first. [onCancel] and [onManage] are null at startup,
@@ -81,13 +82,7 @@ fun ProfileChooser(
 
 @Composable
 private fun ProfileCard(profile: Profile, detail: String?, highlighted: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(120.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = if (highlighted) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
-    ) {
+    Tile(onClick = onClick, modifier = Modifier.fillMaxWidth().height(120.dp), highlighted = highlighted) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
@@ -124,7 +119,7 @@ fun ProfileOffer(
     val message = if (only != null) stringResource(R.string.offer_one, only.name) else stringResource(R.string.offer_several)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = LocalSkin.current.shape,
         color = MaterialTheme.colorScheme.background,
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
     ) {

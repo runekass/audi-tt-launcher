@@ -11,12 +11,16 @@ data class LinkedPhone(val phone: Phone, val calls: Boolean = true, val music: B
     val id: String get() = phone.id
 }
 
+/** Names are stored in the database: renaming one resets the profiles that use it. */
+enum class ThemeId { NEUTRAL, SPORT, ELEGANCE }
+
 /** The guest profile always exists and has no phones. */
 data class Profile(
     val id: String,
     val name: String,
     val isGuest: Boolean = false,
     val phones: List<LinkedPhone> = emptyList(),
+    val theme: ThemeId = ThemeId.NEUTRAL,
 )
 
 /** Names are stored in the settings: renaming one loses the user's choice. */

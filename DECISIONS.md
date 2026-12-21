@@ -91,6 +91,14 @@ They stand in until Milestone 5 shows what the head unit allows, and are labelle
 they appear. Phone identifiers must never be logged. Before real ones are stored, decide whether
 Android backup should include them.
 
+## 2026-12-21: themes, database version 5
+- Neutral, Sport (Audi-inspired) and Elegance (Mercedes-inspired). No logos, trademarks or copied artwork.
+- A theme sets colours, corners, background and lettering only. It never changes widgets or layout.
+- Each profile, Guest included, has its own theme. Copying a profile copies it.
+- Unit tests require strong contrast on every background, because the screen is read in daylight.
+  Real daylight readability still has to be checked in the car.
+- The startup chooser uses the neutral theme until a profile is active.
+
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
 restarts when the ignition is off, the launcher may keep running and not ask or look for phones again.

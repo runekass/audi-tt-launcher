@@ -9,6 +9,7 @@ import androidx.room.Relation
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
 import no.kasseth.ttlauncher.core.model.Profile
+import no.kasseth.ttlauncher.core.model.ThemeId
 
 @Entity(tableName = "profiles")
 data class ProfileEntity(
@@ -16,6 +17,7 @@ data class ProfileEntity(
     val name: String,
     val position: Int,
     val isGuest: Boolean,
+    @ColumnInfo(defaultValue = "NEUTRAL") val theme: String = ThemeId.NEUTRAL.name,
 )
 
 /** A phone can belong to several profiles, and a profile can have several phones. */
@@ -50,4 +52,5 @@ fun ProfileWithPhones.toProfile() = Profile(
     isGuest = profile.isGuest,
     phones = phones.filter { it.calls || it.music }
         .map { LinkedPhone(Phone(it.phoneId, it.phoneName), it.calls, it.music) }.sortedBy { it.phone.name },
+    theme = ThemeId.entries.find { it.name == profile.theme } ?: ThemeId.NEUTRAL,
 )

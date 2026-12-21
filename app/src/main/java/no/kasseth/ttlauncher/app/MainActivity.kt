@@ -25,7 +25,6 @@ import no.kasseth.ttlauncher.feature.apps.LocalAppIcons
 import no.kasseth.ttlauncher.feature.apps.appIntent
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
 import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
-import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -54,17 +53,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             // A home screen has nothing behind it, so Back must not close it.
             BackHandler {}
-            LauncherTheme {
-                CompositionLocalProvider(LocalAppIcons provides launcher.appCatalog::icon) {
-                    LauncherApp(
-                        viewModel = viewModel,
-                        profileViewModel = profileViewModel,
-                        homePresses = homePressFlow,
-                        onOpenApp = ::openApp,
-                        onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
-                        onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
-                    )
-                }
+            CompositionLocalProvider(LocalAppIcons provides launcher.appCatalog::icon) {
+                LauncherApp(
+                    viewModel = viewModel,
+                    profileViewModel = profileViewModel,
+                    homePresses = homePressFlow,
+                    onOpenApp = ::openApp,
+                    onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
+                    onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
+                )
             }
         }
     }

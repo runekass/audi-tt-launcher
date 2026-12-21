@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,8 +28,8 @@ import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.apps.AppShortcutWidget
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
-
-val WidgetShape = RoundedCornerShape(20.dp)
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
+import no.kasseth.ttlauncher.ui.theme.Tile
 
 /** [apps] is null while loading. */
 @Composable
@@ -42,7 +39,7 @@ fun LauncherWidget(
     apps: List<InstalledApp>?,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier, shape = WidgetShape, color = MaterialTheme.colorScheme.surface) {
+    Tile(modifier = modifier) {
         when (widget.type) {
             WidgetType.CLOCK -> ClockWidget(now)
             WidgetType.SAMPLE_RADIO ->
@@ -89,7 +86,11 @@ private fun ClockWidget(now: ZonedDateTime) {
             BasicText(
                 formatTime(now),
                 modifier = Modifier.weight(1f, fill = false),
-                style = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Light),
+                style = TextStyle(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = LocalSkin.current.clockWeight,
+                    fontFamily = LocalSkin.current.font,
+                ),
                 maxLines = 1,
                 softWrap = false,
                 autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 88.sp, stepSize = 2.sp),

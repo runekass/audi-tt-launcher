@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Profile
+import no.kasseth.ttlauncher.core.model.ThemeId
 
 /** Also used by [Migration2To3], so these must not change. */
 const val FIRST_PROFILE_ID = "driver"
@@ -16,12 +17,13 @@ interface ProfileRepository {
     /** Profiles in display order. Always includes the guest profile. */
     val profiles: Flow<List<Profile>>
 
-    /** The new profile gets copies of [copyPagesFrom]'s pages, or the standard page if null. */
-    suspend fun add(name: String, copyPagesFrom: String? = null)
+    /** The new profile gets the theme and copies of the pages of [copyFrom], or the standard ones if null. */
+    suspend fun add(name: String, copyFrom: String? = null)
 
     /** Has no effect on the guest profile; neither has [delete]. */
     suspend fun rename(id: String, name: String)
     suspend fun delete(id: String)
+    suspend fun setTheme(id: String, theme: ThemeId)
 
     /** Links the phone, or updates what it is used for. */
     suspend fun linkPhone(profileId: String, phone: LinkedPhone)
@@ -42,11 +44,12 @@ class RoomProfileRepository(
         emitAll(dao.observeProfiles().map { profiles -> profiles.map { it.toProfile() } })
     }
 
-    override suspend fun add(name: String, copyPagesFrom: String?) =
-        dao.append(ProfileEntity(UUID.randomUUID().toString(), name, position = 0, isGuest = false), copyPagesFrom)
+    override suspend fun add(name: String, copyFrom: String?) =
+        dao.append(ProfileEntity(UUID.randomUUID().toString(), name, position = 0, isGuest = false), copyFrom)
 
     override suspend fun rename(id: String, name: String) = dao.rename(id, name)
     override suspend fun delete(id: String) = dao.delete(id)
+    override suspend fun setTheme(id: String, theme: ThemeId) = dao.setTheme(id, theme.name)
 
     override suspend fun linkPhone(profileId: String, phone: LinkedPhone) =
         dao.linkPhone(ProfilePhoneEntity(profileId, phone.id, phone.phone.name, phone.calls, phone.music))
