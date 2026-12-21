@@ -6,6 +6,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
 import no.kasseth.ttlauncher.core.model.Profile
@@ -41,16 +42,35 @@ data class ProfilePhoneEntity(
     @ColumnInfo(defaultValue = "1") val music: Boolean,
 )
 
-data class ProfileWithPhones(
+/** The user's choice to show or hide an app in a hub. No row means the app follows its own category. */
+@Entity(
+    tableName = "profile_hub_apps",
+    primaryKeys = ["profileId", "hub", "packageName"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class ProfileHubAppEntity(val profileId: String, val hub: String, val packageName: String, val shown: Boolean)
+
+data class ProfileWithDetails(
     @Embedded val profile: ProfileEntity,
     @Relation(parentColumn = "id", entityColumn = "profileId") val phones: List<ProfilePhoneEntity>,
+    @Relation(parentColumn = "id", entityColumn = "profileId") val hubApps: List<ProfileHubAppEntity>,
 )
 
-fun ProfileWithPhones.toProfile() = Profile(
+fun ProfileWithDetails.toProfile() = Profile(
     id = profile.id,
     name = profile.name,
     isGuest = profile.isGuest,
     phones = phones.filter { it.calls || it.music }
         .map { LinkedPhone(Phone(it.phoneId, it.phoneName), it.calls, it.music) }.sortedBy { it.phone.name },
     theme = ThemeId.entries.find { it.name == profile.theme } ?: ThemeId.NEUTRAL,
+    hubChoices = AppHub.entries.associateWith { hub ->
+        hubApps.filter { it.hub == hub.name }.associate { it.packageName to it.shown }
+    }.filterValues { it.isNotEmpty() },
 )

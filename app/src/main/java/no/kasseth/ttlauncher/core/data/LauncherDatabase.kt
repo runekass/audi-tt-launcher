@@ -5,8 +5,14 @@ import androidx.room.RoomDatabase
 
 /** Any change to the entities needs a higher version, a migration and a migration test. */
 @Database(
-    entities = [ProfileEntity::class, ProfilePhoneEntity::class, PageEntity::class, WidgetEntity::class],
-    version = 5,
+    entities = [
+        ProfileEntity::class,
+        ProfilePhoneEntity::class,
+        ProfileHubAppEntity::class,
+        PageEntity::class,
+        WidgetEntity::class,
+    ],
+    version = 6,
     exportSchema = true,
 )
 abstract class LauncherDatabase : RoomDatabase() {

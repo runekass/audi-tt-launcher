@@ -13,7 +13,7 @@ abstract class ProfileDao {
     /** The guest profile comes last. */
     @Transaction
     @Query("SELECT * FROM profiles ORDER BY isGuest, position, id")
-    abstract fun observeProfiles(): Flow<List<ProfileWithPhones>>
+    abstract fun observeProfiles(): Flow<List<ProfileWithDetails>>
 
     @Query("SELECT COUNT(*) FROM profiles")
     protected abstract suspend fun count(): Int
@@ -47,6 +47,12 @@ abstract class ProfileDao {
     @Query("DELETE FROM profile_phones WHERE profileId = :profileId AND phoneId = :phoneId")
     abstract suspend fun unlinkPhone(profileId: String, phoneId: String)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun setHubApps(choices: List<ProfileHubAppEntity>)
+
+    @Query("SELECT * FROM profile_hub_apps WHERE profileId = :profileId")
+    protected abstract suspend fun hubAppsOf(profileId: String): List<ProfileHubAppEntity>
+
     @Transaction
     @Query("SELECT * FROM pages WHERE profileId = :profileId")
     protected abstract suspend fun pagesOf(profileId: String): List<PageWithWidgets>
@@ -64,7 +70,7 @@ abstract class ProfileDao {
         insertIfMissing(guest)
     }
 
-    /** Adds [profile] after the existing ones, with the theme and copies of the pages of [copyFrom] if given. Phones are not copied. */
+    /** Adds [profile] after the existing ones. Pages, theme and hub apps are copied from [copyFrom] if given; phones are not. */
     @Transaction
     open suspend fun append(profile: ProfileEntity, copyFrom: String?) {
         val theme = copyFrom?.let { themeOf(it) } ?: profile.theme
@@ -75,6 +81,7 @@ abstract class ProfileDao {
         }
         insertPages(copies.map { it.page })
         insertWidgets(copies.flatMap { it.widgets })
+        if (copyFrom != null) setHubApps(hubAppsOf(copyFrom).map { it.copy(profileId = profile.id) })
     }
 
     private fun newId() = UUID.randomUUID().toString()

@@ -30,9 +30,6 @@ editor and saved layouts share the same rules. Code loading saved data must hand
 The app declares the HOME role but does not ask to become default. The dock opens Android's
 own home app chooser, so the original XTRONS launcher stays installed and selectable.
 
-## 2026-12-21: no video restriction yet
-There is no video in this version. Restrictions are needed with the video hub in Milestone 3.
-
 ## 2026-12-21: pages and widgets stored with Room 2.8.5
 Room 2.8 (with KSP 2.3.16) was chosen over the newer Room 3 as the more established line. The schema
 is exported to `app/schemas` and committed, so migrations can be tested from version 1 onwards.
@@ -107,6 +104,17 @@ Android backup should include them.
   YouTube Music). In the editor, apps already on the page take the shortcuts left over.
 - No video apps are suggested until the video hub has its driving restrictions.
 - The radio in them is still the labelled sample until Milestone 4.
+
+## 2026-12-21: Apps screen with Navigation and Video, database version 6
+- Apps are sorted by a short list of well-known apps, then by the category an app declares. Each profile can
+  add or remove apps, and copying a profile copies those choices.
+- Without Google Play, the Play Store button explains how to install apps instead.
+- Home app moved from the dock to Settings, to make room for Apps.
+
+## 2026-12-21: video asks "I am parked" every time
+Agreed with Rune. Applies to video apps opened from the Apps screen, on every tab. It is a reminder and cannot
+stop video while driving. App shortcuts on home pages open directly, without the question.
+Replace it if Milestone 6 finds a reliable parked signal. The unit's own video restriction must stay on.
 
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than

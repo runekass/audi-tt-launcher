@@ -36,10 +36,12 @@ Android may show a one-time "Viewing full screen" tip. Tap **Got it**.
 | Clock is right after ignition off and on | |
 | Shortcut opens an ordinary app (for example Maps) | |
 | XTRONS radio, Bluetooth and settings apps appear in **Choose app** and open | |
+| **Apps > Play Store** opens the store, or explains that it is missing | |
+| **Apps > Video** lists the video apps, and each one asks before opening | |
 
 ## 3. Home app selection
 First write down the original launcher package from step 1.
-1. Tap **Home app** in the dock, or open Settings > Apps > Default apps > Home app.
+1. Tap **Settings > Home app** in the launcher, or open Settings > Apps > Default apps > Home app.
 2. Select TT Launcher and press the head unit's Home button.
 3. Turn the ignition off and on, and note which launcher appears.
 

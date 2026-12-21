@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.ThemeId
@@ -17,13 +18,16 @@ interface ProfileRepository {
     /** Profiles in display order. Always includes the guest profile. */
     val profiles: Flow<List<Profile>>
 
-    /** The new profile gets the theme and copies of the pages of [copyFrom], or the standard ones if null. */
+    /** The new profile gets copies of the pages, theme and hub apps of [copyFrom], or the standard ones if null. */
     suspend fun add(name: String, copyFrom: String? = null)
 
     /** Has no effect on the guest profile; neither has [delete]. */
     suspend fun rename(id: String, name: String)
     suspend fun delete(id: String)
     suspend fun setTheme(id: String, theme: ThemeId)
+
+    /** Shows or hides an app in a hub, whatever its own category. */
+    suspend fun setInHub(profileId: String, hub: AppHub, packageName: String, shown: Boolean)
 
     /** Links the phone, or updates what it is used for. */
     suspend fun linkPhone(profileId: String, phone: LinkedPhone)
@@ -50,6 +54,9 @@ class RoomProfileRepository(
     override suspend fun rename(id: String, name: String) = dao.rename(id, name)
     override suspend fun delete(id: String) = dao.delete(id)
     override suspend fun setTheme(id: String, theme: ThemeId) = dao.setTheme(id, theme.name)
+
+    override suspend fun setInHub(profileId: String, hub: AppHub, packageName: String, shown: Boolean) =
+        dao.setHubApps(listOf(ProfileHubAppEntity(profileId, hub.name, packageName, shown)))
 
     override suspend fun linkPhone(profileId: String, phone: LinkedPhone) =
         dao.linkPhone(ProfilePhoneEntity(profileId, phone.id, phone.phone.name, phone.calls, phone.music))

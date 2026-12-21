@@ -49,6 +49,7 @@ before making it the home app; it includes the way back to the original launcher
 | Automatic startup by connected phone | SIMULATED phones in debug builds only |
 | Themes per profile: Neutral, Sport, Elegance | Working |
 | Starter layouts for new and existing pages | Working |
+| Apps screen: all apps, navigation, video, Play Store | Working; video asks whether you are parked |
 | Radio, phone, vehicle, TPMS | Not started |
 
 ## Troubleshooting

@@ -56,11 +56,11 @@ fun HomeScreen(
     now: ZonedDateTime,
     onOpenApp: (AppShortcutConfig) -> Unit,
     onHome: () -> Unit,
+    onApps: () -> Unit,
     onEdit: (() -> Unit)?,
     onManagePages: (() -> Unit)?,
     onProfiles: (() -> Unit)?,
-    onOpenSettings: () -> Unit,
-    onChooseHomeApp: () -> Unit,
+    onSettings: () -> Unit,
     notice: String? = null,
     banner: (@Composable () -> Unit)? = null,
 ) {
@@ -92,6 +92,7 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LauncherButton(stringResource(R.string.dock_home), onHome, Modifier.weight(1f))
+            LauncherButton(stringResource(R.string.dock_apps), onApps, Modifier.weight(1f))
             LauncherButton(
                 stringResource(R.string.dock_edit),
                 onClick = { onEdit?.invoke() },
@@ -110,8 +111,7 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f),
                 enabled = onProfiles != null,
             )
-            LauncherButton(stringResource(R.string.dock_settings), onOpenSettings, Modifier.weight(1f))
-            LauncherButton(stringResource(R.string.dock_home_app), onChooseHomeApp, Modifier.weight(1f))
+            LauncherButton(stringResource(R.string.dock_settings), onSettings, Modifier.weight(1f))
         }
     }
 }

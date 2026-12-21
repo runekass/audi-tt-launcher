@@ -24,6 +24,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import no.kasseth.ttlauncher.core.data.GUEST_PROFILE_ID
 import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.data.SettingsRepository
+import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.GlobalSettings
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
@@ -183,7 +184,7 @@ class ProfileViewModel(
 
     fun add(name: String) = save { repository.add(name) }
 
-    /** Copies the profile's pages and theme, but not its phones. */
+    /** Copies the profile's pages, theme and hub apps, but not its phones. */
     fun copy(id: String, name: String) = save { repository.add(name.take(MAX_PROFILE_NAME_LENGTH), copyFrom = id) }
 
     /** Ignores blank names. */
@@ -200,6 +201,9 @@ class ProfileViewModel(
     }
 
     fun setTheme(id: String, theme: ThemeId) = save { repository.setTheme(id, theme) }
+
+    fun setInHub(profileId: String, hub: AppHub, packageName: String, shown: Boolean) =
+        save { repository.setInHub(profileId, hub, packageName, shown) }
 
     /** A phone used for neither calls nor music no longer belongs to the profile. */
     fun setPhoneUse(profileId: String, phone: Phone, calls: Boolean, music: Boolean) = save {

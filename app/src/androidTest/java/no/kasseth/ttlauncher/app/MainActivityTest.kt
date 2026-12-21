@@ -81,7 +81,11 @@ class MainActivityTest {
         assertEquals(Configuration.ORIENTATION_LANDSCAPE, compose.activity.resources.configuration.orientation)
         compose.onAllNodesWithText("SAMPLE").assertCountEquals(1)
         compose.onNodeWithText("Settings").assertIsDisplayed().assertHasClickAction()
+        click("Settings")
+        compose.onNodeWithText("Android settings").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithText("Home app").assertIsDisplayed().assertHasClickAction()
+        click("Close")
+        waitForText("Edit")
     }
 
     @Test
@@ -367,6 +371,33 @@ class MainActivityTest {
         openWhenParked("Edit")
         widget("Clock, column 1, row 1, size 4 by 2").assertIsDisplayed()
         widget("Radio (sample), column 1, row 3, size 2 by 2").assertIsDisplayed()
+    }
+
+    /** Uses the emulator's Settings app as a stand-in for a video app. */
+    @Test
+    fun appAddedToVideoAsksWhetherParkedFromEveryTab() {
+        click("Apps")
+        waitForScrollable()
+        click("Video")
+        click("Choose apps")
+        click("I am parked")
+        waitForText("Apps under Video")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Settings"))
+        click("Settings")
+        waitForSelected("Settings", 1)
+        click("Done")
+
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Settings"))
+        click("Settings")
+        compose.onNodeWithText("Only watch video while parked.").assertIsDisplayed()
+        click("Cancel")
+        click("All apps")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Settings"))
+        click("Settings")
+        compose.onNodeWithText("Only watch video while parked.").assertIsDisplayed()
+        Espresso.pressBack()
+        click("Close")
+        waitForText("Edit")
     }
 
     @OptIn(ExperimentalTestApi::class)

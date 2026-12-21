@@ -58,4 +58,16 @@ val Migration4To5 = object : Migration(4, 5) {
     }
 }
 
-val AllMigrations = arrayOf<Migration>(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
+/** Adds each profile's choice of navigation and video apps. */
+val Migration5To6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE profile_hub_apps (profileId TEXT NOT NULL, hub TEXT NOT NULL, packageName TEXT NOT NULL, " +
+                "shown INTEGER NOT NULL, PRIMARY KEY(profileId, hub, packageName), " +
+                "FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+    }
+}
+
+val AllMigrations =
+    arrayOf<Migration>(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)

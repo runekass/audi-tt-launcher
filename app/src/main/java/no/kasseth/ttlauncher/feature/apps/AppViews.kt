@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -116,26 +118,42 @@ fun AppPicker(apps: List<InstalledApp>?, onPick: (InstalledApp) -> Unit, onCance
             Text(stringResource(R.string.app_choose), style = MaterialTheme.typography.headlineMedium)
             LauncherButton(stringResource(R.string.action_cancel), onCancel)
         }
-        if (apps.isNullOrEmpty()) {
-            Text(
-                stringResource(if (apps == null) R.string.apps_loading else R.string.apps_none),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 280.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(apps, key = { it.key }) { app -> AppRow(app) { onPick(app) } }
-            }
+        AppGrid(apps, onPick)
+    }
+}
+
+/** [apps] is null while loading. With [isChosen], each app shows whether it is chosen. */
+@Composable
+fun AppGrid(
+    apps: List<InstalledApp>?,
+    onClick: (InstalledApp) -> Unit,
+    emptyText: String = stringResource(R.string.apps_none),
+    isChosen: ((InstalledApp) -> Boolean)? = null,
+) {
+    if (apps.isNullOrEmpty()) {
+        Text(
+            if (apps == null) stringResource(R.string.apps_loading) else emptyText,
+            style = MaterialTheme.typography.titleLarge,
+        )
+    } else {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 280.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(apps, key = { it.key }) { app -> AppRow(app, isChosen?.invoke(app)) { onClick(app) } }
         }
     }
 }
 
 @Composable
-private fun AppRow(app: InstalledApp, onClick: () -> Unit) {
-    Tile(onClick = onClick, modifier = Modifier.fillMaxWidth().height(80.dp)) {
+private fun AppRow(app: InstalledApp, chosen: Boolean?, onClick: () -> Unit) {
+    Tile(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(80.dp)
+            .then(if (chosen != null) Modifier.semantics { selected = chosen } else Modifier),
+        highlighted = chosen == true,
+    ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),

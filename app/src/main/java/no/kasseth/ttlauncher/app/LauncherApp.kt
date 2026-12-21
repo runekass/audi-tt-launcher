@@ -31,6 +31,7 @@ import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.ThemeId
+import no.kasseth.ttlauncher.feature.apps.AppsScreen
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.apps.find
 import no.kasseth.ttlauncher.feature.editor.EditorScreen
@@ -39,6 +40,7 @@ import no.kasseth.ttlauncher.feature.home.HomeScreen
 import no.kasseth.ttlauncher.feature.home.HomeUiState
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
 import no.kasseth.ttlauncher.feature.home.ManagePagesScreen
+import no.kasseth.ttlauncher.feature.home.SettingsScreen
 import no.kasseth.ttlauncher.feature.profiles.ManageProfilesScreen
 import no.kasseth.ttlauncher.feature.profiles.ProfileChooser
 import no.kasseth.ttlauncher.feature.profiles.ProfileOffer
@@ -51,7 +53,7 @@ import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private enum class Destination {
-    HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP
+    HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS, SETTINGS
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -183,6 +185,16 @@ fun LauncherApp(
                     },
                     onDone = { destination = Destination.MANAGE_PROFILES },
                 )
+                destination == Destination.APPS -> AppsScreen(
+                    apps = apps,
+                    hubChoices = activeProfile?.hubChoices.orEmpty(),
+                    onOpen = { onOpenApp(it, it.toConfig()) },
+                    onSetInHub = activeProfile?.let { profile ->
+                        { hub, app, shown -> profileViewModel.setInHub(profile.id, hub, app, shown) }
+                    },
+                    onClose = goHome,
+                )
+                destination == Destination.SETTINGS -> SettingsScreen(onOpenSettings, onChooseHomeApp, onClose = goHome)
                 pages == null -> Unit
                 loadFailed || destination == Destination.HOME -> {
                     val offer by profileViewModel.offer.collectAsStateWithLifecycle()
@@ -194,11 +206,11 @@ fun LauncherApp(
                         now = now,
                         onOpenApp = { onOpenApp(apps?.find(it), it) },
                         onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
+                        onApps = { destination = Destination.APPS },
                         onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed },
                         onManagePages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed },
                         onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
-                        onOpenSettings = onOpenSettings,
-                        onChooseHomeApp = onChooseHomeApp,
+                        onSettings = { destination = Destination.SETTINGS },
                         notice = when {
                             loadFailed -> stringResource(R.string.pages_load_failed)
                             session.phase != StartupPhase.WAITING -> null

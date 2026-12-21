@@ -14,6 +14,9 @@ data class LinkedPhone(val phone: Phone, val calls: Boolean = true, val music: B
 /** Names are stored in the database: renaming one resets the profiles that use it. */
 enum class ThemeId { NEUTRAL, SPORT, ELEGANCE }
 
+/** A group of apps with its own tab. Names are stored in the database: renaming one loses the user's choices. */
+enum class AppHub { NAVIGATION, VIDEO }
+
 /** The guest profile always exists and has no phones. */
 data class Profile(
     val id: String,
@@ -21,6 +24,8 @@ data class Profile(
     val isGuest: Boolean = false,
     val phones: List<LinkedPhone> = emptyList(),
     val theme: ThemeId = ThemeId.NEUTRAL,
+    /** Per hub, the packages the user added (true) or removed (false). Other apps follow their own category. */
+    val hubChoices: Map<AppHub, Map<String, Boolean>> = emptyMap(),
 )
 
 /** Names are stored in the settings: renaming one loses the user's choice. */

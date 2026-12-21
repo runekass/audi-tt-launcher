@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.setMain
 import no.kasseth.ttlauncher.core.data.GUEST_PROFILE_ID
 import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.data.SettingsRepository
+import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.GlobalSettings
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
@@ -37,6 +38,7 @@ class ProfileViewModelTest {
         override suspend fun add(name: String, copyFrom: String?) = throw IOException("disk full")
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) { deleted += id }
+        override suspend fun setInHub(profileId: String, hub: AppHub, packageName: String, shown: Boolean) = Unit
         override suspend fun setTheme(id: String, theme: ThemeId) = Unit
         val linked = mutableListOf<LinkedPhone>()
         val unlinked = mutableListOf<String>()

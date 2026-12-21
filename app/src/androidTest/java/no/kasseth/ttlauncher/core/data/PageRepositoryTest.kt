@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.LinkedPhone
@@ -150,12 +151,16 @@ class PageRepositoryTest {
         val phone = LinkedPhone(Phone("x", "Phone X"))
         profiles.linkPhone(FIRST_PROFILE_ID, phone)
         profiles.setTheme(FIRST_PROFILE_ID, ThemeId.SPORT)
+        profiles.setInHub(FIRST_PROFILE_ID, AppHub.VIDEO, "tv", shown = true)
+        profiles.setInHub(FIRST_PROFILE_ID, AppHub.VIDEO, "tv", shown = false)
         profiles.add("Copy", copyFrom = FIRST_PROFILE_ID)
         val all = profiles.profiles.first()
         assertEquals(listOf("Driver", "Copy", "Guest"), all.map { it.name })
         assertEquals(listOf(listOf(phone), emptyList(), emptyList()), all.map { it.phones })
 
         assertEquals(listOf(ThemeId.SPORT, ThemeId.SPORT, ThemeId.NEUTRAL), all.map { it.theme })
+        val hidden = mapOf(AppHub.VIDEO to mapOf("tv" to false))
+        assertEquals(listOf(hidden, hidden, emptyMap()), all.map { it.hubChoices })
 
         val original = pages()
         val copy = pages(all[1].id)
@@ -187,11 +192,12 @@ class PageRepositoryTest {
     fun deletedProfileTakesItsDataAlongAndDoesNotComeBack() = runTest {
         pages()
         profiles.linkPhone(FIRST_PROFILE_ID, LinkedPhone(Phone("x", "Phone X")))
+        profiles.setInHub(FIRST_PROFILE_ID, AppHub.VIDEO, "tv", shown = true)
         profiles.delete(FIRST_PROFILE_ID)
         profiles.delete(GUEST_PROFILE_ID)
         profiles.rename(GUEST_PROFILE_ID, "Renamed")
         assertEquals(listOf("Guest"), profiles.profiles.first().map { it.name })
-        listOf("pages", "widgets", "profile_phones").forEach { table ->
+        listOf("pages", "widgets", "profile_phones", "profile_hub_apps").forEach { table ->
             database.query("SELECT COUNT(*) FROM $table", null).use {
                 assertTrue(it.moveToFirst())
                 assertEquals(table, 0, it.getInt(0))

@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.util.Log
 import android.util.LruCache
@@ -22,9 +23,16 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 
-data class InstalledApp(val packageName: String, val activityName: String, val label: String) {
+/** [hub] is where the app belongs by its own category, or null. */
+data class InstalledApp(
+    val packageName: String,
+    val activityName: String,
+    val label: String,
+    val hub: AppHub? = null,
+) {
     val key: String get() = "$packageName/$activityName"
 
     fun toConfig() = AppShortcutConfig(packageName, activityName, label)
@@ -34,6 +42,35 @@ data class InstalledApp(val packageName: String, val activityName: String, val l
 fun List<InstalledApp>.find(config: AppShortcutConfig): InstalledApp? =
     find { it.packageName == config.packageName && it.activityName == config.activityName }
         ?: find { it.packageName == config.packageName }
+
+/** The apps in a hub: those that belong there, adjusted by the user's [choices] per package. */
+fun List<InstalledApp>.inHub(hub: AppHub, choices: Map<AppHub, Map<String, Boolean>>): List<InstalledApp> =
+    filter { app -> choices[hub]?.get(app.packageName) ?: (app.hub == hub) }
+
+/** Well-known apps by name, because many apps do not declare a category. */
+fun hubOf(packageName: String, category: Int): AppHub? = when {
+    packageName in NavigationApps -> AppHub.NAVIGATION
+    packageName in VideoApps -> AppHub.VIDEO
+    category == ApplicationInfo.CATEGORY_MAPS -> AppHub.NAVIGATION
+    category == ApplicationInfo.CATEGORY_VIDEO -> AppHub.VIDEO
+    else -> null
+}
+
+private fun hubOf(info: ApplicationInfo) = hubOf(info.packageName, info.category)
+
+private val NavigationApps =
+    setOf("com.google.android.apps.maps", "com.waze", "com.here.app.maps", "com.sygic.aura")
+
+private val VideoApps = setOf(
+    "com.netflix.mediaclient",
+    "no.nrk.tv",
+    "no.tv2.sumo",
+    "com.wbd.stream",
+    "com.google.android.youtube",
+    "org.videolan.vlc",
+)
+
+const val PLAY_STORE = "com.android.vending"
 
 interface AppCatalog {
     /** Apps that can be opened, sorted by name. Updates when apps are installed or removed. */
@@ -71,7 +108,7 @@ class AndroidAppCatalog(private val context: Context) : AppCatalog {
         return packages.queryIntentActivities(launcherIntent(), 0)
             .map { it.activityInfo }
             .filter { it.packageName != context.packageName }
-            .map { InstalledApp(it.packageName, it.name, it.loadLabel(packages).toString()) }
+            .map { InstalledApp(it.packageName, it.name, it.loadLabel(packages).toString(), hubOf(it.applicationInfo)) }
             .distinctBy { it.key }
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
     }
