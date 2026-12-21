@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.map
 import no.kasseth.ttlauncher.core.model.DefaultGrid
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.core.model.PageLayout
 
 interface PageRepository {
     /** Pages in display order. Never emits an empty list. */
@@ -16,6 +17,7 @@ interface PageRepository {
     suspend fun rename(id: String, name: String)
     suspend fun move(id: String, offset: Int)
     suspend fun delete(id: String)
+    suspend fun saveLayout(pageId: String, layout: PageLayout)
 }
 
 class RoomPageRepository(
@@ -34,6 +36,8 @@ class RoomPageRepository(
     override suspend fun rename(id: String, name: String) = dao.rename(id, name)
     override suspend fun move(id: String, offset: Int) = dao.move(id, offset)
     override suspend fun delete(id: String) = dao.deleteUnlessLast(id)
+    override suspend fun saveLayout(pageId: String, layout: PageLayout) =
+        dao.replaceWidgets(pageId, layout.widgets.map { it.toEntity(pageId) })
 
     private fun newPage(name: String) =
         PageEntity(newId(), name, position = 0, gridColumns = DefaultGrid.columns, gridRows = DefaultGrid.rows)

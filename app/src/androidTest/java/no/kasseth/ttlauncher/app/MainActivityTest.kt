@@ -3,20 +3,26 @@ package no.kasseth.ttlauncher.app
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.center
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
@@ -48,6 +54,13 @@ class MainActivityTest {
     @OptIn(ExperimentalTestApi::class)
     private fun waitForText(text: String) = compose.waitUntilAtLeastOneExists(hasText(text), 5_000)
 
+    private fun openWhenParked(button: String) {
+        compose.onNodeWithText(button).performClick()
+        compose.onNodeWithText("I am parked").performClick()
+    }
+
+    private fun widget(description: String) = compose.onNodeWithContentDescription(description)
+
     @Test
     fun showsLandscapeHomeWithLabelledSamplesAndDock() {
         assertEquals(Configuration.ORIENTATION_LANDSCAPE, compose.activity.resources.configuration.orientation)
@@ -73,7 +86,7 @@ class MainActivityTest {
 
     @Test
     fun addedAndRenamedPageCanBeSwipedToAndSurvivesRecreation() {
-        compose.onNodeWithText("Pages").performClick()
+        openWhenParked("Pages")
         compose.onNodeWithText("Add page").performClick()
         waitForText("Page 2")
         compose.onAllNodesWithText("Rename")[1].performClick()
@@ -95,7 +108,7 @@ class MainActivityTest {
 
     @Test
     fun deletingAsksFirstAndBackCancels() {
-        compose.onNodeWithText("Pages").performClick()
+        openWhenParked("Pages")
         compose.onNodeWithText("Delete").assertIsNotEnabled()
         compose.onNodeWithText("Add page").performClick()
         waitForText("Page 2")
@@ -110,4 +123,60 @@ class MainActivityTest {
         waitForText("Add page")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Page 2").fetchSemanticsNodes().isEmpty() }
     }
+
+    @Test
+    fun widgetsCanBeResizedMovedAddedAndSaved() {
+        openWhenParked("Edit")
+        // Dragging by one row's height; the clock fills four rows.
+        val clock = "Clock, column 1, row 1, size 2 by 4"
+        val rowStep = widget(clock).fetchSemanticsNode().size.height / 4f
+        widget(clock).performClick()
+        widget("Resize Clock").performTouchInput { drag(Offset(0f, -2 * rowStep)) }
+        widget("Clock, column 1, row 1, size 2 by 2").performTouchInput { drag(Offset(0f, 2 * rowStep)) }
+        widget("Clock, column 1, row 3, size 2 by 2").assertIsDisplayed()
+
+        compose.onNodeWithText("Add widget").performClick()
+        compose.onNodeWithText("Clock").performClick()
+        widget("Clock, column 1, row 1, size 2 by 2").assertIsDisplayed()
+        compose.onNodeWithText("Save").performClick()
+        waitForText("Edit")
+
+        compose.activityRule.scenario.recreate()
+        waitForText("Edit")
+        openWhenParked("Edit")
+        widget("Clock, column 1, row 1, size 2 by 2").assertIsDisplayed()
+        widget("Clock, column 1, row 3, size 2 by 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun droppingOnAnotherWidgetPutsItBack() {
+        openWhenParked("Edit")
+        val radio = "Radio (sample), column 3, row 1, size 2 by 2"
+        widget(radio).performTouchInput { drag(Offset(0f, height.toFloat())) }
+        widget(radio).assertIsDisplayed()
+        compose.onNodeWithText("Undo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun cancellingAsksBeforeDiscardingChanges() {
+        openWhenParked("Edit")
+        widget("Radio (sample), column 3, row 1, size 2 by 2").performClick()
+        compose.onNodeWithText("Remove").performClick()
+        Espresso.pressBack()
+        compose.onNodeWithText("Keep editing").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        waitForText("Edit")
+        compose.onAllNodesWithText("SAMPLE").assertCountEquals(2)
+    }
+
+    @Test
+    fun longPressStillAsksWhetherParked() {
+        compose.onAllNodesWithText("SAMPLE")[0].performTouchInput { longClick() }
+        compose.onNodeWithText("I am parked").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        waitForText("Edit")
+    }
 }
+
+private fun TouchInjectionScope.drag(by: Offset) = swipe(center, center + by, durationMillis = 400)

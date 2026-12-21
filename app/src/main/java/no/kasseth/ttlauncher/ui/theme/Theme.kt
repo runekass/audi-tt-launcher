@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Color
 private val NeutralColors = darkColorScheme(
     primary = Color(0xFFFFB4A2),
     onPrimary = Color(0xFF2B0A03),
+    // Clearly different from primary: the editor uses the two to show whether a widget fits.
+    error = Color(0xFFFF3B30),
     background = Color.Black,
     onBackground = Color.White,
     surface = Color(0xFF17191C),

@@ -39,11 +39,11 @@ before making it the home app; it includes the way back to the original launcher
 |---|---|
 | Full-screen landscape home, status bar, dock | Working |
 | Several home pages: swipe, add, rename, reorder, delete | Working, saved on the device |
-| 4x4 widget grid with bounds and overlap rules | Working; new pages are empty until the editor exists |
+| 4x4 widget grid with bounds and overlap rules | Working |
 | Clock widget | Working |
 | Radio and app shortcut widgets | Placeholders, labelled SAMPLE |
 | Selectable as home app | Declared; head unit untested |
-| Widget editing | Not started |
+| Widget editor: add, move, resize, remove, undo, save, cancel | Working; asks whether you are parked |
 | Profiles, themes, radio, phone, vehicle, TPMS | Not started |
 
 ## Troubleshooting

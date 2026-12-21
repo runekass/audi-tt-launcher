@@ -2,10 +2,13 @@ package no.kasseth.ttlauncher.feature.widgets
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -15,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,41 +49,77 @@ fun formatTime(now: ZonedDateTime): String {
 }
 
 @Composable
+fun widgetName(type: WidgetType): String = stringResource(
+    when (type) {
+        WidgetType.CLOCK -> R.string.widget_clock
+        WidgetType.SAMPLE_RADIO -> R.string.widget_sample_radio
+        WidgetType.SAMPLE_SHORTCUT -> R.string.widget_sample_shortcut
+    },
+)
+
+/** Below this height a widget shows only its most important lines. */
+private val CompactHeight = 150.dp
+
+/** Below this width the clock abbreviates the weekday and month. */
+private val FullDateWidth = 340.dp
+
+@Composable
 private fun ClockWidget(now: ZonedDateTime) {
     val locale = LocalLocale.current.platformLocale
-    val datePattern = DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(formatTime(now), fontSize = 88.sp, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
-        Text(
-            now.format(DateTimeFormatter.ofPattern(datePattern, locale)),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < CompactHeight
+        val dateFields = if (maxWidth < FullDateWidth) "EEEdMMM" else "EEEEdMMMM"
+        val datePattern = DateFormat.getBestDateTimePattern(locale, dateFields)
+        Column(
+            modifier = Modifier.fillMaxSize().padding(if (compact) 12.dp else 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            BasicText(
+                formatTime(now),
+                modifier = Modifier.weight(1f, fill = false),
+                style = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Light),
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 88.sp, stepSize = 2.sp),
+            )
+            if (!compact) {
+                Text(
+                    now.format(DateTimeFormatter.ofPattern(datePattern, locale)),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
 /** Placeholder that is always marked as a sample, so it cannot be mistaken for live data. */
 @Composable
 private fun SampleWidget(title: String, body: String) {
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
-        Text(
-            stringResource(R.string.sample_label),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            body,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < CompactHeight
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 20.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                stringResource(R.string.sample_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!compact) {
+                Text(
+                    body,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

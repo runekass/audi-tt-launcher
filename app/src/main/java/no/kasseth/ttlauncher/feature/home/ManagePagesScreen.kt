@@ -70,9 +70,10 @@ fun ManagePagesScreen(
                 },
                 onCancel = { renamingId = null },
             )
-            deleting != null -> ConfirmDelete(
-                page = deleting,
-                onDelete = {
+            deleting != null -> ConfirmPanel(
+                question = stringResource(R.string.page_delete_question, deleting.name),
+                confirmLabel = stringResource(R.string.page_delete),
+                onConfirm = {
                     onDelete(deleting.id)
                     deletingId = null
                 },
@@ -174,17 +175,5 @@ private fun RenamePage(page: Page, onSave: (String) -> Unit, onCancel: () -> Uni
         )
         LauncherButton(stringResource(R.string.action_cancel), onCancel)
         LauncherButton(stringResource(R.string.action_save), { onSave(name.text) }, enabled = valid)
-    }
-}
-
-@Composable
-private fun ConfirmDelete(page: Page, onDelete: () -> Unit, onCancel: () -> Unit) {
-    Text(
-        stringResource(R.string.page_delete_question, page.name),
-        style = MaterialTheme.typography.headlineMedium,
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        LauncherButton(stringResource(R.string.action_cancel), onCancel)
-        LauncherButton(stringResource(R.string.page_delete), onDelete)
     }
 }

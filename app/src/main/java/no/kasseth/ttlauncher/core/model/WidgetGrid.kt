@@ -22,7 +22,11 @@ data class GridRect(val col: Int, val row: Int, val colSpan: Int, val rowSpan: I
 }
 
 /** Names are stored in the database: renaming one needs a migration. */
-enum class WidgetType { CLOCK, SAMPLE_RADIO, SAMPLE_SHORTCUT }
+enum class WidgetType(val defaultColSpan: Int, val defaultRowSpan: Int) {
+    CLOCK(2, 2),
+    SAMPLE_RADIO(2, 2),
+    SAMPLE_SHORTCUT(1, 1),
+}
 
 data class WidgetInstance(val id: String, val type: WidgetType, val rect: GridRect)
 

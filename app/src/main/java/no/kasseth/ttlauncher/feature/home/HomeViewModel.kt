@@ -3,18 +3,24 @@ package no.kasseth.ttlauncher.feature.home
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.core.data.PageRepository
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.core.model.WidgetType
+import no.kasseth.ttlauncher.feature.editor.LayoutEditor
 
 const val MAX_PAGE_NAME_LENGTH = 24
 
@@ -52,6 +58,32 @@ class HomeViewModel(private val repository: PageRepository) : ViewModel() {
     fun movePage(id: String, offset: Int) = save { repository.move(id, offset) }
 
     fun deletePage(id: String) = save { repository.delete(id) }
+
+    private val _editor = MutableStateFlow<LayoutEditor?>(null)
+
+    /** The page being edited, or null. */
+    val editor: StateFlow<LayoutEditor?> = _editor.asStateFlow()
+
+    fun startEditing(page: Page) {
+        _editor.value = LayoutEditor(page)
+    }
+
+    fun edit(change: LayoutEditor.() -> LayoutEditor) = _editor.update { it?.change() }
+
+    fun addWidget(type: WidgetType) = edit { add(UUID.randomUUID().toString(), type) }
+
+    fun discardEditing() {
+        _editor.value = null
+    }
+
+    /** Editing ends only once the layout is stored, so a failed save loses nothing. */
+    fun saveEditing() {
+        val saving = _editor.value ?: return
+        save {
+            if (saving.hasChanges) repository.saveLayout(saving.page.id, saving.layout)
+            _editor.compareAndSet(saving, null)
+        }
+    }
 
     private fun save(change: suspend () -> Unit) {
         viewModelScope.launch {

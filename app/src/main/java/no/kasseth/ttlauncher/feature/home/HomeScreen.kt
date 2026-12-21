@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +17,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,13 +36,14 @@ import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 private val ScreenMargin = 16.dp
 
-/** [onManagePages] is null when pages cannot be changed. */
+/** [onEdit] and [onManagePages] are null when pages cannot be changed. */
 @Composable
 fun HomeScreen(
     pages: List<Page>,
     pagerState: PagerState,
     now: ZonedDateTime,
     onHome: () -> Unit,
+    onEdit: (() -> Unit)?,
     onManagePages: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onChooseHomeApp: () -> Unit,
@@ -57,13 +62,24 @@ fun HomeScreen(
             pageSpacing = ScreenMargin,
             key = { index -> pages.getOrNull(index)?.id ?: index },
         ) { index ->
-            pages.getOrNull(index)?.let { PageContent(it, now) }
+            pages.getOrNull(index)?.let { page ->
+                val currentOnEdit by rememberUpdatedState(onEdit)
+                Box(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { currentOnEdit?.invoke() }) }) {
+                    PageContent(page, now)
+                }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LauncherButton(stringResource(R.string.dock_home), onHome, Modifier.weight(1f))
+            LauncherButton(
+                stringResource(R.string.dock_edit),
+                onClick = { onEdit?.invoke() },
+                modifier = Modifier.weight(1f),
+                enabled = onEdit != null,
+            )
             LauncherButton(
                 stringResource(R.string.dock_pages),
                 onClick = { onManagePages?.invoke() },
@@ -131,7 +147,7 @@ private fun HomeScreenPreview() {
     val pages = listOf(Page("1", "Home", DefaultHomeLayout), Page("2", "Music", DefaultHomeLayout))
     LauncherTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
-            HomeScreen(pages, rememberPagerState { pages.size }, ZonedDateTime.now(), {}, {}, {}, {})
+            HomeScreen(pages, rememberPagerState { pages.size }, ZonedDateTime.now(), {}, {}, {}, {}, {})
         }
     }
 }

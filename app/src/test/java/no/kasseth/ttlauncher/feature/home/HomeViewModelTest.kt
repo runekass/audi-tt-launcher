@@ -13,8 +13,11 @@ import kotlinx.coroutines.test.setMain
 import no.kasseth.ttlauncher.core.data.PageRepository
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.core.model.PageLayout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -26,6 +29,12 @@ class HomeViewModelTest {
         override suspend fun rename(id: String, name: String) { renames += name }
         override suspend fun move(id: String, offset: Int) = Unit
         override suspend fun delete(id: String) = Unit
+        var failLayouts = false
+        val savedLayouts = mutableListOf<PageLayout>()
+        override suspend fun saveLayout(pageId: String, layout: PageLayout) {
+            if (failLayouts) throw IllegalStateException("disk full")
+            savedLayouts += layout
+        }
     }
 
     private val pages = listOf(Page("1", "Home", DefaultHomeLayout))
@@ -64,5 +73,38 @@ class HomeViewModelTest {
         viewModel.renamePage("1", "   ")
         viewModel.renamePage("1", "x".repeat(100))
         assertEquals(listOf("Music", "x".repeat(MAX_PAGE_NAME_LENGTH)), repository.renames)
+    }
+
+    @Test
+    fun `saving stores the edited layout and ends editing`() = runTest {
+        val repository = FakeRepository(flowOf(pages))
+        val viewModel = HomeViewModel(repository)
+        viewModel.startEditing(pages[0])
+        viewModel.edit { remove("default-radio") }
+        viewModel.saveEditing()
+        assertEquals(listOf("default-clock", "default-shortcut"), repository.savedLayouts.single().widgets.map { it.id })
+        assertNull(viewModel.editor.value)
+    }
+
+    @Test
+    fun `failed save keeps the changes on screen`() = runTest {
+        val repository = FakeRepository(flowOf(pages)).apply { failLayouts = true }
+        val viewModel = HomeViewModel(repository)
+        viewModel.startEditing(pages[0])
+        viewModel.edit { remove("default-radio") }
+        viewModel.saveEditing()
+        viewModel.saveFailures.first()
+        assertNotNull(viewModel.editor.value)
+    }
+
+    @Test
+    fun `discarding saves nothing`() = runTest {
+        val repository = FakeRepository(flowOf(pages))
+        val viewModel = HomeViewModel(repository)
+        viewModel.startEditing(pages[0])
+        viewModel.edit { remove("default-radio") }
+        viewModel.discardEditing()
+        assertNull(viewModel.editor.value)
+        assertEquals(emptyList<PageLayout>(), repository.savedLayouts)
     }
 }

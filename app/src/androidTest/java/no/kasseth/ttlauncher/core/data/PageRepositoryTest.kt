@@ -7,7 +7,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
+import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.core.model.WidgetInstance
+import no.kasseth.ttlauncher.core.model.WidgetType
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -100,5 +103,24 @@ class PageRepositoryTest {
         repository.delete(pages()[0].id)
         repository.add("Four")
         assertEquals(listOf("Two", "Three", "Four"), names())
+    }
+
+    @Test
+    fun savingALayoutReplacesOnlyThatPagesWidgets() = runTest {
+        val home = pages().single()
+        repository.add("Two")
+        val edited = home.layout.copy(
+            widgets = listOf(home.layout.widgets.first().copy(rect = GridRect(3, 3, 1, 1))),
+        )
+        repository.saveLayout(home.id, edited)
+        repository.saveLayout(
+            pages()[1].id,
+            edited.copy(widgets = listOf(WidgetInstance("new", WidgetType.CLOCK, GridRect(0, 0, 2, 1)))),
+        )
+
+        database.close()
+        open()
+        assertEquals(edited, pages()[0].layout)
+        assertEquals("new", pages()[1].layout.widgets.single().id)
     }
 }

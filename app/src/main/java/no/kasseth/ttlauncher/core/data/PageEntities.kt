@@ -52,7 +52,7 @@ data class PageWithWidgets(
 
 /**
  * Never throws: a home screen that crashes on bad saved data would crash again on every start.
- * Widgets that are unknown or do not fit are left out of the page but stay in the database.
+ * Widgets that are unknown or do not fit are left out, but stay in the database until the page is next edited.
  */
 fun PageWithWidgets.toPage(): Page {
     val grid = if (page.gridColumns > 0 && page.gridRows > 0) {

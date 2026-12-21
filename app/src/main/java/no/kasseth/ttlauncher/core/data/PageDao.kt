@@ -30,6 +30,16 @@ abstract class PageDao {
     @Query("DELETE FROM pages WHERE id = :id")
     protected abstract suspend fun deleteById(id: String)
 
+    @Query("DELETE FROM widgets WHERE pageId = :pageId")
+    protected abstract suspend fun deleteWidgets(pageId: String)
+
+    /** Makes [widgets] the only ones on the page. */
+    @Transaction
+    open suspend fun replaceWidgets(pageId: String, widgets: List<WidgetEntity>) {
+        deleteWidgets(pageId)
+        insertWidgets(widgets)
+    }
+
     /** Creates the first page, unless there already are pages. */
     @Transaction
     open suspend fun insertIfEmpty(page: PageEntity, widgets: List<WidgetEntity>) {
