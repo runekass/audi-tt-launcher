@@ -41,7 +41,8 @@ before making it the home app; it includes the way back to the original launcher
 | Several home pages: swipe, add, rename, reorder, delete | Working, saved on the device |
 | 4x4 widget grid with bounds and overlap rules | Working |
 | Clock widget | Working |
-| Radio and app shortcut widgets | Placeholders, labelled SAMPLE |
+| App shortcut widget: choose any installed app and open it | Working |
+| Radio widget | Placeholder, labelled SAMPLE |
 | Selectable as home app | Declared; head unit untested |
 | Widget editor: add, move, resize, remove, undo, save, cancel | Working; asks whether you are parked |
 | Profiles, themes, radio, phone, vehicle, TPMS | Not started |

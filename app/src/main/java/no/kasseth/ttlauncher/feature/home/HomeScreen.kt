@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.home
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,9 +30,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import java.time.ZonedDateTime
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.core.model.WidgetType
+import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
+import no.kasseth.ttlauncher.feature.widgets.WidgetShape
 import no.kasseth.ttlauncher.feature.widgets.formatTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
@@ -41,7 +47,9 @@ private val ScreenMargin = 16.dp
 fun HomeScreen(
     pages: List<Page>,
     pagerState: PagerState,
+    apps: List<InstalledApp>?,
     now: ZonedDateTime,
+    onOpenApp: (AppShortcutConfig) -> Unit,
     onHome: () -> Unit,
     onEdit: (() -> Unit)?,
     onManagePages: (() -> Unit)?,
@@ -65,7 +73,7 @@ fun HomeScreen(
             pages.getOrNull(index)?.let { page ->
                 val currentOnEdit by rememberUpdatedState(onEdit)
                 Box(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { currentOnEdit?.invoke() }) }) {
-                    PageContent(page, now)
+                    PageContent(page, apps, now, onOpenApp, onEdit)
                 }
             }
         }
@@ -125,7 +133,13 @@ private fun StatusBar(pages: List<Page>, current: Int, notice: String?, now: Zon
 }
 
 @Composable
-private fun PageContent(page: Page, now: ZonedDateTime) {
+private fun PageContent(
+    page: Page,
+    apps: List<InstalledApp>?,
+    now: ZonedDateTime,
+    onOpenApp: (AppShortcutConfig) -> Unit,
+    onEdit: (() -> Unit)?,
+) {
     if (page.layout.widgets.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
@@ -136,7 +150,17 @@ private fun PageContent(page: Page, now: ZonedDateTime) {
         }
     } else {
         WidgetGridView(page.layout, Modifier.fillMaxSize()) { instance, modifier ->
-            LauncherWidget(instance.type, now, modifier)
+            val click = if (instance.type == WidgetType.APP_SHORTCUT) {
+                val config = instance.config as? AppShortcutConfig
+                // Handles long press itself, because a clickable widget hides it from the page.
+                Modifier.clip(WidgetShape).combinedClickable(
+                    onClick = { if (config != null) onOpenApp(config) else onEdit?.invoke() },
+                    onLongClick = { onEdit?.invoke() },
+                )
+            } else {
+                Modifier
+            }
+            LauncherWidget(instance, now, apps, modifier.then(click))
         }
     }
 }
@@ -147,7 +171,7 @@ private fun HomeScreenPreview() {
     val pages = listOf(Page("1", "Home", DefaultHomeLayout), Page("2", "Music", DefaultHomeLayout))
     LauncherTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
-            HomeScreen(pages, rememberPagerState { pages.size }, ZonedDateTime.now(), {}, {}, {}, {}, {})
+            HomeScreen(pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(), {}, {}, {}, {}, {}, {})
         }
     }
 }

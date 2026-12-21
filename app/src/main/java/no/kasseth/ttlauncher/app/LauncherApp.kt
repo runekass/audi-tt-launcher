@@ -23,8 +23,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.feature.apps.InstalledApp
+import no.kasseth.ttlauncher.feature.apps.find
 import no.kasseth.ttlauncher.feature.editor.EditorScreen
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.HomeScreen
@@ -40,6 +43,7 @@ private enum class Destination { HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES }
 fun LauncherApp(
     viewModel: HomeViewModel,
     homePresses: Flow<Unit>,
+    onOpenApp: (InstalledApp?, AppShortcutConfig) -> Unit,
     onOpenSettings: () -> Unit,
     onChooseHomeApp: () -> Unit,
 ) {
@@ -72,6 +76,7 @@ fun LauncherApp(
             }
         }
 
+        val apps by viewModel.apps.collectAsStateWithLifecycle()
         val now = rememberCurrentTime()
         val goHome = { destination = Destination.HOME }
         val editing = editor
@@ -79,10 +84,12 @@ fun LauncherApp(
         when {
             editing != null -> EditorScreen(
                 editor = editing,
+                apps = apps,
                 now = now,
                 onSelect = { viewModel.edit { select(it) } },
                 onPlace = { id, rect -> viewModel.edit { place(id, rect) } },
                 onAdd = viewModel::addWidget,
+                onConfigure = { id, config -> viewModel.edit { configure(id, config) } },
                 onRemove = { viewModel.edit { remove(it) } },
                 onUndo = { viewModel.edit { undo() } },
                 onSave = viewModel::saveEditing,
@@ -91,7 +98,9 @@ fun LauncherApp(
             loadFailed || destination == Destination.HOME -> HomeScreen(
                 pages = pages,
                 pagerState = pagerState,
+                apps = apps,
                 now = now,
+                onOpenApp = { onOpenApp(apps?.find(it), it) },
                 onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
                 onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed },
                 onManagePages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed },

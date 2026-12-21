@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.center
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -64,7 +66,7 @@ class MainActivityTest {
     @Test
     fun showsLandscapeHomeWithLabelledSamplesAndDock() {
         assertEquals(Configuration.ORIENTATION_LANDSCAPE, compose.activity.resources.configuration.orientation)
-        compose.onAllNodesWithText("SAMPLE").assertCountEquals(2)
+        compose.onAllNodesWithText("SAMPLE").assertCountEquals(1)
         compose.onNodeWithText("Settings").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithText("Home app").assertIsDisplayed().assertHasClickAction()
     }
@@ -167,7 +169,7 @@ class MainActivityTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Discard").performClick()
         waitForText("Edit")
-        compose.onAllNodesWithText("SAMPLE").assertCountEquals(2)
+        compose.onAllNodesWithText("SAMPLE").assertCountEquals(1)
     }
 
     @Test
@@ -177,6 +179,34 @@ class MainActivityTest {
         compose.onNodeWithText("Cancel").performClick()
         waitForText("Edit")
     }
+
+    @Test
+    fun appCanBeChosenForAShortcutAndIsKept() {
+        val shortcut = "App shortcut, column 3, row 3, size 2 by 2"
+        // Tapping a shortcut without an app leads to the editor.
+        compose.onNodeWithText("Tap to choose an app").performClick()
+        compose.onNodeWithText("I am parked").performClick()
+        widget(shortcut).performClick()
+        compose.onNodeWithText("Choose app").performClick()
+        waitForScrollable()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Settings"))
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Save").performClick()
+
+        // One is the shortcut, the other the dock button.
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Settings").fetchSemanticsNodes().size == 2 }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Settings").fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
+    fun longPressOnShortcutAsksWhetherParked() {
+        compose.onNodeWithText("Tap to choose an app").performTouchInput { longClick() }
+        compose.onNodeWithText("I am parked").assertIsDisplayed()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun waitForScrollable() = compose.waitUntilAtLeastOneExists(hasScrollToNodeAction(), 10_000)
 }
 
 private fun TouchInjectionScope.drag(by: Offset) = swipe(center, center + by, durationMillis = 400)

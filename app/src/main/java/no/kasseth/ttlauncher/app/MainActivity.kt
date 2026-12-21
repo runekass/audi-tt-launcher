@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -18,16 +19,22 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.core.model.AppShortcutConfig
+import no.kasseth.ttlauncher.feature.apps.InstalledApp
+import no.kasseth.ttlauncher.feature.apps.LocalAppIcons
+import no.kasseth.ttlauncher.feature.apps.appIntent
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 class MainActivity : ComponentActivity() {
 
+    private val launcher get() = application as LauncherApplication
+
     private val homePresses = Channel<Unit>(Channel.CONFLATED)
 
     private val viewModel: HomeViewModel by viewModels {
         viewModelFactory {
-            initializer { HomeViewModel((application as LauncherApplication).pageRepository) }
+            initializer { HomeViewModel(launcher.pageRepository, launcher.appCatalog) }
         }
     }
 
@@ -39,12 +46,15 @@ class MainActivity : ComponentActivity() {
             // A home screen has nothing behind it, so Back must not close it.
             BackHandler {}
             LauncherTheme {
-                LauncherApp(
-                    viewModel = viewModel,
-                    homePresses = homePressFlow,
-                    onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
-                    onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
-                )
+                CompositionLocalProvider(LocalAppIcons provides launcher.appCatalog::icon) {
+                    LauncherApp(
+                        viewModel = viewModel,
+                        homePresses = homePressFlow,
+                        onOpenApp = ::openApp,
+                        onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
+                        onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
+                    )
+                }
             }
         }
     }
@@ -67,13 +77,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openSettings(action: String) {
+    /** [app] is null if it is not in the list of installed apps; the saved details are then tried. */
+    private fun openApp(app: InstalledApp?, config: AppShortcutConfig) {
+        val target = app?.toConfig() ?: config
+        start(
+            appIntent(target.packageName, target.activityName),
+            failure = getString(R.string.app_open_failed, target.label),
+        )
+    }
+
+    private fun openSettings(action: String) =
+        start(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), getString(R.string.settings_unavailable))
+
+    private fun start(intent: Intent, failure: String) {
         try {
-            startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
         } catch (_: SecurityException) {
-            Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
         }
     }
 }

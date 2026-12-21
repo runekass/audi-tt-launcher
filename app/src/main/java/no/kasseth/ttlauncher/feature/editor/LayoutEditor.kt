@@ -3,6 +3,7 @@ package no.kasseth.ttlauncher.feature.editor
 import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.PageLayout
+import no.kasseth.ttlauncher.core.model.WidgetConfig
 import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
 
@@ -35,15 +36,21 @@ data class LayoutEditor(
         return push(layout.widgets.map { if (it.id == id) it.copy(rect = rect) else it })
     }
 
+    fun configure(id: String, config: WidgetConfig): LayoutEditor {
+        val widget = layout.widgets.find { it.id == id } ?: return this
+        if (widget.config == config) return this
+        return push(layout.widgets.map { if (it.id == id) it.copy(config = config) else it })
+    }
+
     fun remove(id: String): LayoutEditor {
         if (layout.widgets.none { it.id == id }) return this
         return push(layout.widgets.filterNot { it.id == id }).copy(selectedId = selectedId.takeIf { it != id })
     }
 
     /** Adds a widget in the first free spot and selects it. */
-    fun add(id: String, type: WidgetType): LayoutEditor {
+    fun add(id: String, type: WidgetType, config: WidgetConfig? = null): LayoutEditor {
         val rect = spotFor(type) ?: return this
-        return push(layout.widgets + WidgetInstance(id, type, rect)).copy(selectedId = id)
+        return push(layout.widgets + WidgetInstance(id, type, rect, config)).copy(selectedId = id)
     }
 
     /** Largest free spot up to the type's default size, nearest the top left. Null if the page is full. */

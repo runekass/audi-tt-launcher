@@ -26,17 +26,28 @@ import androidx.compose.ui.unit.sp
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.core.model.AppShortcutConfig
+import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
+import no.kasseth.ttlauncher.feature.apps.AppShortcutWidget
+import no.kasseth.ttlauncher.feature.apps.InstalledApp
 
+val WidgetShape = RoundedCornerShape(20.dp)
+
+/** [apps] is null while loading. */
 @Composable
-fun LauncherWidget(type: WidgetType, now: ZonedDateTime, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
-        when (type) {
+fun LauncherWidget(
+    widget: WidgetInstance,
+    now: ZonedDateTime,
+    apps: List<InstalledApp>?,
+    modifier: Modifier = Modifier,
+) {
+    Surface(modifier = modifier, shape = WidgetShape, color = MaterialTheme.colorScheme.surface) {
+        when (widget.type) {
             WidgetType.CLOCK -> ClockWidget(now)
             WidgetType.SAMPLE_RADIO ->
                 SampleWidget(stringResource(R.string.sample_radio_title), stringResource(R.string.sample_radio_body))
-            WidgetType.SAMPLE_SHORTCUT ->
-                SampleWidget(stringResource(R.string.sample_shortcut_title), stringResource(R.string.sample_shortcut_body))
+            WidgetType.APP_SHORTCUT -> AppShortcutWidget(widget.config as? AppShortcutConfig, apps)
         }
     }
 }
@@ -53,7 +64,7 @@ fun widgetName(type: WidgetType): String = stringResource(
     when (type) {
         WidgetType.CLOCK -> R.string.widget_clock
         WidgetType.SAMPLE_RADIO -> R.string.widget_sample_radio
-        WidgetType.SAMPLE_SHORTCUT -> R.string.widget_sample_shortcut
+        WidgetType.APP_SHORTCUT -> R.string.widget_app_shortcut
     },
 )
 

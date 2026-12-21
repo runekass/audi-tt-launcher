@@ -1,7 +1,11 @@
 package no.kasseth.ttlauncher.core.data
 
+import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultGrid
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
+import no.kasseth.ttlauncher.core.model.GridRect
+import no.kasseth.ttlauncher.core.model.WidgetInstance
+import no.kasseth.ttlauncher.core.model.WidgetType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -43,5 +47,33 @@ class PageMappingTest {
         val loaded = PageWithWidgets(page.copy(gridColumns = 0), listOf(widget("w", 0, 0))).toPage()
         assertEquals(DefaultGrid, loaded.layout.grid)
         assertEquals(1, loaded.layout.widgets.size)
+    }
+
+    @Test
+    fun `chosen app survives saving and loading`() {
+        val widget = WidgetInstance(
+            "w", WidgetType.APP_SHORTCUT, GridRect(0, 0, 1, 1), AppShortcutConfig("com.maps", "com.maps.Main", "Kart"),
+        )
+        assertEquals(widget, PageWithWidgets(page, listOf(widget.toEntity("p"))).toPage().layout.widgets.single())
+    }
+
+    /** This exact text is in existing databases. If this fails, the change needs a migration. */
+    @Test
+    fun `stored settings keep their format`() {
+        val json = """{"type":"app","packageName":"com.maps","activityName":"com.maps.Main","label":"Kart"}"""
+        val entity = widget("w", 0, 0, type = "APP_SHORTCUT").copy(config = json)
+        val loaded = PageWithWidgets(page, listOf(entity)).toPage().layout.widgets.single()
+        assertEquals(AppShortcutConfig("com.maps", "com.maps.Main", "Kart"), loaded.config)
+        assertEquals(json, loaded.toEntity("p").config)
+    }
+
+    @Test
+    fun `unreadable settings keep the widget`() {
+        listOf("not json", "{}", """{"type":"from_newer_version"}""").forEach { bad ->
+            val entity = widget("w", 0, 0, type = "APP_SHORTCUT").copy(config = bad)
+            val loaded = PageWithWidgets(page, listOf(entity)).toPage().layout.widgets.single()
+            assertEquals("w", loaded.id)
+            assertEquals(null, loaded.config)
+        }
     }
 }

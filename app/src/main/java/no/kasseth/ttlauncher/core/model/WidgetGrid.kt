@@ -25,10 +25,16 @@ data class GridRect(val col: Int, val row: Int, val colSpan: Int, val rowSpan: I
 enum class WidgetType(val defaultColSpan: Int, val defaultRowSpan: Int) {
     CLOCK(2, 2),
     SAMPLE_RADIO(2, 2),
-    SAMPLE_SHORTCUT(1, 1),
+    APP_SHORTCUT(1, 1),
 }
 
-data class WidgetInstance(val id: String, val type: WidgetType, val rect: GridRect)
+data class WidgetInstance(
+    val id: String,
+    val type: WidgetType,
+    val rect: GridRect,
+    /** Null until the widget has been set up, or if it has nothing to set up. */
+    val config: WidgetConfig? = null,
+)
 
 /** A page that cannot exist with overlapping, out-of-bounds or duplicate widgets. */
 data class PageLayout(val grid: GridSize, val widgets: List<WidgetInstance>) {
@@ -56,6 +62,6 @@ val DefaultHomeLayout = PageLayout(
     widgets = listOf(
         WidgetInstance("default-clock", WidgetType.CLOCK, GridRect(col = 0, row = 0, colSpan = 2, rowSpan = 4)),
         WidgetInstance("default-radio", WidgetType.SAMPLE_RADIO, GridRect(col = 2, row = 0, colSpan = 2, rowSpan = 2)),
-        WidgetInstance("default-shortcut", WidgetType.SAMPLE_SHORTCUT, GridRect(col = 2, row = 2, colSpan = 2, rowSpan = 2)),
+        WidgetInstance("default-shortcut", WidgetType.APP_SHORTCUT, GridRect(col = 2, row = 2, colSpan = 2, rowSpan = 2)),
     ),
 )

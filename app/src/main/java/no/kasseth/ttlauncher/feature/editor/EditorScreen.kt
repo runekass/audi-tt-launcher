@@ -22,26 +22,32 @@ import androidx.compose.ui.unit.dp
 import java.time.ZonedDateTime
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.GridRect
+import no.kasseth.ttlauncher.core.model.WidgetConfig
 import no.kasseth.ttlauncher.core.model.WidgetType
+import no.kasseth.ttlauncher.feature.apps.AppPicker
+import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.LauncherButton
 import no.kasseth.ttlauncher.feature.widgets.widgetName
 
-private enum class Panel { GRID, ADD, DISCARD }
+private enum class Panel { GRID, ADD, APP_FOR_NEW, APP_FOR_SELECTED, DISCARD }
 
 @Composable
 fun EditorScreen(
     editor: LayoutEditor,
+    apps: List<InstalledApp>?,
     now: ZonedDateTime,
     onSelect: (String) -> Unit,
     onPlace: (String, GridRect) -> Unit,
-    onAdd: (WidgetType) -> Unit,
+    onAdd: (WidgetType, WidgetConfig?) -> Unit,
+    onConfigure: (String, WidgetConfig) -> Unit,
     onRemove: (String) -> Unit,
     onUndo: () -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
 ) {
     var panel by remember { mutableStateOf(Panel.GRID) }
+    val selected = editor.layout.widgets.find { it.id == editor.selectedId }
     val cancel = { if (editor.hasChanges) panel = Panel.DISCARD else onClose() }
 
     BackHandler { if (panel == Panel.GRID) cancel() else panel = Panel.GRID }
@@ -64,6 +70,9 @@ fun EditorScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (selected?.type == WidgetType.APP_SHORTCUT) {
+                        LauncherButton(stringResource(R.string.app_choose), { panel = Panel.APP_FOR_SELECTED })
+                    }
                     LauncherButton(stringResource(R.string.editor_add), { panel = Panel.ADD })
                     LauncherButton(
                         stringResource(R.string.editor_remove),
@@ -77,6 +86,7 @@ fun EditorScreen(
                 EditorGrid(
                     layout = editor.layout,
                     selectedId = editor.selectedId,
+                    apps = apps,
                     now = now,
                     onSelect = onSelect,
                     onPlace = onPlace,
@@ -91,7 +101,27 @@ fun EditorScreen(
             Panel.ADD -> AddWidget(
                 editor = editor,
                 onAdd = {
-                    onAdd(it)
+                    if (it == WidgetType.APP_SHORTCUT) {
+                        panel = Panel.APP_FOR_NEW
+                    } else {
+                        onAdd(it, null)
+                        panel = Panel.GRID
+                    }
+                },
+                onCancel = { panel = Panel.GRID },
+            )
+            Panel.APP_FOR_NEW -> AppPicker(
+                apps = apps,
+                onPick = {
+                    onAdd(WidgetType.APP_SHORTCUT, it.toConfig())
+                    panel = Panel.GRID
+                },
+                onCancel = { panel = Panel.GRID },
+            )
+            Panel.APP_FOR_SELECTED -> AppPicker(
+                apps = apps,
+                onPick = {
+                    selected?.let { widget -> onConfigure(widget.id, it.toConfig()) }
                     panel = Panel.GRID
                 },
                 onCancel = { panel = Panel.GRID },

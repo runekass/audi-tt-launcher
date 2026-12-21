@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.home
 
+import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -14,6 +15,8 @@ import no.kasseth.ttlauncher.core.data.PageRepository
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.PageLayout
+import no.kasseth.ttlauncher.feature.apps.AppCatalog
+import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -37,6 +40,13 @@ class HomeViewModelTest {
         }
     }
 
+    private class FakeCatalog(override val apps: Flow<List<InstalledApp>>) : AppCatalog {
+        override suspend fun icon(app: InstalledApp): ImageBitmap? = null
+    }
+
+    private fun viewModel(repository: PageRepository, apps: Flow<List<InstalledApp>> = flowOf(emptyList())) =
+        HomeViewModel(repository, FakeCatalog(apps))
+
     private val pages = listOf(Page("1", "Home", DefaultHomeLayout))
 
     @Before
@@ -47,20 +57,20 @@ class HomeViewModelTest {
 
     @Test
     fun `loaded pages are shown`() = runTest {
-        val state = HomeViewModel(FakeRepository(flowOf(pages))).uiState.first { it != HomeUiState.Loading }
+        val state = viewModel(FakeRepository(flowOf(pages))).uiState.first { it != HomeUiState.Loading }
         assertEquals(HomeUiState.Ready(pages), state)
     }
 
     @Test
     fun `unreadable pages give a failed state instead of a crash`() = runTest {
         val repository = FakeRepository(flow { throw IllegalStateException("bad database") })
-        val state = HomeViewModel(repository).uiState.first { it != HomeUiState.Loading }
+        val state = viewModel(repository).uiState.first { it != HomeUiState.Loading }
         assertEquals(HomeUiState.LoadFailed, state)
     }
 
     @Test
     fun `failed save is reported`() = runTest {
-        val viewModel = HomeViewModel(FakeRepository(flowOf(pages)))
+        val viewModel = viewModel(FakeRepository(flowOf(pages)))
         viewModel.addPage("New")
         viewModel.saveFailures.first()
     }
@@ -68,7 +78,7 @@ class HomeViewModelTest {
     @Test
     fun `names are trimmed and shortened, and blank names ignored`() = runTest {
         val repository = FakeRepository(flowOf(pages))
-        val viewModel = HomeViewModel(repository)
+        val viewModel = viewModel(repository)
         viewModel.renamePage("1", "  Music ")
         viewModel.renamePage("1", "   ")
         viewModel.renamePage("1", "x".repeat(100))
@@ -78,7 +88,7 @@ class HomeViewModelTest {
     @Test
     fun `saving stores the edited layout and ends editing`() = runTest {
         val repository = FakeRepository(flowOf(pages))
-        val viewModel = HomeViewModel(repository)
+        val viewModel = viewModel(repository)
         viewModel.startEditing(pages[0])
         viewModel.edit { remove("default-radio") }
         viewModel.saveEditing()
@@ -89,7 +99,7 @@ class HomeViewModelTest {
     @Test
     fun `failed save keeps the changes on screen`() = runTest {
         val repository = FakeRepository(flowOf(pages)).apply { failLayouts = true }
-        val viewModel = HomeViewModel(repository)
+        val viewModel = viewModel(repository)
         viewModel.startEditing(pages[0])
         viewModel.edit { remove("default-radio") }
         viewModel.saveEditing()
@@ -100,11 +110,17 @@ class HomeViewModelTest {
     @Test
     fun `discarding saves nothing`() = runTest {
         val repository = FakeRepository(flowOf(pages))
-        val viewModel = HomeViewModel(repository)
+        val viewModel = viewModel(repository)
         viewModel.startEditing(pages[0])
         viewModel.edit { remove("default-radio") }
         viewModel.discardEditing()
         assertNull(viewModel.editor.value)
         assertEquals(emptyList<PageLayout>(), repository.savedLayouts)
+    }
+
+    @Test
+    fun `failing app list becomes empty instead of a crash`() = runTest {
+        val viewModel = viewModel(FakeRepository(flowOf(pages)), flow { throw IllegalStateException("no apps") })
+        assertEquals(emptyList<InstalledApp>(), viewModel.apps.first { it != null })
     }
 }

@@ -1,6 +1,8 @@
 # Hardware tests: XTRONS IMHP94TTA
 
-Nothing has been tested on the head unit yet. Do these parked.
+2026-12-21: the debug APK was installed from a FAT32 USB stick. The owner reports that it works as
+expected. Individual checks below stay blank until confirmed one by one. Do them parked.
+
 On the Android 14 emulator, choosing TT Launcher as home app and returning to the original
 launcher by uninstalling both work. The XTRONS firmware may behave differently.
 
@@ -28,10 +30,12 @@ Android may show a one-time "Viewing full screen" tip. Tap **Got it**.
 
 | Check | Result |
 |---|---|
-| APK installs and opens from the app list | |
+| APK installs and opens from the app list | Pass, 2026-12-21 |
 | Landscape, full screen, nothing cut off | |
 | Text readable in daylight; dock easy to hit | |
 | Clock is right after ignition off and on | |
+| Shortcut opens an ordinary app (for example Maps) | |
+| XTRONS radio, Bluetooth and settings apps appear in **Choose app** and open | |
 
 ## 3. Home app selection
 First write down the original launcher package from step 1.

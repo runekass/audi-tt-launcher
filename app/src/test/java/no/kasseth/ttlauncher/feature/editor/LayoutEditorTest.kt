@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.editor
 
+import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultGrid
 import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.Page
@@ -80,5 +81,15 @@ class LayoutEditorTest {
         val rect = GridRect(1, 1, 2, 2)
         assertEquals(GridRect(2, 0, 2, 2), rect.movedBy(9, -9, DefaultGrid))
         assertEquals(GridRect(1, 1, 3, 1), rect.resizedBy(9, -9, DefaultGrid))
+    }
+
+    @Test
+    fun `choosing an app can be undone, and choosing the same one again changes nothing`() {
+        val config = AppShortcutConfig("com.maps", "com.maps.Main", "Maps")
+        val chosen = two.configure("a", config)
+        assertEquals(config, chosen.layout.widgets.first { it.id == "a" }.config)
+        assertTrue(chosen.hasChanges)
+        assertSame(chosen, chosen.configure("a", config))
+        assertEquals(two.layout, chosen.undo().layout)
     }
 }

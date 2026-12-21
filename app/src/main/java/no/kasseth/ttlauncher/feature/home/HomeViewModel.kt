@@ -19,7 +19,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.core.data.PageRepository
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.core.model.WidgetConfig
 import no.kasseth.ttlauncher.core.model.WidgetType
+import no.kasseth.ttlauncher.feature.apps.AppCatalog
+import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.editor.LayoutEditor
 
 const val MAX_PAGE_NAME_LENGTH = 24
@@ -32,7 +35,7 @@ sealed interface HomeUiState {
     data object LoadFailed : HomeUiState
 }
 
-class HomeViewModel(private val repository: PageRepository) : ViewModel() {
+class HomeViewModel(private val repository: PageRepository, catalog: AppCatalog) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = repository.pages
         .map<List<Page>, HomeUiState> { HomeUiState.Ready(it) }
@@ -41,6 +44,14 @@ class HomeViewModel(private val repository: PageRepository) : ViewModel() {
             emit(HomeUiState.LoadFailed)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
+
+    /** Apps that can be opened, or null while loading. */
+    val apps: StateFlow<List<InstalledApp>?> = catalog.apps
+        .catch {
+            Log.e(TAG, "Loading apps failed", it)
+            emit(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val failures = Channel<Unit>(Channel.CONFLATED)
 
@@ -70,7 +81,8 @@ class HomeViewModel(private val repository: PageRepository) : ViewModel() {
 
     fun edit(change: LayoutEditor.() -> LayoutEditor) = _editor.update { it?.change() }
 
-    fun addWidget(type: WidgetType) = edit { add(UUID.randomUUID().toString(), type) }
+    fun addWidget(type: WidgetType, config: WidgetConfig?) =
+        edit { add(UUID.randomUUID().toString(), type, config) }
 
     fun discardEditing() {
         _editor.value = null

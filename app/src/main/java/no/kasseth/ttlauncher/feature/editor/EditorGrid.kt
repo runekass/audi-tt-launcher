@@ -40,6 +40,7 @@ import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.GridSize
 import no.kasseth.ttlauncher.core.model.PageLayout
 import no.kasseth.ttlauncher.core.model.WidgetInstance
+import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.home.GridMetrics
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
 import no.kasseth.ttlauncher.feature.widgets.widgetName
@@ -63,6 +64,7 @@ fun GridRect.resizedBy(cols: Int, rows: Int, grid: GridSize) = copy(
 fun EditorGrid(
     layout: PageLayout,
     selectedId: String?,
+    apps: List<InstalledApp>?,
     now: ZonedDateTime,
     onSelect: (String) -> Unit,
     onPlace: (String, GridRect) -> Unit,
@@ -81,7 +83,7 @@ fun EditorGrid(
         }
         layout.widgets.forEach { widget ->
             key(widget.id) {
-                EditableWidget(widget, layout, metrics, widget.id == selectedId, now, onSelect, onPlace)
+                EditableWidget(widget, layout, metrics, widget.id == selectedId, apps, now, onSelect, onPlace)
             }
         }
     }
@@ -97,6 +99,7 @@ private fun EditableWidget(
     layout: PageLayout,
     metrics: GridMetrics,
     selected: Boolean,
+    apps: List<InstalledApp>?,
     now: ZonedDateTime,
     onSelect: (String) -> Unit,
     onPlace: (String, GridRect) -> Unit,
@@ -157,7 +160,7 @@ private fun EditableWidget(
                 )
             },
     ) {
-        LauncherWidget(widget.type, now, Modifier.fillMaxSize().alpha(if (target != null) 0.6f else 1f))
+        LauncherWidget(widget, now, apps, Modifier.fillMaxSize().alpha(if (target != null) 0.6f else 1f))
         if (selected) {
             Box(Modifier.fillMaxSize().border(3.dp, MaterialTheme.colorScheme.primary, CellShape))
             ResizeHandle(

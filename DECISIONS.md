@@ -58,6 +58,16 @@ Replace or supplement it if Milestone 6 finds a reliable signal.
 - A drop on another widget is refused and the widget returns; nothing else is pushed aside.
 - Saving replaces all of that page's stored widgets, including any skipped as unreadable.
 
+## 2026-12-21: widget settings stored as JSON, database version 2
+Each widget has one optional settings column holding typed JSON (kotlinx.serialization), so new
+widget types do not each need new columns. A unit test pins the stored format. The upgrade from
+version 1 keeps all pages and turns the placeholder shortcut into the real one.
+
+## 2026-12-21: app shortcuts
+- Apps are found through a manifest query for launchable apps; no permission is needed.
+- The app's name is stored with the shortcut, so a missing app is still recognisable.
+- If an update renames an app's start screen, the shortcut opens the same app's current one.
+
 ## Open: waiting time in Automatic profile mode
 One known phone does not prove that a second is not about to connect, so a strict reading waits
 for the whole timeout on every start. Proposal: show the last active profile while waiting, then
