@@ -11,4 +11,44 @@ val Migration1To2 = object : Migration(1, 2) {
     }
 }
 
-val AllMigrations = arrayOf<Migration>(Migration1To2)
+/**
+ * Gives every page a profile. Existing pages go to a first profile, which the user can rename.
+ * SQLite cannot add a required foreign key to a table, so `pages` is rebuilt. Room enforces foreign
+ * keys only after migrating, so dropping the old table does not delete the widgets.
+ */
+val Migration2To3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE profiles (id TEXT NOT NULL, name TEXT NOT NULL, position INTEGER NOT NULL, " +
+                "isGuest INTEGER NOT NULL, PRIMARY KEY(id))",
+        )
+        db.execSQL(
+            "CREATE TABLE profile_phones (profileId TEXT NOT NULL, phoneId TEXT NOT NULL, phoneName TEXT NOT NULL, " +
+                "PRIMARY KEY(profileId, phoneId), " +
+                "FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("INSERT INTO profiles VALUES ('driver', 'Driver', 0, 0), ('guest', 'Guest', 0, 1)")
+        db.execSQL(
+            "CREATE TABLE pages_new (id TEXT NOT NULL, profileId TEXT NOT NULL, name TEXT NOT NULL, " +
+                "position INTEGER NOT NULL, gridColumns INTEGER NOT NULL, gridRows INTEGER NOT NULL, PRIMARY KEY(id), " +
+                "FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL(
+            "INSERT INTO pages_new (id, profileId, name, position, gridColumns, gridRows) " +
+                "SELECT id, 'driver', name, position, gridColumns, gridRows FROM pages",
+        )
+        db.execSQL("DROP TABLE pages")
+        db.execSQL("ALTER TABLE pages_new RENAME TO pages")
+        db.execSQL("CREATE INDEX index_pages_profileId ON pages (profileId)")
+    }
+}
+
+/** Adds what each phone is used for. Phones linked earlier get both. */
+val Migration3To4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE profile_phones ADD COLUMN calls INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE profile_phones ADD COLUMN music INTEGER NOT NULL DEFAULT 1")
+    }
+}
+
+val AllMigrations = arrayOf<Migration>(Migration1To2, Migration2To3, Migration3To4)

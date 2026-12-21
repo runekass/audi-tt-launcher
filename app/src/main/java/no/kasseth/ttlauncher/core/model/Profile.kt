@@ -1,0 +1,33 @@
+package no.kasseth.ttlauncher.core.model
+
+/** [id] identifies the phone and is private: never log it. */
+data class Phone(val id: String, val name: String)
+
+/**
+ * A phone that belongs to a profile, and what the user wants it used for: at least one of the two.
+ * These are wishes: whether the head unit can follow them is unknown until Milestone 5.
+ */
+data class LinkedPhone(val phone: Phone, val calls: Boolean = true, val music: Boolean = true) {
+    val id: String get() = phone.id
+}
+
+/** The guest profile always exists and has no phones. */
+data class Profile(
+    val id: String,
+    val name: String,
+    val isGuest: Boolean = false,
+    val phones: List<LinkedPhone> = emptyList(),
+)
+
+/** Names are stored in the settings: renaming one loses the user's choice. */
+enum class StartupMode { ALWAYS_ASK, LAST_ACTIVE, AUTOMATIC }
+
+data class GlobalSettings(
+    val startupMode: StartupMode = StartupMode.LAST_ACTIVE,
+    val discoveryTimeoutSeconds: Int = 10,
+    val lastProfileId: String? = null,
+) {
+    companion object {
+        val DiscoveryTimeouts = listOf(5, 10, 15, 20)
+    }
+}

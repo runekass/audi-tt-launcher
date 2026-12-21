@@ -3,7 +3,7 @@
 Landscape Android home screen for an XTRONS IMHP94TTA head unit in a 2008 Audi TT (8J).
 The product baseline is [PROJECT_SPEC.md](PROJECT_SPEC.md). Progress is in [TASKS.md](TASKS.md).
 
-**Not tested on the head unit yet. Not release-ready.**
+**The first version runs on the head unit; most detailed checks remain. Not release-ready.**
 
 ## Open the project
 1. Start Android Studio and choose **Open**.
@@ -43,9 +43,11 @@ before making it the home app; it includes the way back to the original launcher
 | Clock widget | Working |
 | App shortcut widget: choose any installed app and open it | Working |
 | Radio widget | Placeholder, labelled SAMPLE |
-| Selectable as home app | Declared; head unit untested |
+| Selectable as home app | Working on the emulator; not confirmed on the head unit |
 | Widget editor: add, move, resize, remove, undo, save, cancel | Working; asks whether you are parked |
-| Profiles, themes, radio, phone, vehicle, TPMS | Not started |
+| Profiles with their own pages; startup modes Always ask and Last active | Working |
+| Automatic startup by connected phone | SIMULATED phones in debug builds only |
+| Themes, radio, phone, vehicle, TPMS | Not started |
 
 ## Troubleshooting
 - **`JAVA_HOME` not set / no Java:** run the `export` line above.

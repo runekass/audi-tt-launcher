@@ -4,11 +4,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import no.kasseth.ttlauncher.core.data.PageRepository
@@ -26,9 +30,10 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
-    private class FakeRepository(override val pages: Flow<List<Page>>) : PageRepository {
+    private class FakeRepository(private val saved: Flow<List<Page>>) : PageRepository {
         val renames = mutableListOf<String>()
-        override suspend fun add(name: String) = throw IllegalStateException("disk full")
+        override fun pages(profileId: String) = saved.map { pages -> pages.map { it.copy(name = "$profileId ${it.name}") } }
+        override suspend fun add(profileId: String, name: String) = throw IllegalStateException("disk full")
         override suspend fun rename(id: String, name: String) { renames += name }
         override suspend fun move(id: String, offset: Int) = Unit
         override suspend fun delete(id: String) = Unit
@@ -44,8 +49,10 @@ class HomeViewModelTest {
         override suspend fun icon(app: InstalledApp): ImageBitmap? = null
     }
 
+    private val activeProfile = MutableStateFlow<String?>("p")
+
     private fun viewModel(repository: PageRepository, apps: Flow<List<InstalledApp>> = flowOf(emptyList())) =
-        HomeViewModel(repository, FakeCatalog(apps))
+        HomeViewModel(repository, FakeCatalog(apps), activeProfile)
 
     private val pages = listOf(Page("1", "Home", DefaultHomeLayout))
 
@@ -58,7 +65,21 @@ class HomeViewModelTest {
     @Test
     fun `loaded pages are shown`() = runTest {
         val state = viewModel(FakeRepository(flowOf(pages))).uiState.first { it != HomeUiState.Loading }
-        assertEquals(HomeUiState.Ready(pages), state)
+        assertEquals(HomeUiState.Ready("p", listOf(pages[0].copy(name = "p Home"))), state)
+    }
+
+    @Test
+    fun `switching profile shows that profile's pages`() = runTest {
+        activeProfile.value = null
+        val viewModel = viewModel(FakeRepository(flowOf(pages)))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(HomeUiState.Loading, viewModel.uiState.value)
+        listOf("p", "q").forEach { profile ->
+            activeProfile.value = profile
+            runCurrent()
+            assertEquals(HomeUiState.Ready(profile, listOf(pages[0].copy(name = "$profile Home"))), viewModel.uiState.value)
+        }
     }
 
     @Test

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.center
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,15 +22,18 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
+import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -43,8 +47,11 @@ class MainActivityTest {
     /** Runs before the activity starts, so every test begins with the default page. */
     @get:Rule(order = 0)
     val emptyDatabase = object : ExternalResource() {
-        override fun before() =
-            ApplicationProvider.getApplicationContext<LauncherApplication>().database.clearAllTables()
+        override fun before() {
+            val launcher = ApplicationProvider.getApplicationContext<LauncherApplication>()
+            launcher.database.clearAllTables()
+            runBlocking { launcher.settingsStore.edit { it.clear() } }
+        }
     }
 
     @get:Rule(order = 1)
@@ -203,6 +210,108 @@ class MainActivityTest {
     fun longPressOnShortcutAsksWhetherParked() {
         compose.onNodeWithText("Tap to choose an app").performTouchInput { longClick() }
         compose.onNodeWithText("I am parked").assertIsDisplayed()
+    }
+
+    private fun click(text: String) = compose.onNodeWithText(text).performClick()
+
+    private fun manageProfiles() {
+        click("Profiles")
+        click("Manage")
+        click("I am parked")
+    }
+
+    @Test
+    fun profilesHaveTheirOwnPagesAndTheChoiceIsKept() {
+        openWhenParked("Pages")
+        click("Add page")
+        waitForText("Page 2")
+        click("Done")
+        waitForText("1 of 2")
+
+        manageProfiles()
+        click("Add profile")
+        waitForText("Profile 2")
+        compose.onAllNodesWithText("Rename")[1].performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Anna")
+        click("Save")
+        waitForText("Anna")
+        click("Done")
+        click("Anna")
+        waitForText("Pages")
+        compose.onNodeWithText("Anna").assertIsDisplayed()
+        compose.onAllNodesWithText("1 of 2").assertCountEquals(0)
+
+        compose.activityRule.scenario.recreate()
+        waitForText("Anna")
+        manageProfiles()
+        click("Startup")
+        click("Run startup now")
+        waitForText("Pages")
+        compose.onNodeWithText("Anna").assertIsDisplayed()
+
+        click("Profiles")
+        click("Driver")
+        waitForText("1 of 2")
+    }
+
+    @Test
+    fun alwaysAskShowsTheChooserAndBackDoesNotSkipIt() {
+        manageProfiles()
+        click("Startup")
+        click("Always ask")
+        waitForText("Shows the profile chooser every time.")
+        click("Run startup now")
+        waitForText("Who is driving?")
+        compose.onAllNodesWithText("Cancel").assertCountEquals(0)
+        Espresso.pressBack()
+        click("Guest")
+        waitForText("Pages")
+        compose.onNodeWithText("Guest").assertIsDisplayed()
+    }
+
+    @Test
+    fun simulatedPhonesOfTwoProfilesAskWhoIsDriving() {
+        manageProfiles()
+        click("Add profile")
+        waitForText("Profile 2")
+        listOf(0, 1).forEach { profile ->
+            compose.onAllNodesWithText("Phones")[profile].performClick()
+            compose.onNodeWithText("SIMULATED phones, for testing. Real phones cannot be detected yet.").assertIsDisplayed()
+            compose.onAllNodesWithText("Phone")[profile].performClick()
+            waitForSelected("Phone", 1)
+            click("Done")
+        }
+        click("Startup")
+        click("Automatic")
+        waitForText("Look for phones for")
+        // Phones A and B connect after one second.
+        listOf(0, 1).forEach { compose.onAllNodesWithText("1 s")[it].performScrollTo().performClick() }
+        click("Run startup now")
+        waitForText("Who is driving?")
+        compose.onAllNodesWithText("SIMULATED phone connected").assertCountEquals(2)
+        click("Profile 2")
+        waitForText("Pages")
+        compose.onNodeWithText("Profile 2").assertIsDisplayed()
+    }
+
+    private fun waitForSelected(text: String, count: Int) = compose.waitUntil(5_000) {
+        compose.onAllNodes(hasText(text) and isSelected()).fetchSemanticsNodes().size == count
+    }
+
+    @Test
+    fun everyPhoneHasSeparatePhoneAndMusicButtons() {
+        manageProfiles()
+        click("Phones")
+        compose.onAllNodesWithText("Phone").assertCountEquals(3)
+        compose.onAllNodesWithText("Music").assertCountEquals(3)
+        compose.onAllNodesWithText("Phone")[0].performClick()
+        waitForSelected("Phone", 1)
+        waitForSelected("Music", 0)
+        compose.onAllNodesWithText("Music")[0].performClick()
+        waitForSelected("Music", 1)
+        compose.onAllNodesWithText("Phone")[0].performClick()
+        waitForSelected("Phone", 0)
+        waitForSelected("Music", 1)
     }
 
     @OptIn(ExperimentalTestApi::class)

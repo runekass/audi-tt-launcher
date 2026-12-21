@@ -9,9 +9,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import no.kasseth.ttlauncher.core.model.GridRect
+import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,15 +32,50 @@ class MigrationTest {
             db.execSQL("INSERT INTO widgets VALUES ('c', 'p', 'CLOCK', 0, 0, 2, 2)")
             db.execSQL("INSERT INTO widgets VALUES ('s', 'p', 'SAMPLE_SHORTCUT', 2, 0, 1, 1)")
         }
-        helper.runMigrationsAndValidate(fileName, 2, true, *AllMigrations).close()
+        helper.runMigrationsAndValidate(fileName, 4, true, *AllMigrations).close()
+        assertUpgraded()
+    }
+
+    /** Version 2 is what was first installed on the head unit. */
+    @Test
+    fun version2PagesMoveToTheFirstProfileWithTheirWidgets() = runTest {
+        helper.createDatabase(fileName, 2).use { db ->
+            db.execSQL("INSERT INTO pages VALUES ('p', 'My page', 0, 4, 4)")
+            db.execSQL("INSERT INTO widgets VALUES ('c', 'p', 'CLOCK', 0, 0, 2, 2, NULL)")
+            db.execSQL("INSERT INTO widgets VALUES ('s', 'p', 'APP_SHORTCUT', 2, 0, 1, 1, NULL)")
+        }
+        helper.runMigrationsAndValidate(fileName, 4, true, *AllMigrations).close()
+        assertUpgraded()
+    }
+
+    @Test
+    fun version3PhonesAreUsedForCallsAndMusic() {
+        helper.createDatabase(fileName, 3).use { db ->
+            db.execSQL("INSERT INTO profiles VALUES ('driver', 'Driver', 0, 0)")
+            db.execSQL("INSERT INTO profile_phones VALUES ('driver', 'x', 'Phone X')")
+        }
+        helper.runMigrationsAndValidate(fileName, 4, true, *AllMigrations).use { db ->
+            db.query("SELECT phoneId, calls, music FROM profile_phones").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(listOf("x", "1", "1"), (0..2).map(it::getString))
+            }
+        }
+    }
+
+    private suspend fun assertUpgraded() {
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.databaseBuilder(context, LauncherDatabase::class.java, fileName)
             .addMigrations(*AllMigrations)
             .build()
         try {
-            val page = database.pageDao().observePages().first().single().toPage()
+            val page = database.pageDao().observePages(FIRST_PROFILE_ID).first().single().toPage()
             assertEquals("My page", page.name)
+            val profiles = database.profileDao().observeProfiles().first().map { it.toProfile() }
+            assertEquals(
+                listOf(Profile(FIRST_PROFILE_ID, "Driver"), Profile(GUEST_PROFILE_ID, "Guest", isGuest = true)),
+                profiles,
+            )
             assertEquals(
                 listOf(
                     WidgetInstance("c", WidgetType.CLOCK, GridRect(0, 0, 2, 2)),

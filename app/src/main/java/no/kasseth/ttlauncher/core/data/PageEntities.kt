@@ -16,9 +16,21 @@ import no.kasseth.ttlauncher.core.model.WidgetConfig
 import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
 
-@Entity(tableName = "pages")
+@Entity(
+    tableName = "pages",
+    foreignKeys = [
+        ForeignKey(
+            entity = ProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("profileId")],
+)
 data class PageEntity(
     @PrimaryKey val id: String,
+    val profileId: String,
     val name: String,
     val position: Int,
     val gridColumns: Int,

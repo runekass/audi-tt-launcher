@@ -1,0 +1,74 @@
+package no.kasseth.ttlauncher.core.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class ProfileDao {
+    /** The guest profile comes last. */
+    @Transaction
+    @Query("SELECT * FROM profiles ORDER BY isGuest, position, id")
+    abstract fun observeProfiles(): Flow<List<ProfileWithPhones>>
+
+    @Query("SELECT COUNT(*) FROM profiles")
+    protected abstract suspend fun count(): Int
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM profiles WHERE isGuest = 0")
+    protected abstract suspend fun nextPosition(): Int
+
+    @Insert
+    protected abstract suspend fun insert(profile: ProfileEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun insertIfMissing(profile: ProfileEntity)
+
+    @Query("UPDATE profiles SET name = :name WHERE id = :id AND isGuest = 0")
+    abstract suspend fun rename(id: String, name: String)
+
+    /** Also deletes the profile's pages, widgets and phone links. */
+    @Query("DELETE FROM profiles WHERE id = :id AND isGuest = 0")
+    abstract suspend fun delete(id: String)
+
+    /** Also updates a phone that is already linked. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun linkPhone(phone: ProfilePhoneEntity)
+
+    @Query("DELETE FROM profile_phones WHERE profileId = :profileId AND phoneId = :phoneId")
+    abstract suspend fun unlinkPhone(profileId: String, phoneId: String)
+
+    @Transaction
+    @Query("SELECT * FROM pages WHERE profileId = :profileId")
+    protected abstract suspend fun pagesOf(profileId: String): List<PageWithWidgets>
+
+    @Insert
+    protected abstract suspend fun insertPages(pages: List<PageEntity>)
+
+    @Insert
+    protected abstract suspend fun insertWidgets(widgets: List<WidgetEntity>)
+
+    /** [first] is only created when there are no profiles at all, so it does not return after being deleted. */
+    @Transaction
+    open suspend fun ensureDefaults(first: ProfileEntity, guest: ProfileEntity) {
+        if (count() == 0) insert(first)
+        insertIfMissing(guest)
+    }
+
+    /** Adds [profile] after the existing ones, with copies of [copyPagesFrom]'s pages if given. Phones are not copied. */
+    @Transaction
+    open suspend fun append(profile: ProfileEntity, copyPagesFrom: String?) {
+        insert(profile.copy(position = nextPosition()))
+        val copies = copyPagesFrom?.let { pagesOf(it) }.orEmpty().map { source ->
+            val page = source.page.copy(id = newId(), profileId = profile.id)
+            PageWithWidgets(page, source.widgets.map { it.copy(id = newId(), pageId = page.id) })
+        }
+        insertPages(copies.map { it.page })
+        insertWidgets(copies.flatMap { it.widgets })
+    }
+
+    private fun newId() = UUID.randomUUID().toString()
+}

@@ -1,14 +1,28 @@
 package no.kasseth.ttlauncher.app
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.data.AllMigrations
+import no.kasseth.ttlauncher.core.data.DataStoreSettingsRepository
 import no.kasseth.ttlauncher.core.data.LauncherDatabase
 import no.kasseth.ttlauncher.core.data.PageRepository
+import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.data.RoomPageRepository
+import no.kasseth.ttlauncher.core.data.RoomProfileRepository
+import no.kasseth.ttlauncher.core.data.SettingsRepository
 import no.kasseth.ttlauncher.feature.apps.AndroidAppCatalog
 import no.kasseth.ttlauncher.feature.apps.AppCatalog
+import no.kasseth.ttlauncher.feature.profiles.PhoneSource
+import no.kasseth.ttlauncher.feature.profiles.SimulatedPhoneSource
+import no.kasseth.ttlauncher.feature.profiles.UnavailablePhoneSource
 
 /** Holds the objects that live as long as the app. */
 class LauncherApplication : Application() {
@@ -16,6 +30,30 @@ class LauncherApplication : Application() {
         Room.databaseBuilder(this, LauncherDatabase::class.java, LauncherDatabase.FILE_NAME)
             .addMigrations(*AllMigrations)
             .build()
+    }
+
+    /** Damaged settings are replaced by the defaults. */
+    val settingsStore: DataStore<Preferences> by lazy {
+        PreferenceDataStoreFactory.create(
+            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+            produceFile = { preferencesDataStoreFile("settings") },
+        )
+    }
+
+    val settingsRepository: SettingsRepository by lazy { DataStoreSettingsRepository(settingsStore) }
+
+    val profileRepository: ProfileRepository by lazy {
+        RoomProfileRepository(
+            database.profileDao(),
+            firstName = { getString(R.string.profile_first) },
+            guestName = { getString(R.string.profile_guest) },
+        )
+    }
+
+    /** Simulated phones must never reach a release build. */
+    val phoneSource: PhoneSource by lazy {
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (debuggable) SimulatedPhoneSource(settingsStore) else UnavailablePhoneSource
     }
 
     val appCatalog: AppCatalog by lazy { AndroidAppCatalog(this) }

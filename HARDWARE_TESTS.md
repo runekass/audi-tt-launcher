@@ -53,3 +53,22 @@ Confirm that `adb` works before step 2.
 | TT Launcher can be selected | |
 | Choice survives ignition off and on | |
 | Original launcher can be restored | |
+
+## 4. Profiles
+Install the new APK over the old one; do not uninstall first, since that erases saved pages.
+
+| Check | Result |
+|---|---|
+| Update installs, and existing pages are under Driver | |
+| Switching profile shows that profile's pages | |
+| With **Always ask**: chooser appears after a short ignition off/on (1 minute) | |
+| With **Always ask**: chooser appears after a long ignition off (overnight) | |
+
+## 5. Bluetooth calls and music
+Use the original XTRONS Bluetooth app. Photograph its screens, with phone names covered.
+
+| Check | Result |
+|---|---|
+| A connected phone has separate options for calls and music | |
+| Two phones stay connected at the same time | |
+| One phone plays music while the other takes a call | |

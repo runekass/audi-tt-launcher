@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.GridRect
+import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Page
+import no.kasseth.ttlauncher.core.model.Phone
 import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
 import org.junit.After
@@ -24,19 +26,22 @@ class PageRepositoryTest {
     private val fileName = "page-repository-test.db"
     private lateinit var database: LauncherDatabase
     private lateinit var repository: PageRepository
+    private lateinit var profiles: ProfileRepository
 
     private fun open() {
         database = Room.databaseBuilder(context, LauncherDatabase::class.java, fileName).build()
         repository = RoomPageRepository(database.pageDao(), firstPageName = { "Home" })
+        profiles = RoomProfileRepository(database.profileDao(), firstName = { "Driver" }, guestName = { "Guest" })
     }
 
-    private suspend fun pages(): List<Page> = repository.pages.first()
+    private suspend fun pages(profileId: String = FIRST_PROFILE_ID): List<Page> = repository.pages(profileId).first()
     private suspend fun names() = pages().map { it.name }
 
     @Before
-    fun setUp() {
+    fun setUp() = runTest {
         context.deleteDatabase(fileName)
         open()
+        profiles.profiles.first()
     }
 
     @After
@@ -59,8 +64,8 @@ class PageRepositoryTest {
     @Test
     fun changesSurviveReopeningTheDatabase() = runTest {
         pages()
-        repository.add("Music")
-        repository.add("Maps")
+        repository.add(FIRST_PROFILE_ID, "Music")
+        repository.add(FIRST_PROFILE_ID, "Maps")
         repository.rename(pages()[1].id, "Radio")
         repository.move(pages()[2].id, -2)
         val before = pages()
@@ -74,7 +79,7 @@ class PageRepositoryTest {
     @Test
     fun movingStopsAtTheEnds() = runTest {
         pages()
-        repository.add("Two")
+        repository.add(FIRST_PROFILE_ID, "Two")
         repository.move(pages()[0].id, -1)
         repository.move(pages()[1].id, 5)
         assertEquals(listOf("Home", "Two"), names())
@@ -83,7 +88,7 @@ class PageRepositoryTest {
     @Test
     fun deletingRemovesWidgetsButKeepsTheLastPage() = runTest {
         val home = pages().single()
-        repository.add("Two")
+        repository.add(FIRST_PROFILE_ID, "Two")
         repository.delete(home.id)
         assertEquals(listOf("Two"), names())
         database.query("SELECT COUNT(*) FROM widgets", null).use {
@@ -98,17 +103,17 @@ class PageRepositoryTest {
     @Test
     fun pageAddedAfterDeletingGoesLast() = runTest {
         pages()
-        repository.add("Two")
-        repository.add("Three")
+        repository.add(FIRST_PROFILE_ID, "Two")
+        repository.add(FIRST_PROFILE_ID, "Three")
         repository.delete(pages()[0].id)
-        repository.add("Four")
+        repository.add(FIRST_PROFILE_ID, "Four")
         assertEquals(listOf("Two", "Three", "Four"), names())
     }
 
     @Test
     fun savingALayoutReplacesOnlyThatPagesWidgets() = runTest {
         val home = pages().single()
-        repository.add("Two")
+        repository.add(FIRST_PROFILE_ID, "Two")
         val edited = home.layout.copy(
             widgets = listOf(home.layout.widgets.first().copy(rect = GridRect(3, 3, 1, 1))),
         )
@@ -122,5 +127,71 @@ class PageRepositoryTest {
         open()
         assertEquals(edited, pages()[0].layout)
         assertEquals("new", pages()[1].layout.widgets.single().id)
+    }
+
+    @Test
+    fun profilesHaveSeparatePages() = runTest {
+        pages()
+        assertEquals(listOf("Home"), pages(GUEST_PROFILE_ID).map { it.name })
+        repository.add(GUEST_PROFILE_ID, "Visitors")
+        repository.move(pages(GUEST_PROFILE_ID)[1].id, -1)
+        assertEquals(listOf("Visitors", "Home"), pages(GUEST_PROFILE_ID).map { it.name })
+        assertEquals(listOf("Home"), names())
+
+        repository.delete(pages().single().id)
+        assertEquals("Each profile keeps its own last page", listOf("Home"), names())
+    }
+
+    @Test
+    fun copiedProfileGetsItsOwnCopyOfThePages() = runTest {
+        pages()
+        repository.add(FIRST_PROFILE_ID, "Music")
+        val phone = LinkedPhone(Phone("x", "Phone X"))
+        profiles.linkPhone(FIRST_PROFILE_ID, phone)
+        profiles.add("Copy", copyPagesFrom = FIRST_PROFILE_ID)
+        val all = profiles.profiles.first()
+        assertEquals(listOf("Driver", "Copy", "Guest"), all.map { it.name })
+        assertEquals(listOf(listOf(phone), emptyList(), emptyList()), all.map { it.phones })
+
+        val original = pages()
+        val copy = pages(all[1].id)
+        assertEquals(original.map { it.name }, copy.map { it.name })
+        assertEquals(
+            original.map { page -> page.layout.widgets.map { it.type to it.rect } },
+            copy.map { page -> page.layout.widgets.map { it.type to it.rect } },
+        )
+        repository.saveLayout(copy[0].id, copy[0].layout.copy(widgets = emptyList()))
+        assertEquals(original, pages())
+    }
+
+    @Test
+    fun phoneUseIsKeptPerProfile() = runTest {
+        profiles.add("Passenger")
+        val passenger = profiles.profiles.first()[1].id
+        val phone = Phone("x", "Phone X")
+        profiles.linkPhone(FIRST_PROFILE_ID, LinkedPhone(phone))
+        profiles.linkPhone(passenger, LinkedPhone(phone))
+        profiles.linkPhone(passenger, LinkedPhone(phone, calls = false))
+        suspend fun phones() = profiles.profiles.first().take(2).map { it.phones }
+        assertEquals(listOf(listOf(LinkedPhone(phone)), listOf(LinkedPhone(phone, calls = false, music = true))), phones())
+
+        profiles.unlinkPhone(FIRST_PROFILE_ID, "x")
+        assertEquals(listOf(emptyList(), listOf(LinkedPhone(phone, calls = false, music = true))), phones())
+    }
+
+    @Test
+    fun deletedProfileTakesItsDataAlongAndDoesNotComeBack() = runTest {
+        pages()
+        profiles.linkPhone(FIRST_PROFILE_ID, LinkedPhone(Phone("x", "Phone X")))
+        profiles.delete(FIRST_PROFILE_ID)
+        profiles.delete(GUEST_PROFILE_ID)
+        profiles.rename(GUEST_PROFILE_ID, "Renamed")
+        assertEquals(listOf("Guest"), profiles.profiles.first().map { it.name })
+        listOf("pages", "widgets", "profile_phones").forEach { table ->
+            database.query("SELECT COUNT(*) FROM $table", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(table, 0, it.getInt(0))
+            }
+        }
     }
 }

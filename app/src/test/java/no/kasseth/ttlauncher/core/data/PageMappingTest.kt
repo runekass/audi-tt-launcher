@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PageMappingTest {
-    private val page = PageEntity("p", "Home", position = 0, gridColumns = 4, gridRows = 4)
+    private val page = PageEntity("p", "driver", "Home", position = 0, gridColumns = 4, gridRows = 4)
 
     private fun widget(id: String, col: Int, row: Int, span: Int = 1, type: String = "CLOCK") =
         WidgetEntity(id, "p", type, col, row, span, span)

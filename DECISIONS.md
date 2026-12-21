@@ -36,7 +36,6 @@ There is no video in this version. Restrictions are needed with the video hub in
 ## 2026-12-21: pages and widgets stored with Room 2.8.5
 Room 2.8 (with KSP 2.3.16) was chosen over the newer Room 3 as the more established line. The schema
 is exported to `app/schemas` and committed, so migrations can be tested from version 1 onwards.
-Pages have no profile yet; Milestone 2 adds that with a migration.
 
 ## 2026-12-21: bad saved data must not crash the home screen
 A crashing home app would crash again on every start. Unknown or misplaced widgets are left out but
@@ -68,10 +67,34 @@ version 1 keeps all pages and turns the placeholder shortcut into the real one.
 - The app's name is stored with the shortcut, so a missing app is still recognisable.
 - If an update renames an app's start screen, the shortcut opens the same app's current one.
 
-## Open: waiting time in Automatic profile mode
-One known phone does not prove that a second is not about to connect, so a strict reading waits
-for the whole timeout on every start. Proposal: show the last active profile while waiting, then
-apply the result. To be decided before Milestone 2.
+## 2026-12-21: Automatic shows the last used profile while waiting
+Chosen by Rune. The wait lasts the whole timeout (10 s by default) unless more phones cannot change
+the outcome: two profiles already match, or no other profile has a phone linked.
+- Opening the editor, Pages or Profiles during the wait ends it; matches then become an offer.
+- Falling back to Guest is not remembered as the last used profile.
+- Without phone detection (release builds for now), Automatic is disabled and acts as Last active.
+
+## 2026-12-21: profiles, database version 3
+- Existing pages move to a first profile, "Driver". Guest always exists and cannot be renamed or deleted.
+- Copying a profile copies its pages, not its phones.
+- A phone may belong to several profiles; the launcher then asks.
+- Startup mode, waiting time and last profile are stored with DataStore 1.3.0.
+
+## 2026-12-21: Phone and Music buttons for every phone, database version 4
+Modelled on Mercedes MBUX, at Rune's request: two buttons per phone, so one can take calls while another plays
+music. There is no separate link step. A phone belongs to a profile while either button is on. The choice is
+saved but not applied: ordinary Android apps normally cannot control this. If Milestone 5 confirms that,
+show the choice and open the XTRONS Bluetooth screen instead.
+
+## 2026-12-21: simulated phones in debug builds only
+They stand in until Milestone 5 shows what the head unit allows, and are labelled SIMULATED wherever
+they appear. Phone identifiers must never be logged. Before real ones are stored, decide whether
+Android backup should include them.
+
+## Open: what counts as a startup
+A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
+restarts when the ignition is off, the launcher may keep running and not ask or look for phones again.
+Needs the ignition test in HARDWARE_TESTS.md.
 
 ## 2026-12-21: reference emulator `TT_Headunit_API_34`
 Android 14, 1024x600 at 160 dpi, landscape. The size is an assumption until the head unit is

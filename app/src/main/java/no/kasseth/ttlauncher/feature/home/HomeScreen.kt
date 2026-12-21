@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -42,9 +43,13 @@ import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 private val ScreenMargin = 16.dp
 
-/** [onEdit] and [onManagePages] are null when pages cannot be changed. */
+/**
+ * [onEdit], [onManagePages] and [onProfiles] are null when saved data cannot be used.
+ * [banner] is shown over the top of the page, so the page does not move under the user's finger.
+ */
 @Composable
 fun HomeScreen(
+    profileName: String,
     pages: List<Page>,
     pagerState: PagerState,
     apps: List<InstalledApp>?,
@@ -53,29 +58,34 @@ fun HomeScreen(
     onHome: () -> Unit,
     onEdit: (() -> Unit)?,
     onManagePages: (() -> Unit)?,
+    onProfiles: (() -> Unit)?,
     onOpenSettings: () -> Unit,
     onChooseHomeApp: () -> Unit,
     notice: String? = null,
+    banner: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.safeDrawingPadding().padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        StatusBar(pages, pagerState.currentPage, notice, now)
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            // Padding inside the pager, so swipes that start at the screen edge also count.
-            contentPadding = PaddingValues(horizontal = ScreenMargin),
-            pageSpacing = ScreenMargin,
-            key = { index -> pages.getOrNull(index)?.id ?: index },
-        ) { index ->
-            pages.getOrNull(index)?.let { page ->
-                val currentOnEdit by rememberUpdatedState(onEdit)
-                Box(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { currentOnEdit?.invoke() }) }) {
-                    PageContent(page, apps, now, onOpenApp, onEdit)
+        StatusBar(profileName, pages, pagerState.currentPage, notice, now)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                // Padding inside the pager, so swipes that start at the screen edge also count.
+                contentPadding = PaddingValues(horizontal = ScreenMargin),
+                pageSpacing = ScreenMargin,
+                key = { index -> pages.getOrNull(index)?.id ?: index },
+            ) { index ->
+                pages.getOrNull(index)?.let { page ->
+                    val currentOnEdit by rememberUpdatedState(onEdit)
+                    Box(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { currentOnEdit?.invoke() }) }) {
+                        PageContent(page, apps, now, onOpenApp, onEdit)
+                    }
                 }
             }
+            if (banner != null) Box(Modifier.padding(horizontal = ScreenMargin)) { banner() }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
@@ -94,6 +104,12 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f),
                 enabled = onManagePages != null,
             )
+            LauncherButton(
+                stringResource(R.string.dock_profiles),
+                onClick = { onProfiles?.invoke() },
+                modifier = Modifier.weight(1f),
+                enabled = onProfiles != null,
+            )
             LauncherButton(stringResource(R.string.dock_settings), onOpenSettings, Modifier.weight(1f))
             LauncherButton(stringResource(R.string.dock_home_app), onChooseHomeApp, Modifier.weight(1f))
         }
@@ -101,11 +117,19 @@ fun HomeScreen(
 }
 
 @Composable
-private fun StatusBar(pages: List<Page>, current: Int, notice: String?, now: ZonedDateTime) {
+private fun StatusBar(profileName: String, pages: List<Page>, current: Int, notice: String?, now: ZonedDateTime) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        Text(
+            profileName,
+            modifier = Modifier.widthIn(max = 280.dp),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(
             pages.getOrNull(current)?.name.orEmpty(),
             style = MaterialTheme.typography.titleLarge,
@@ -171,7 +195,7 @@ private fun HomeScreenPreview() {
     val pages = listOf(Page("1", "Home", DefaultHomeLayout), Page("2", "Music", DefaultHomeLayout))
     LauncherTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
-            HomeScreen(pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(), {}, {}, {}, {}, {}, {})
+            HomeScreen("Driver", pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(), {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

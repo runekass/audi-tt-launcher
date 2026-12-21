@@ -24,6 +24,7 @@ import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.apps.LocalAppIcons
 import no.kasseth.ttlauncher.feature.apps.appIntent
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
+import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 class MainActivity : ComponentActivity() {
@@ -32,9 +33,17 @@ class MainActivity : ComponentActivity() {
 
     private val homePresses = Channel<Unit>(Channel.CONFLATED)
 
+    private val profileViewModel: ProfileViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                ProfileViewModel(launcher.profileRepository, launcher.settingsRepository, launcher.phoneSource)
+            }
+        }
+    }
+
     private val viewModel: HomeViewModel by viewModels {
         viewModelFactory {
-            initializer { HomeViewModel(launcher.pageRepository, launcher.appCatalog) }
+            initializer { HomeViewModel(launcher.pageRepository, launcher.appCatalog, profileViewModel.activeId) }
         }
     }
 
@@ -49,6 +58,7 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalAppIcons provides launcher.appCatalog::icon) {
                     LauncherApp(
                         viewModel = viewModel,
+                        profileViewModel = profileViewModel,
                         homePresses = homePressFlow,
                         onOpenApp = ::openApp,
                         onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
