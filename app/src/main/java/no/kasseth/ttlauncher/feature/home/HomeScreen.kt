@@ -41,10 +41,15 @@ import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
 import no.kasseth.ttlauncher.feature.widgets.formatTime
+import no.kasseth.ttlauncher.ui.theme.Bar
+import no.kasseth.ttlauncher.ui.theme.BarDivider
+import no.kasseth.ttlauncher.ui.theme.BarLabelButton
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
+import no.kasseth.ttlauncher.ui.theme.TabTitle
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private val ScreenMargin = 16.dp
+private val DockHeight = 72.dp
 
 /** Opened by the map widget. Another start screen of the same app is used if this one has been renamed. */
 private val GoogleMapsApp = AppShortcutConfig(GOOGLE_MAPS, "com.google.android.maps.MapsActivity", "Google Maps")
@@ -94,31 +99,37 @@ fun HomeScreen(
             }
             if (banner != null) Box(Modifier.padding(horizontal = ScreenMargin)) { banner() }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            LauncherButton(stringResource(R.string.dock_home), onHome, Modifier.weight(1f))
-            LauncherButton(stringResource(R.string.dock_apps), onApps, Modifier.weight(1f))
-            LauncherButton(
+        // One framed bar of icons with their names, like the bars on the radio screen.
+        Bar(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin), height = DockHeight) {
+            BarLabelButton(R.drawable.ic_home, stringResource(R.string.dock_home), onHome, Modifier.weight(1f))
+            BarDivider()
+            BarLabelButton(R.drawable.ic_apps, stringResource(R.string.dock_apps), onApps, Modifier.weight(1f))
+            BarDivider()
+            BarLabelButton(
+                R.drawable.ic_edit,
                 stringResource(R.string.dock_edit),
                 onClick = { onEdit?.invoke() },
                 modifier = Modifier.weight(1f),
                 enabled = onEdit != null,
             )
-            LauncherButton(
+            BarDivider()
+            BarLabelButton(
+                R.drawable.ic_pages,
                 stringResource(R.string.dock_pages),
                 onClick = { onManagePages?.invoke() },
                 modifier = Modifier.weight(1f),
                 enabled = onManagePages != null,
             )
-            LauncherButton(
+            BarDivider()
+            BarLabelButton(
+                R.drawable.ic_person,
                 stringResource(R.string.dock_profiles),
                 onClick = { onProfiles?.invoke() },
                 modifier = Modifier.weight(1f),
                 enabled = onProfiles != null,
             )
-            LauncherButton(stringResource(R.string.dock_settings), onSettings, Modifier.weight(1f))
+            BarDivider()
+            BarLabelButton(R.drawable.ic_settings, stringResource(R.string.dock_settings), onSettings, Modifier.weight(1f))
         }
     }
 }
@@ -128,6 +139,7 @@ private fun StatusBar(profileName: String, pages: List<Page>, current: Int, noti
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Top,
     ) {
         Text(
             profileName,
@@ -137,12 +149,8 @@ private fun StatusBar(profileName: String, pages: List<Page>, current: Int, noti
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            pages.getOrNull(current)?.name.orEmpty(),
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // The page is shown like the chosen source on the radio screen.
+        TabTitle(pages.getOrNull(current)?.name.orEmpty(), Modifier.widthIn(max = 320.dp))
         if (pages.size > 1) {
             Text(
                 stringResource(R.string.page_position, current + 1, pages.size),

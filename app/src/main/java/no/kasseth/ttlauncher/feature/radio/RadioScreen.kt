@@ -1,7 +1,6 @@
 package no.kasseth.ttlauncher.feature.radio
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,11 +52,16 @@ import kotlinx.coroutines.delay
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.ui.theme.Bar
+import no.kasseth.ttlauncher.ui.theme.BarDivider
+import no.kasseth.ttlauncher.ui.theme.BarHeight
+import no.kasseth.ttlauncher.ui.theme.BarIconButton
+import no.kasseth.ttlauncher.ui.theme.BarSegment
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
+import no.kasseth.ttlauncher.ui.theme.TabTitle
 
 private val Gap = 12.dp
 private val StepButton = 72.dp
-private val BarHeight = 56.dp
 private val FavouriteWidth = 200.dp
 private val ToolWidth = 120.dp
 
@@ -105,7 +109,8 @@ fun RadioScreen(
     ) {
         Box(Modifier.fillMaxWidth().height(BarHeight)) {
             HomeButton(onClose, Modifier.align(Alignment.CenterStart))
-            Sources(
+            // Only internet radio for now; DAB, Bluetooth and Spotify are to come.
+            TabTitle(
                 if (showSettings) stringResource(R.string.radio_settings) else stringResource(R.string.radio_title),
                 Modifier.align(Alignment.Center),
             )
@@ -114,7 +119,7 @@ fun RadioScreen(
             FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Bar {
-                    Segment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
+                    BarSegment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
                         Text(stringResource(R.string.radio_back), style = MaterialTheme.typography.titleMedium)
                     }
                 }
@@ -128,13 +133,19 @@ fun RadioScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Bar {
                     val playing = state.status != RadioStatus.STOPPED
-                    ToolButton(
+                    BarIconButton(
                         if (playing) R.drawable.ic_radio_stop else R.drawable.ic_radio_play,
                         stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
                         radio.onPlayOrStop,
+                        width = ToolWidth,
                     )
-                    Divider()
-                    ToolButton(R.drawable.ic_settings, stringResource(R.string.radio_settings), { showSettings = true })
+                    BarDivider()
+                    BarIconButton(
+                        R.drawable.ic_settings,
+                        stringResource(R.string.radio_settings),
+                        { showSettings = true },
+                        width = ToolWidth,
+                    )
                 }
             }
         }
@@ -145,72 +156,7 @@ fun RadioScreen(
 @Composable
 private fun HomeButton(onClick: () -> Unit, modifier: Modifier) {
     Bar(modifier) {
-        ToolButton(R.drawable.ic_home, stringResource(R.string.radio_home), onClick, Modifier.width(88.dp))
-    }
-}
-
-/** Only internet radio for now; DAB, Bluetooth and Spotify are to come. */
-@Composable
-private fun Sources(title: String, modifier: Modifier) {
-    Column(
-        modifier.semantics { selected = true },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.primary,
-            fontFamily = LocalSkin.current.font,
-        )
-        Box(Modifier.width(48.dp).height(3.dp).background(MaterialTheme.colorScheme.primary))
-    }
-}
-
-/** A row of buttons in one frame, divided by thin lines, like the bars in MBUX. */
-@Composable
-private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val skin = LocalSkin.current
-    Row(
-        modifier.height(BarHeight)
-            .clip(skin.shape)
-            .background(skin.tile, skin.shape)
-            .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), skin.shape),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-@Composable
-private fun Divider() {
-    Box(Modifier.width(1.dp).fillMaxHeight(0.6f).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)))
-}
-
-@Composable
-private fun Segment(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    Box(
-        modifier.fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-        content = content,
-    )
-}
-
-@Composable
-private fun ToolButton(
-    @DrawableRes icon: Int,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier.width(ToolWidth),
-    enabled: Boolean = true,
-) {
-    Segment(onClick, modifier, enabled) {
-        Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(32.dp))
+        BarIconButton(R.drawable.ic_home, stringResource(R.string.radio_home), onClick, width = 88.dp)
     }
 }
 
@@ -341,8 +287,8 @@ private fun Favourites(state: RadioUiState, onPlay: (RadioStation) -> Unit) {
                 val playing = station.id == playingId
                 val description = stringResource(R.string.radio_favorite_number, i + 1, station.name)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (i > 0) Divider()
-                    Segment(
+                    if (i > 0) BarDivider()
+                    BarSegment(
                         onClick = { onPlay(station) },
                         modifier = Modifier.width(FavouriteWidth).semantics(mergeDescendants = true) {
                             contentDescription = description
@@ -408,27 +354,28 @@ private fun FavouriteSettings(
                     Text("${i + 1}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(station.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Divider()
-                ToolButton(
+                BarDivider()
+                BarIconButton(
                     R.drawable.ic_arrow_up,
                     stringResource(R.string.radio_favorite_up, station.name),
                     onClick = { onMove(station, -1) },
-                    modifier = Modifier.width(ToolWidth).alpha(if (i > 0) 1f else 0.3f),
                     enabled = i > 0,
+                    width = ToolWidth,
                 )
-                Divider()
-                ToolButton(
+                BarDivider()
+                BarIconButton(
                     R.drawable.ic_arrow_down,
                     stringResource(R.string.radio_favorite_down, station.name),
                     onClick = { onMove(station, 1) },
-                    modifier = Modifier.width(ToolWidth).alpha(if (i < favorites.lastIndex) 1f else 0.3f),
                     enabled = i < favorites.lastIndex,
+                    width = ToolWidth,
                 )
-                Divider()
-                ToolButton(
+                BarDivider()
+                BarIconButton(
                     R.drawable.ic_close,
                     stringResource(R.string.radio_favorite_remove, station.name),
                     onClick = { onRemove(station) },
+                    width = ToolWidth,
                 )
             }
         }

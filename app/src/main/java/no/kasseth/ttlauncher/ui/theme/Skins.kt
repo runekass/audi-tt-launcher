@@ -20,12 +20,14 @@ import no.kasseth.ttlauncher.core.model.ThemeId
  * from error, which shows that it does not fit.
  *
  * [screenColors] and [tileColors] run from top to bottom. Text must be readable on each of them.
+ * [barBorder] frames the bars of buttons, such as the dock and the radio's favourites, like the bars in MBUX.
  */
 class Skin(
     val colors: ColorScheme,
     val screenColors: List<Color>,
     val tileColors: List<Color>,
     val tileBorder: BorderStroke?,
+    val barBorder: BorderStroke,
     val shape: RoundedCornerShape,
     val font: FontFamily,
     val clockWeight: FontWeight,
@@ -53,6 +55,7 @@ val NeutralSkin = Skin(
     screenColors = listOf(Color.Black, Color.Black),
     tileColors = listOf(Color(0xFF17191C), Color(0xFF17191C)),
     tileBorder = null,
+    barBorder = BorderStroke(2.dp, Color(0xFFFFB4A2).copy(alpha = 0.7f)),
     shape = RoundedCornerShape(20.dp),
     font = FontFamily.Default,
     clockWeight = FontWeight.Light,
@@ -77,6 +80,8 @@ val SportSkin = Skin(
     screenColors = listOf(Color(0xFF0C0C0D), Color.Black),
     tileColors = listOf(Color(0xFF242628), Color(0xFF121314)),
     tileBorder = BorderStroke(1.dp, Color(0xFF3F4245)),
+    // A thin red line, like the trim on Audi's instruments.
+    barBorder = BorderStroke(1.dp, Color(0xFFFF5447)),
     shape = RoundedCornerShape(4.dp),
     // Falls back to the default font on a device without it.
     font = FontFamily(
@@ -104,6 +109,7 @@ val EleganceSkin = Skin(
     screenColors = listOf(Color(0xFF0F2145), Color(0xFF03060F)),
     tileColors = listOf(Color(0xFF223763), Color(0xFF101C36)),
     tileBorder = BorderStroke(1.dp, Color(0xFF35507F)),
+    barBorder = BorderStroke(1.5.dp, Color(0xFF7FD6FF).copy(alpha = 0.6f)),
     shape = RoundedCornerShape(28.dp),
     font = FontFamily.Default,
     // Thinner would suit the style, but is hard to read in sunlight.

@@ -72,6 +72,9 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next
 - [x] MBUX-style bars, Home tab, long press to add or remove a favourite, Settings to remove favourites
 - [x] Reorder favourites in Settings with up and down buttons; swipe the carousel (2026-12-22)
+- [x] Home screen styled like the radio screen, same layout: the bottom buttons as one framed bar of icons
+  and names, the page name as an accent title. The frame is set per skin; checked in all three skins on
+  the emulator (2026-12-22)
 - [ ] Once seen on the emulator: P4 was a favourite again after being removed. Not reproduced: removing it
   again survived a restart. Watch for it
 - [ ] Instrumented test for `ProfileDao.orderFavorites` (written code only checked on the emulator)
@@ -79,8 +82,15 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [ ] Instrumented tests not run for the radio screen: they erase the emulator's data. Run them when that
   is acceptable
 - [ ] On the XTRONS: playback, steering wheel buttons, calls and navigation prompts (HARDWARE_TESTS.md section 7)
-- [ ] Audio widget with sources: internet radio, DAB, Bluetooth, Spotify. DAB, Bluetooth and Spotify
-  through their apps' media sessions: show what is playing and offer Previous and Next, or open the app
+- [ ] Audio widget with sources: internet radio, NRK podcasts, DAB, Bluetooth, Spotify. DAB, Bluetooth and
+  Spotify through their apps' media sessions: show what is playing and offer Previous and Next, or open the app
+- [ ] NRK podcasts as a source tab beside Internet radio (agreed with Rune 2026-12-22):
+  - Shows and episodes from NRK's programme service (`psapi.nrk.no`, paths such as
+    `radio/catalog/podcast/<id>/episodes`); check NRK's own documentation first. RSS as a fallback
+  - Followed shows per profile, like favourites; newest episodes first; cover art in the carousel
+  - Pause and resume, skip back and forward, and the place in each episode remembered
+  - Optional download over Wi-Fi at home, for listening without coverage
+  - Undocumented service: may change without notice; NRK's terms for private use apply
 - [ ] Later: auto-resume after ignition on, editing the station list, a source for Radio Norge and Radio Rock
 
 ## Proposed: speed limits and traffic (agreed with Rune 2026-12-22, not scheduled)

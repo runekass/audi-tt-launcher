@@ -220,6 +220,17 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
 - The home widget is the short version: logo, station, one line of what is on, and the three buttons.
   A tap elsewhere on it opens the radio screen.
 
+## 2026-12-22: home screen styled like the radio screen
+- The home screen keeps its layout (status line, pages of widgets, six buttons at the bottom), but looks
+  like the radio screen, at Rune's request: the six buttons are one framed bar divided by thin lines, each
+  an icon with its name, and the page name is shown like the chosen source, in the accent colour with a
+  short line under it.
+- The bars are shared (`ui/theme/Bars.kt`), so the home screen and the radio screen look the same.
+- Each skin sets the frame of the bars with `Skin.barBorder`, along with the colours, corners and font it
+  already set: Neutral a 2 dp salmon line, Sport a thin red line like Audi's instrument trim, Elegance a
+  soft ice-blue line.
+- The names stay beside the icons, so the buttons are clear at a glance.
+
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
 restarts when the ignition is off, the launcher may keep running and not ask or look for phones again.
