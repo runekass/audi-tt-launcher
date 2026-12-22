@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.ZonedDateTime
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.LayoutTemplate
 import no.kasseth.ttlauncher.core.model.hasMap
@@ -30,10 +31,11 @@ import no.kasseth.ttlauncher.feature.apps.AppPicker
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.LauncherButton
+import no.kasseth.ttlauncher.feature.maps.DestinationEditor
 import no.kasseth.ttlauncher.feature.maps.rememberLocationRequest
 import no.kasseth.ttlauncher.feature.widgets.widgetName
 
-private enum class Panel { GRID, ADD, APP_FOR_NEW, APP_FOR_SELECTED, TEMPLATE, DISCARD }
+private enum class Panel { GRID, ADD, APP_FOR_NEW, APP_FOR_SELECTED, PLACE_FOR_NEW, PLACE_FOR_SELECTED, TEMPLATE, DISCARD }
 
 @Composable
 fun EditorScreen(
@@ -78,6 +80,9 @@ fun EditorScreen(
                     if (selected?.type == WidgetType.APP_SHORTCUT) {
                         LauncherButton(stringResource(R.string.app_choose), { panel = Panel.APP_FOR_SELECTED })
                     }
+                    if (selected?.type == WidgetType.DESTINATION) {
+                        LauncherButton(stringResource(R.string.destination_set), { panel = Panel.PLACE_FOR_SELECTED })
+                    }
                     LauncherButton(stringResource(R.string.editor_layouts), { panel = Panel.TEMPLATE })
                     LauncherButton(stringResource(R.string.editor_add), { panel = Panel.ADD })
                     LauncherButton(
@@ -109,6 +114,8 @@ fun EditorScreen(
                 onAdd = {
                     if (it == WidgetType.APP_SHORTCUT) {
                         panel = Panel.APP_FOR_NEW
+                    } else if (it == WidgetType.DESTINATION) {
+                        panel = Panel.PLACE_FOR_NEW
                     } else {
                         if (it == WidgetType.MAP) askForLocation()
                         onAdd(it, null)
@@ -129,6 +136,22 @@ fun EditorScreen(
                 apps = apps,
                 onPick = {
                     selected?.let { widget -> onConfigure(widget.id, it.toConfig()) }
+                    panel = Panel.GRID
+                },
+                onCancel = { panel = Panel.GRID },
+            )
+            Panel.PLACE_FOR_NEW -> DestinationEditor(
+                config = null,
+                onSave = {
+                    onAdd(WidgetType.DESTINATION, it)
+                    panel = Panel.GRID
+                },
+                onCancel = { panel = Panel.GRID },
+            )
+            Panel.PLACE_FOR_SELECTED -> DestinationEditor(
+                config = selected?.config as? DestinationConfig,
+                onSave = {
+                    selected?.let { widget -> onConfigure(widget.id, it) }
                     panel = Panel.GRID
                 },
                 onCancel = { panel = Panel.GRID },

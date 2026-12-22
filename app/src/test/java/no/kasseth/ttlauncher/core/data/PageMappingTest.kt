@@ -3,6 +3,7 @@ package no.kasseth.ttlauncher.core.data
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultGrid
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
+import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
@@ -54,6 +55,12 @@ class PageMappingTest {
         val widget = WidgetInstance(
             "w", WidgetType.APP_SHORTCUT, GridRect(0, 0, 1, 1), AppShortcutConfig("com.maps", "com.maps.Main", "Kart"),
         )
+        assertEquals(widget, PageWithWidgets(page, listOf(widget.toEntity("p"))).toPage().layout.widgets.single())
+    }
+
+    @Test
+    fun destinationSettingsSurviveSaving() {
+        val widget = WidgetInstance("d", WidgetType.DESTINATION, GridRect(0, 0, 1, 1), DestinationConfig("Hjem", "Storgata 1, Oslo"))
         assertEquals(widget, PageWithWidgets(page, listOf(widget.toEntity("p"))).toPage().layout.widgets.single())
     }
 

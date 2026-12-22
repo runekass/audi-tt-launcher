@@ -33,6 +33,7 @@ import java.time.ZonedDateTime
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
+import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetType
@@ -59,6 +60,7 @@ fun HomeScreen(
     apps: List<InstalledApp>?,
     now: ZonedDateTime,
     onOpenApp: (AppShortcutConfig) -> Unit,
+    onNavigate: (DestinationConfig) -> Unit,
     onHome: () -> Unit,
     onApps: () -> Unit,
     onEdit: (() -> Unit)?,
@@ -85,7 +87,7 @@ fun HomeScreen(
                 pages.getOrNull(index)?.let { page ->
                     val currentOnEdit by rememberUpdatedState(onEdit)
                     Box(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { currentOnEdit?.invoke() }) }) {
-                        PageContent(page, apps, now, onOpenApp, onEdit)
+                        PageContent(page, apps, now, onOpenApp, onNavigate, onEdit)
                     }
                 }
             }
@@ -166,6 +168,7 @@ private fun PageContent(
     apps: List<InstalledApp>?,
     now: ZonedDateTime,
     onOpenApp: (AppShortcutConfig) -> Unit,
+    onNavigate: (DestinationConfig) -> Unit,
     onEdit: (() -> Unit)?,
 ) {
     if (page.layout.widgets.isEmpty()) {
@@ -178,12 +181,16 @@ private fun PageContent(
         }
     } else {
         WidgetGridView(page.layout, Modifier.fillMaxSize()) { instance, modifier ->
-            val tappable = instance.type == WidgetType.APP_SHORTCUT || instance.type == WidgetType.MAP
-            val click = if (tappable) {
-                val config = if (instance.type == WidgetType.MAP) GoogleMapsApp else instance.config as? AppShortcutConfig
+            val open: (() -> Unit)? = when (instance.type) {
+                WidgetType.MAP -> { { onOpenApp(GoogleMapsApp) } }
+                WidgetType.APP_SHORTCUT -> (instance.config as? AppShortcutConfig)?.let { { onOpenApp(it) } } ?: { onEdit?.invoke() }
+                WidgetType.DESTINATION -> (instance.config as? DestinationConfig)?.let { { onNavigate(it) } } ?: { onEdit?.invoke() }
+                else -> null
+            }
+            val click = if (open != null) {
                 // Handles long press itself, because a clickable widget hides it from the page.
                 Modifier.clip(LocalSkin.current.shape).combinedClickable(
-                    onClick = { if (config != null) onOpenApp(config) else onEdit?.invoke() },
+                    onClick = open,
                     onLongClick = { onEdit?.invoke() },
                 )
             } else {
@@ -200,7 +207,7 @@ private fun HomeScreenPreview() {
     val pages = listOf(Page("1", "Home", DefaultHomeLayout), Page("2", "Music", DefaultHomeLayout))
     LauncherTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
-            HomeScreen("Driver", pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(), {}, {}, {}, {}, {}, {}, {})
+            HomeScreen("Driver", pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(), {}, {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

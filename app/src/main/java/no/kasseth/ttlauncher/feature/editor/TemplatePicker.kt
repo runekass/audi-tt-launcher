@@ -104,6 +104,7 @@ private val WidgetType.shortName
         WidgetType.SAMPLE_RADIO -> R.string.sample_radio_title
         WidgetType.APP_SHORTCUT -> R.string.template_app
         WidgetType.MAP -> R.string.widget_map
+        WidgetType.DESTINATION -> R.string.widget_destination
     }
 
 val LayoutTemplate.title: Int

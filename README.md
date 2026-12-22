@@ -51,6 +51,7 @@ before making it the home app; it includes the way back to the original launcher
 | Starter layouts for new and existing pages | Working |
 | Apps screen: all apps, navigation, video, Play Store | Working; video asks whether you are parked |
 | Map widget: Google map that follows the car; tap opens Google Maps | Built; needs your own Google Maps key |
+| Destination buttons: one tap starts directions in Google Maps | Built |
 | Radio, phone, vehicle, TPMS | Not started |
 
 ## Google Maps key for the map widget

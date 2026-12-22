@@ -2,6 +2,7 @@ package no.kasseth.ttlauncher.app
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -20,6 +21,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
+import no.kasseth.ttlauncher.core.model.DestinationConfig
+import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
+import no.kasseth.ttlauncher.feature.maps.navigationUri
+import no.kasseth.ttlauncher.feature.maps.searchUri
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.apps.LocalAppIcons
 import no.kasseth.ttlauncher.feature.apps.appIntent
@@ -59,6 +64,7 @@ class MainActivity : ComponentActivity() {
                     profileViewModel = profileViewModel,
                     homePresses = homePressFlow,
                     onOpenApp = ::openApp,
+                    onNavigate = ::navigate,
                     onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
                     onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
                 )
@@ -91,6 +97,21 @@ class MainActivity : ComponentActivity() {
             appIntent(target.packageName, target.activityName),
             failure = getString(R.string.app_open_failed, target.label),
         )
+    }
+
+    /** Directions in Google Maps, or else the place in another map app. The address is never logged. */
+    private fun navigate(destination: DestinationConfig) {
+        val directions = Intent(Intent.ACTION_VIEW, Uri.parse(navigationUri(destination.address)))
+            .setPackage(GOOGLE_MAPS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(directions)
+        } catch (_: ActivityNotFoundException) {
+            start(
+                Intent(Intent.ACTION_VIEW, Uri.parse(searchUri(destination.address))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                failure = getString(R.string.destination_no_map_app),
+            )
+        }
     }
 
     private fun openSettings(action: String) =

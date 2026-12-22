@@ -27,6 +27,7 @@ enum class WidgetType(val defaultColSpan: Int, val defaultRowSpan: Int) {
     SAMPLE_RADIO(2, 2),
     APP_SHORTCUT(1, 1),
     MAP(2, 2),
+    DESTINATION(1, 1),
 }
 
 data class WidgetInstance(

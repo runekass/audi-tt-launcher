@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
+import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.ThemeId
@@ -63,6 +64,7 @@ fun LauncherApp(
     profileViewModel: ProfileViewModel,
     homePresses: Flow<Unit>,
     onOpenApp: (InstalledApp?, AppShortcutConfig) -> Unit,
+    onNavigate: (DestinationConfig) -> Unit,
     onOpenSettings: () -> Unit,
     onChooseHomeApp: () -> Unit,
 ) {
@@ -205,6 +207,7 @@ fun LauncherApp(
                         apps = apps,
                         now = now,
                         onOpenApp = { onOpenApp(apps?.find(it), it) },
+                        onNavigate = onNavigate,
                         onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
                         onApps = { destination = Destination.APPS },
                         onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed },

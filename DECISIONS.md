@@ -128,6 +128,12 @@ cannot be shown inside the launcher: Android allows that only for apps that opt 
 - The map uses Google's dark style in every theme.
 - Java 17 bytecode, because the map library requires it.
 
+## 2026-12-22: destination buttons hand directions to Google Maps
+Directions inside the launcher would need Google's Navigation SDK, which requires a contract with Google, or
+a billed route service. A button instead opens Google Maps' own driving directions (`google.navigation:`),
+which costs nothing and keeps one navigation app. Without Google Maps, any map app is asked to show the
+address. Addresses are set in the editor, so only while parked, and stay on the unit.
+
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
 restarts when the ignition is off, the launcher may keep running and not ask or look for phones again.

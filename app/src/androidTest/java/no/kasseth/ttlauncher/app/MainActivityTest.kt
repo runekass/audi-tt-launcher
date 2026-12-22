@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
@@ -218,6 +219,26 @@ class MainActivityTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Settings").fetchSemanticsNodes().size == 2 }
         compose.activityRule.scenario.recreate()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Settings").fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
+    fun destinationCanBeAddedAndIsKept() {
+        compose.onNodeWithText("Tap to choose an app").performClick()
+        click("I am parked")
+        widget("App shortcut, column 3, row 3, size 2 by 2").performClick()
+        click("Remove")
+        click("Add widget")
+        click("Destination")
+        compose.onNodeWithText("Name, for example Home").performTextInput("Hjem")
+        compose.onNodeWithText("Address").performTextInput("Storgata 1, Oslo")
+        click("Save")
+        waitForText("Set destination")
+        click("Save")
+
+        waitForText("Directions to")
+        compose.activityRule.scenario.recreate()
+        waitForText("Hjem")
+        compose.onNodeWithText("Directions to").assertIsDisplayed()
     }
 
     @Test

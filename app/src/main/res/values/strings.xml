@@ -29,6 +29,14 @@
     <string name="map_position_off">Position off</string>
     <string name="map_position_searching">Finding position…</string>
     <string name="map_position_uncertain">Position uncertain</string>
+    <string name="widget_destination">Destination</string>
+    <string name="destination_directions_to">Directions to</string>
+    <string name="destination_none">Tap to set an address</string>
+    <string name="destination_set">Set destination</string>
+    <string name="destination_name">Name, for example Home</string>
+    <string name="destination_address">Address</string>
+    <string name="destination_hint">Write the address as you would search for it in Google Maps. A tap on the button starts directions.</string>
+    <string name="destination_no_map_app">No map app can open this address.</string>
     <string name="widget_app_shortcut">App shortcut</string>
     <string name="dock_apps">Apps</string>
     <string name="apps_all">All apps</string>

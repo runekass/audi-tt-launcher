@@ -15,3 +15,11 @@ data class AppShortcutConfig(
     val activityName: String,
     val label: String,
 ) : WidgetConfig
+
+/** A place to drive to. [address] is searched for as written; [name] is what the button shows. */
+@Serializable
+@SerialName("destination")
+data class DestinationConfig(
+    val name: String,
+    val address: String,
+) : WidgetConfig
