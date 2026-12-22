@@ -302,3 +302,10 @@ Needs the ignition test in HARDWARE_TESTS.md.
 ## 2026-12-21: reference emulator `TT_Headunit_API_34`
 Android 14, 1024x600 at 160 dpi, landscape. The size is an assumption until the head unit is
 measured. The shell was also checked at 1280x720.
+
+## 2026-12-23: the dock fits any screen density
+On the XTRONS the dock's "Settings" was cut off, so the head unit has fewer dp across than the
+emulator (a higher density or a larger font). The dock now measures its labels: if every name fits
+beside its icon at the normal size, they stay side by side; otherwise all six go under their icons in
+a smaller size, so the parts stay alike. A label that still does not fit shrinks rather than being
+cut. Checked on the emulator at 160, 213, 240 and 280 dpi.

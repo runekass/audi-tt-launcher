@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +42,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Bars are at least this tall, so each part is easy to hit while driving. */
 val BarHeight = 56.dp
@@ -95,13 +102,14 @@ fun BarSegment(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    padding: Dp = SegmentPadding,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
         modifier.fillMaxHeight()
             .alpha(if (enabled) 1f else DisabledAlpha)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = padding),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -122,7 +130,33 @@ fun BarIconButton(
     }
 }
 
-/** An icon with its name beside it, for bars where an icon alone would not be clear enough. */
+private val SegmentPadding = 16.dp
+private val LabelIcon = 28.dp
+private val LabelGap = 10.dp
+private val StackedPadding = 4.dp
+
+/** A label that still does not fit shrinks down to this size instead of being cut off. */
+private val LabelMinSize = 11.sp
+
+/**
+ * Whether every one of [labels] fits beside its icon in a [BarLabelButton] [segmentWidth] wide. A bar asks
+ * this once for all its labels, so they all have the same layout and size.
+ */
+@Composable
+fun labelsFitBeside(labels: List<String>, segmentWidth: Dp): Boolean {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleLarge
+    val density = LocalDensity.current
+    val widest = remember(labels, style, density) {
+        labels.maxOfOrNull { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width } ?: 0
+    }
+    return with(density) { widest.toDp() } + LabelIcon + LabelGap + SegmentPadding * 2 <= segmentWidth
+}
+
+/**
+ * An icon with its name beside it, for bars where an icon alone would not be clear enough. When [stacked],
+ * the name is under the icon in a smaller size, for screens too narrow to have them side by side.
+ */
 @Composable
 fun BarLabelButton(
     @DrawableRes icon: Int,
@@ -130,13 +164,36 @@ fun BarLabelButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    stacked: Boolean = false,
 ) {
-    BarSegment(onClick, modifier, enabled) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(28.dp))
-            Text(label, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+    if (stacked) {
+        BarSegment(onClick, modifier, enabled, padding = StackedPadding) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp))
+                BarLabel(label, MaterialTheme.typography.titleSmall, Modifier)
+            }
+        }
+    } else {
+        BarSegment(onClick, modifier, enabled) {
+            Row(horizontalArrangement = Arrangement.spacedBy(LabelGap), verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(LabelIcon))
+                // The label gets what the icon leaves.
+                BarLabel(label, MaterialTheme.typography.titleLarge, Modifier.weight(1f, fill = false))
+            }
         }
     }
+}
+
+@Composable
+private fun BarLabel(label: String, style: TextStyle, modifier: Modifier) {
+    BasicText(
+        label,
+        modifier = modifier,
+        style = style.copy(color = LocalContentColor.current),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = LabelMinSize, maxFontSize = style.fontSize),
+    )
 }
 
 /**

@@ -4,6 +4,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import no.kasseth.ttlauncher.ui.theme.Bar
 import no.kasseth.ttlauncher.ui.theme.BarDivider
 import no.kasseth.ttlauncher.ui.theme.BarLabelButton
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
+import no.kasseth.ttlauncher.ui.theme.labelsFitBeside
 import no.kasseth.ttlauncher.ui.theme.TabTitle
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
@@ -99,37 +101,67 @@ fun HomeScreen(
             }
             if (banner != null) Box(Modifier.padding(horizontal = ScreenMargin)) { banner() }
         }
-        // One framed bar of icons with their names, like the bars on the radio screen.
-        Bar(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin), height = DockHeight) {
-            BarLabelButton(R.drawable.ic_home, stringResource(R.string.dock_home), onHome, Modifier.weight(1f))
+        Dock(onHome, onApps, onEdit, onManagePages, onProfiles, onSettings)
+    }
+}
+
+/**
+ * One framed bar of icons with their names, like the bars on the radio screen. On a screen too narrow for
+ * every name beside its icon, all the names go under their icons.
+ */
+@Composable
+private fun Dock(
+    onHome: () -> Unit,
+    onApps: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onManagePages: (() -> Unit)?,
+    onProfiles: (() -> Unit)?,
+    onSettings: () -> Unit,
+) {
+    val labels = listOf(
+        stringResource(R.string.dock_home),
+        stringResource(R.string.dock_apps),
+        stringResource(R.string.dock_edit),
+        stringResource(R.string.dock_pages),
+        stringResource(R.string.dock_profiles),
+        stringResource(R.string.dock_settings),
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin)) {
+        // Each of the six parts gets an equal share, less the five dividers.
+        val stacked = !labelsFitBeside(labels, (maxWidth - (labels.size - 1).dp) / labels.size)
+        Bar(Modifier.fillMaxWidth(), height = DockHeight) {
+            BarLabelButton(R.drawable.ic_home, labels[0], onHome, Modifier.weight(1f), stacked = stacked)
             BarDivider()
-            BarLabelButton(R.drawable.ic_apps, stringResource(R.string.dock_apps), onApps, Modifier.weight(1f))
+            BarLabelButton(R.drawable.ic_apps, labels[1], onApps, Modifier.weight(1f), stacked = stacked)
             BarDivider()
             BarLabelButton(
                 R.drawable.ic_edit,
-                stringResource(R.string.dock_edit),
+                labels[2],
                 onClick = { onEdit?.invoke() },
                 modifier = Modifier.weight(1f),
                 enabled = onEdit != null,
+                stacked = stacked,
             )
             BarDivider()
             BarLabelButton(
                 R.drawable.ic_pages,
-                stringResource(R.string.dock_pages),
+                labels[3],
                 onClick = { onManagePages?.invoke() },
                 modifier = Modifier.weight(1f),
                 enabled = onManagePages != null,
+                stacked = stacked,
             )
             BarDivider()
             BarLabelButton(
                 R.drawable.ic_person,
-                stringResource(R.string.dock_profiles),
+                labels[4],
                 onClick = { onProfiles?.invoke() },
                 modifier = Modifier.weight(1f),
                 enabled = onProfiles != null,
+                stacked = stacked,
             )
             BarDivider()
-            BarLabelButton(R.drawable.ic_settings, stringResource(R.string.dock_settings), onSettings, Modifier.weight(1f))
+            BarLabelButton(R.drawable.ic_settings, labels[5], onSettings, Modifier.weight(1f), stacked = stacked)
         }
     }
 }

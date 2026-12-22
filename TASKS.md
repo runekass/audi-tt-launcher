@@ -17,7 +17,8 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [x] Android Studio, SDK, emulator, JDK
 - [x] Kotlin/Compose project, Gradle Kotlin DSL, git, .gitignore, README
 - [x] Emulator builds and launches; versions recorded in DECISIONS.md
-- [ ] XTRONS hardware details recorded
+- [ ] XTRONS hardware details recorded. The XTRONS cut "Settings" in the dock (Rune, 2026-12-23), so its
+  screen is narrower in dp than the emulator's; the dock now adapts. Record `wm size` and `wm density`.
 
 ## Milestone 1: home and widget engine
 - [x] Full-screen landscape home with top status and bottom dock
