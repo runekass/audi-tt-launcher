@@ -1,0 +1,186 @@
+package no.kasseth.ttlauncher.feature.podcast
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import no.kasseth.ttlauncher.core.data.PodcastProgressRepository
+import no.kasseth.ttlauncher.core.data.ProfileRepository
+import no.kasseth.ttlauncher.core.model.AppHub
+import no.kasseth.ttlauncher.core.model.EpisodeProgress
+import no.kasseth.ttlauncher.core.model.LinkedPhone
+import no.kasseth.ttlauncher.core.model.PlayingEpisode
+import no.kasseth.ttlauncher.core.model.PodcastEpisode
+import no.kasseth.ttlauncher.core.model.PodcastShow
+import no.kasseth.ttlauncher.core.model.Profile
+import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.core.model.ThemeId
+import no.kasseth.ttlauncher.feature.radio.RadioControls
+import no.kasseth.ttlauncher.feature.radio.RadioState
+import no.kasseth.ttlauncher.feature.radio.RadioStatus
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PodcastViewModelTest {
+    private val drivkraft = PodcastShow("drivkraft", "Drivkraft")
+    private val krim = PodcastShow("krimrommet", "Krimrommet")
+    private val catalog = listOf(drivkraft, krim)
+    private val e1 = PodcastEpisode("e1", "drivkraft", "Drivkraft", "Episode 1", durationMs = 600_000)
+    private val e2 = PodcastEpisode("e2", "krimrommet", "Krimrommet", "Case 2", durationMs = 900_000)
+
+    private class FakeControls : RadioControls {
+        override val state = MutableStateFlow(RadioState())
+        val started = mutableListOf<Triple<String, String, Long>>()
+        override fun play(station: RadioStation, queue: List<RadioStation>) = Unit
+        override fun setQueue(queue: List<RadioStation>) = Unit
+        override fun playEpisode(episode: PodcastEpisode, audioUrl: String, startMs: Long) {
+            started += Triple(episode.id, audioUrl, startMs)
+            state.value = RadioState(
+                status = RadioStatus.CONNECTING,
+                episode = PlayingEpisode(episode.id, episode.showId, episode.showTitle, episode.title),
+                positionMs = startMs,
+                durationMs = episode.durationMs,
+            )
+        }
+        override fun resume() = state.update { it.copy(status = RadioStatus.PLAYING) }
+        override fun stop() = state.update { it.copy(status = RadioStatus.STOPPED) }
+        override fun next() = Unit
+        override fun previous() = Unit
+        fun at(status: RadioStatus, positionMs: Long) = state.update { it.copy(status = status, positionMs = positionMs) }
+    }
+
+    private class FakeSource(private val audio: String? = "https://podkast.nrk.no/fil/x.mp3") : PodcastSource {
+        val asked = mutableListOf<String>()
+        var episodes: Map<String, List<PodcastEpisode>> = emptyMap()
+        override suspend fun episodes(showId: String, count: Int): List<PodcastEpisode>? {
+            asked += showId
+            return episodes[showId]
+        }
+        override suspend fun audioUrl(episodeId: String) = audio
+    }
+
+    private class FakeProgress : PodcastProgressRepository {
+        override val progress = MutableStateFlow<Map<String, EpisodeProgress>>(emptyMap())
+        val saved = mutableListOf<EpisodeProgress>()
+        override suspend fun save(progress: EpisodeProgress) {
+            saved += progress
+            this.progress.update { it + (progress.episodeId to progress) }
+        }
+    }
+
+    private class FakeProfiles : ProfileRepository {
+        override val profiles: Flow<List<Profile>> = emptyFlow()
+        val follows = mutableListOf<Triple<String, String, Boolean>>()
+        override suspend fun add(name: String, copyFrom: String?) = Unit
+        override suspend fun rename(id: String, name: String) = Unit
+        override suspend fun delete(id: String) = Unit
+        override suspend fun setTheme(id: String, theme: ThemeId) = Unit
+        override suspend fun setInHub(profileId: String, hub: AppHub, packageName: String, shown: Boolean) = Unit
+        override suspend fun linkPhone(profileId: String, phone: LinkedPhone) = Unit
+        override suspend fun unlinkPhone(profileId: String, phoneId: String) = Unit
+        override suspend fun setRadioFavorite(profileId: String, stationId: String, favorite: Boolean) = Unit
+        override suspend fun orderRadioFavorites(profileId: String, stationIds: List<String>) = Unit
+        override suspend fun setLastStation(profileId: String, stationId: String) = Unit
+        override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) = Unit
+        override suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean) {
+            follows += Triple(profileId, showId, followed)
+        }
+    }
+
+    private val controls = FakeControls()
+    private val source = FakeSource().apply { episodes = mapOf("drivkraft" to listOf(e1), "krimrommet" to listOf(e2)) }
+    private val progress = FakeProgress()
+    private val repository = FakeProfiles()
+    private val profiles = MutableStateFlow<List<Profile>?>(listOf(Profile("anna", "Anna")))
+    private val activeId = MutableStateFlow<String?>("anna")
+
+    private fun viewModel(source: PodcastSource = this.source) =
+        PodcastViewModel(controls, repository, progress, source, profiles, activeId, catalog)
+
+    @Before
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun followingNothingListsEveryShowAndTheFirstShowsEpisodes() = runTest {
+        val state = viewModel().uiState.value
+        assertTrue(state.followsNone)
+        assertEquals(catalog, state.shows)
+        assertEquals(drivkraft, state.show)
+        assertEquals(EpisodeList.Ready(listOf(e1)), state.episodes)
+    }
+
+    @Test
+    fun followedShowsAreListedInTheirOrderAndChoosingOneListsItsEpisodes() = runTest {
+        profiles.value = listOf(Profile("anna", "Anna", podcastShows = listOf("krimrommet", "gone", "drivkraft")))
+        val model = viewModel()
+        assertEquals(listOf(krim, drivkraft), model.uiState.value.shows)
+        assertEquals(krim, model.uiState.value.show)
+        model.choose(drivkraft)
+        assertEquals(EpisodeList.Ready(listOf(e1)), model.uiState.value.episodes)
+    }
+
+    @Test
+    fun aFailedListCanBeAskedForAgain() = runTest {
+        val flaky = FakeSource()
+        val model = viewModel(flaky)
+        assertEquals(EpisodeList.Failed, model.uiState.value.episodes)
+        flaky.episodes = mapOf("drivkraft" to listOf(e1))
+        model.retry()
+        assertEquals(EpisodeList.Ready(listOf(e1)), model.uiState.value.episodes)
+    }
+
+    @Test
+    fun anEpisodeStartsAFewSecondsBeforeWhereItWasLeft() = runTest {
+        progress.progress.value = mapOf("e1" to EpisodeProgress("e1", "drivkraft", 120_000, 600_000))
+        val model = viewModel()
+        model.play(e1)
+        assertEquals(listOf(Triple("e1", "https://podkast.nrk.no/fil/x.mp3", 115_000L)), controls.started)
+    }
+
+    @Test
+    fun withoutAnAudioFileNothingStartsAndTheUserIsTold() = runTest {
+        val model = viewModel(FakeSource(audio = null).apply { episodes = source.episodes })
+        var told = 0
+        val watching = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.failures.collect { told++ } }
+        model.play(e1)
+        assertEquals(emptyList<Any>(), controls.started)
+        assertEquals(1, told)
+        watching.cancel()
+    }
+
+    @Test
+    fun thePlaceIsSavedEveryTenSecondsWhilePlayingAndAtOnceOnPause() = runTest {
+        val model = viewModel()
+        model.play(e1)
+        // Still loading: nothing saved.
+        assertEquals(emptyList<Any>(), progress.saved)
+        controls.at(RadioStatus.PLAYING, 1_000)
+        controls.at(RadioStatus.PLAYING, 5_000)
+        controls.at(RadioStatus.PLAYING, 11_000)
+        controls.at(RadioStatus.PLAYING, 12_000)
+        controls.at(RadioStatus.STOPPED, 13_500)
+        assertEquals(listOf(1_000L, 11_000L, 13_500L), progress.saved.map { it.positionMs })
+        assertEquals(EpisodeProgress("e1", "drivkraft", 13_500, 600_000), progress.saved.last())
+        assertEquals(RadioStatus.STOPPED, model.uiState.value.status)
+    }
+
+    @Test
+    fun followingIsSavedForTheActiveProfile() = runTest {
+        viewModel().setFollowed(krim, true)
+        assertEquals(listOf(Triple("anna", "krimrommet", true)), repository.follows)
+    }
+}

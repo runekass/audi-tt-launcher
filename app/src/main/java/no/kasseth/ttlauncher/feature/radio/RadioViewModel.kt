@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.model.NowPlaying
+import no.kasseth.ttlauncher.core.model.PlayingEpisode
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.moved
@@ -35,6 +36,8 @@ import no.kasseth.ttlauncher.core.model.stepIn
 /**
  * [station] is the one in the player, or else the active profile's last station, or null if neither is known.
  * [favorites] are the active profile's, in order. With [favoritesOnly], Next and Previous step through them only.
+ * [episode] is the podcast episode in the player, if that is what is loaded instead of a station; [status]
+ * is then the episode's.
  */
 data class RadioUiState(
     val stations: List<RadioStation> = emptyList(),
@@ -43,7 +46,13 @@ data class RadioUiState(
     val station: RadioStation? = null,
     val status: RadioStatus = RadioStatus.STOPPED,
     val nowPlaying: NowPlaying? = null,
-)
+    val episode: PlayingEpisode? = null,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+) {
+    /** The status of [station]: stopped while an episode is loaded. */
+    val stationStatus: RadioStatus get() = if (episode != null) RadioStatus.STOPPED else status
+}
 
 /** How often NRK's programme service is asked what is on, while an NRK station plays. */
 private val GuideInterval = 30.seconds
@@ -85,7 +94,7 @@ class RadioViewModel(
 
     val uiState: StateFlow<RadioUiState> = combine(controls.state, activeProfile, guideNow) { radio, profile, fromGuide ->
         val station = stations.find { it.id == radio.stationId } ?: stations.find { it.id == profile?.lastStationId }
-        val playing = radio.status == RadioStatus.PLAYING
+        val playing = radio.status == RadioStatus.PLAYING && radio.episode == null
         RadioUiState(
             stations = stations,
             favorites = profile?.radioFavorites.orEmpty(),
@@ -93,6 +102,9 @@ class RadioViewModel(
             station = station,
             status = radio.status,
             nowPlaying = if (playing) fromGuide ?: parseStreamTitle(radio.nowPlaying, station) else null,
+            episode = radio.episode,
+            positionMs = radio.positionMs,
+            durationMs = radio.durationMs,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RadioUiState(stations = stations))
 
@@ -103,7 +115,7 @@ class RadioViewModel(
         // Also catches stations changed with the steering wheel or the notification.
         viewModelScope.launch {
             controls.state
-                .filter { it.status != RadioStatus.STOPPED }
+                .filter { it.status != RadioStatus.STOPPED && it.episode == null }
                 .mapNotNull { it.stationId }
                 .distinctUntilChanged()
                 .collect { stationId -> save { profileId -> repository.setLastStation(profileId, stationId) } }
@@ -112,7 +124,7 @@ class RadioViewModel(
         // outside the launcher, so the steering wheel steps through the same stations as the launcher.
         viewModelScope.launch {
             uiState
-                .map { state -> state.station.takeIf { state.status != RadioStatus.STOPPED }?.let { queueFor(it, state) } }
+                .map { state -> state.station.takeIf { state.stationStatus != RadioStatus.STOPPED }?.let { queueFor(it, state) } }
                 .distinctUntilChanged()
                 .collect { queue -> if (queue != null) controls.setQueue(queue) }
         }
@@ -131,18 +143,34 @@ class RadioViewModel(
         save { profileId -> repository.setRadioFavoritesOnly(profileId, favoritesOnly) }
     }
 
-    /** Starts the shown station, or the first favourite or station if none is shown yet; stops if playing. */
+    /**
+     * Pauses or resumes a loaded episode. Otherwise starts the shown station, or the first favourite or station
+     * if none is shown yet, and stops it if playing.
+     */
     fun playOrStop() {
         val state = uiState.value
-        if (state.status != RadioStatus.STOPPED) {
+        when {
+            state.status != RadioStatus.STOPPED -> controls.stop()
+            state.episode != null -> controls.resume()
+            else -> playOrStopStation()
+        }
+    }
+
+    /** Like [playOrStop], but always for a station: a loaded episode gives way to it. */
+    fun playOrStopStation() {
+        val state = uiState.value
+        if (state.stationStatus != RadioStatus.STOPPED) {
             controls.stop()
         } else {
             (state.station ?: firstChoice(state))?.let(::play)
         }
     }
 
-    fun next() = step(1)
-    fun previous() = step(-1)
+    /** Skips forward in a loaded episode; otherwise the next station. */
+    fun next() = if (uiState.value.episode != null) controls.next() else step(1)
+
+    /** Skips back in a loaded episode; otherwise the previous station. */
+    fun previous() = if (uiState.value.episode != null) controls.previous() else step(-1)
 
     /** Always plays: in a car, Next on a silent radio means "play something else". */
     private fun step(offset: Int) {

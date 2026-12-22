@@ -19,6 +19,8 @@ import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.NowPlaying
+import no.kasseth.ttlauncher.core.model.PlayingEpisode
+import no.kasseth.ttlauncher.core.model.PodcastEpisode
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.ThemeId
@@ -48,9 +50,26 @@ class RadioViewModelTest {
         override fun setQueue(queue: List<RadioStation>) {
             this.playerQueue = queue.map { it.id }
         }
+        override fun playEpisode(episode: PodcastEpisode, audioUrl: String, startMs: Long) {
+            state.value = RadioState(
+                status = RadioStatus.PLAYING,
+                episode = PlayingEpisode(episode.id, episode.showId, episode.showTitle, episode.title),
+                positionMs = startMs,
+            )
+        }
+        var resumed = 0
+        override fun resume() {
+            resumed++
+            state.update { it.copy(status = RadioStatus.PLAYING) }
+        }
         override fun stop() = state.update { it.copy(status = RadioStatus.STOPPED) }
-        override fun next() = Unit
-        override fun previous() = Unit
+        val skips = mutableListOf<Int>()
+        override fun next() {
+            skips += 1
+        }
+        override fun previous() {
+            skips += -1
+        }
     }
 
     private class FakeProfiles(private val failing: Boolean = false) : ProfileRepository {
@@ -101,6 +120,28 @@ class RadioViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun withAnEpisodeLoadedTheWidgetSkipsInItAndPausesAndResumesIt() = runTest {
+        val repository = FakeProfiles()
+        profiles.value = listOf(Profile("anna", "Anna", lastStationId = "b"))
+        val model = viewModel(repository)
+        controls.playEpisode(PodcastEpisode("e1", "drivkraft", "Drivkraft", "Episode 1"), "https://podkast.nrk.no/e1.mp3", 0)
+        model.next()
+        model.previous()
+        assertEquals(listOf(1, -1), controls.skips)
+        assertEquals(emptyList<String>(), controls.played.map { it.first })
+        model.playOrStop()
+        assertEquals(RadioStatus.STOPPED, model.uiState.value.status)
+        model.playOrStop()
+        assertEquals(1, controls.resumed)
+        // The episode is not a station: the last station stays, and the radio's own button plays it.
+        assertEquals(emptyList<Pair<String, String>>(), repository.lastStations)
+        assertEquals(b, model.uiState.value.station)
+        assertEquals(RadioStatus.STOPPED, model.uiState.value.stationStatus)
+        model.playOrStopStation()
+        assertEquals(listOf("b"), controls.played.map { it.first })
+    }
 
     @Test
     fun showsTheProfilesLastStationUntilSomethingIsPlaying() = runTest {

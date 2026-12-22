@@ -5,13 +5,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import no.kasseth.ttlauncher.core.model.PodcastEpisode
-import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.feature.radio.fetchText
 
 /** Where podcast shows, episodes and their audio come from. Every answer is null when it cannot be had. */
 interface PodcastSource {
-    suspend fun show(showId: String): PodcastShow?
-
     /** The newest episodes first. */
     suspend fun episodes(showId: String, count: Int = EpisodePage): List<PodcastEpisode>?
 
@@ -28,9 +25,6 @@ interface PodcastSource {
  * without notice. Nothing about the user is sent: no account, no listening history.
  */
 class NrkPodcastSource : PodcastSource {
-    override suspend fun show(showId: String): PodcastShow? =
-        fetchText("$Base/radio/catalog/podcast/${safe(showId)}")?.let(::parseNrkShow)
-
     override suspend fun episodes(showId: String, count: Int): List<PodcastEpisode>? =
         fetchText("$Base/radio/catalog/podcast/${safe(showId)}/episodes?pageSize=$count&sort=desc")
             ?.let { parseNrkEpisodes(it, showId) }
@@ -53,17 +47,6 @@ private data class Titles(val title: String? = null, val subtitle: String? = nul
 
 @Serializable
 private data class Image(val url: String? = null, val width: Int = 0)
-
-@Serializable
-private data class Series(
-    val id: String? = null,
-    val titles: Titles? = null,
-    val squareImage: List<Image> = emptyList(),
-    val image: List<Image> = emptyList(),
-)
-
-@Serializable
-private data class ShowAnswer(val series: Series? = null)
 
 @Serializable
 private data class SeriesLink(val name: String? = null, val title: String? = null)
@@ -108,13 +91,6 @@ private inline fun <reified T> decode(json: String): T? = try {
     PodcastJson.decodeFromString<T>(json)
 } catch (_: IllegalArgumentException) {
     null
-}
-
-internal fun parseNrkShow(json: String): PodcastShow? {
-    val series = decode<ShowAnswer>(json)?.series ?: return null
-    val id = series.id.clean() ?: return null
-    val title = series.titles?.title.clean() ?: return null
-    return PodcastShow(id, title, series.squareImage.pick() ?: series.image.pick())
 }
 
 /** Episodes without an id or title are left out. */

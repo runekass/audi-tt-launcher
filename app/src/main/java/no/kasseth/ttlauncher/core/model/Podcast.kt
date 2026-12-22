@@ -1,7 +1,7 @@
 package no.kasseth.ttlauncher.core.model
 
 /** [id] is stored with the shows a profile follows: changing it loses them. */
-data class PodcastShow(val id: String, val title: String, val imageUrl: String? = null)
+data class PodcastShow(val id: String, val title: String)
 
 /** [date] is when it was published, as NRK writes it (ISO 8601), or null if unknown. */
 data class PodcastEpisode(
@@ -32,12 +32,6 @@ const val ResumeOverlapMs = 5_000L
 fun resumePosition(progress: EpisodeProgress?): Long = when {
     progress == null || progress.finished -> 0L
     else -> (progress.positionMs - ResumeOverlapMs).coerceAtLeast(0L)
-}
-
-/** [positionMs] moved by [offsetMs], kept inside the episode. A [durationMs] of 0 means the end is unknown. */
-fun skipped(positionMs: Long, durationMs: Long, offsetMs: Long): Long {
-    val moved = (positionMs + offsetMs).coerceAtLeast(0L)
-    return if (durationMs > 0) moved.coerceAtMost(durationMs) else moved
 }
 
 /** "57:13" or "1:02:05". */

@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -22,7 +23,11 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import no.kasseth.ttlauncher.app.MainActivity
+import no.kasseth.ttlauncher.core.model.PodcastEpisode
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.core.model.episodeMediaId
+import no.kasseth.ttlauncher.core.model.parseEpisodeMediaId
+import no.kasseth.ttlauncher.feature.podcast.isNrkAudio
 
 /**
  * Plays internet radio, also while another app is in front. Its media session is what the notification,
@@ -42,9 +47,10 @@ class RadioService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setSeekBackIncrementMs(SkipBackMs)
+            .setSeekForwardIncrementMs(SkipForwardMs)
             .build()
-        // A dropped connection restarts the same station instead of moving on to the next.
-        exoPlayer.repeatMode = Player.REPEAT_MODE_ONE
+        exoPlayer.addListener(RepeatStationsOnly(exoPlayer))
         reconnector = Reconnector(exoPlayer, Handler(Looper.getMainLooper())).also(exoPlayer::addListener)
 
         val openLauncher = PendingIntent.getActivity(
@@ -90,24 +96,73 @@ fun RadioStation.toMediaItem(): MediaItem = MediaItem.Builder()
     )
     .build()
 
-/** Other apps can only start the built-in stations, chosen by id; addresses they send are ignored. */
+/** How far the steering wheel's and the screen's skip buttons move in an episode. */
+const val SkipBackMs = 15_000L
+const val SkipForwardMs = 30_000L
+
+/**
+ * The address goes in the request metadata as well, which is what reaches [CatalogOnly] from the launcher.
+ * Show and episode are the artist and title, which the notification and car controls show.
+ */
+fun PodcastEpisode.toMediaItem(audioUrl: String): MediaItem = MediaItem.Builder()
+    .setMediaId(episodeMediaId(showId, id))
+    .setUri(audioUrl)
+    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(audioUrl.toUri()).build())
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(showTitle)
+            .setAlbumTitle(showTitle)
+            .setArtworkUri(imageUrl?.toUri())
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
+            .build(),
+    )
+    .build()
+
+private val MediaItem?.isEpisode: Boolean
+    get() = this?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE
+
+/**
+ * Other apps can only start the built-in stations, chosen by id, and NRK podcast episodes from NRK's own
+ * file server. Any other address is ignored.
+ */
 private object CatalogOnly : MediaSession.Callback {
     override fun onAddMediaItems(
         mediaSession: MediaSession,
         controller: MediaSession.ControllerInfo,
         mediaItems: MutableList<MediaItem>,
     ): ListenableFuture<MutableList<MediaItem>> =
-        Futures.immediateFuture(mediaItems.mapNotNull { StationCatalog.find(it.mediaId)?.toMediaItem() }.toMutableList())
+        Futures.immediateFuture(mediaItems.mapNotNull(::allowed).toMutableList())
+
+    private fun allowed(item: MediaItem): MediaItem? {
+        StationCatalog.find(item.mediaId)?.let { return it.toMediaItem() }
+        if (parseEpisodeMediaId(item.mediaId) == null || !item.isEpisode) return null
+        val url = (item.requestMetadata.mediaUri ?: item.localConfiguration?.uri)?.toString() ?: return null
+        return if (isNrkAudio(url)) item.buildUpon().setUri(url).build() else null
+    }
+}
+
+/** A dropped connection restarts the same station instead of moving on; an episode stops at its end. */
+private class RepeatStationsOnly(private val player: ExoPlayer) : Player.Listener {
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        player.repeatMode = if (mediaItem.isEpisode) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+    }
 }
 
 /**
  * Live radio cannot be paused: resuming later would play old audio. Pause therefore stops, and Play
  * connects again at the live point. Next and Previous always change station, wrapping around at the ends.
+ * A podcast episode pauses as usual, and Next and Previous skip forward and back within it, so a press
+ * on the steering wheel never loses the place in the episode.
  */
 private class LiveRadioPlayer(private val exoPlayer: ExoPlayer) : ForwardingPlayer(exoPlayer) {
+    private val episode: Boolean get() = exoPlayer.currentMediaItem.isEpisode
+
     override fun pause() {
         exoPlayer.playWhenReady = false
-        exoPlayer.stop()
+        if (!episode) exoPlayer.stop()
     }
 
     override fun setPlayWhenReady(playWhenReady: Boolean) {
@@ -121,15 +176,20 @@ private class LiveRadioPlayer(private val exoPlayer: ExoPlayer) : ForwardingPlay
 
     private fun step(offset: Int) {
         val count = mediaItemCount
-        if (count > 1) exoPlayer.seekToDefaultPosition(Math.floorMod(currentMediaItemIndex + offset, count))
+        when {
+            episode -> if (offset > 0) exoPlayer.seekForward() else exoPlayer.seekBack()
+            count > 1 -> exoPlayer.seekToDefaultPosition(Math.floorMod(currentMediaItemIndex + offset, count))
+        }
     }
 
+    private val canStep: Boolean get() = mediaItemCount > 1 || episode
+
     override fun isCommandAvailable(command: Int): Boolean =
-        command in StepCommands && mediaItemCount > 1 || super.isCommandAvailable(command)
+        command in StepCommands && canStep || super.isCommandAvailable(command)
 
     override fun getAvailableCommands(): Player.Commands {
         val commands = super.getAvailableCommands()
-        return if (mediaItemCount > 1) commands.buildUpon().addAll(*StepCommands.toIntArray()).build() else commands
+        return if (canStep) commands.buildUpon().addAll(*StepCommands.toIntArray()).build() else commands
     }
 
     companion object {
@@ -186,8 +246,9 @@ private class Reconnector(private val player: ExoPlayer, private val handler: Ha
         }
         val since = interruptedAt ?: return
         interruptedAt = null
+        // Only live radio needs to catch up; an episode goes on where it was.
         if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
-            now - since > CatchUpAfterMs && player.playWhenReady
+            now - since > CatchUpAfterMs && player.playWhenReady && !player.currentMediaItem.isEpisode
         ) {
             player.stop()
             player.prepare()
