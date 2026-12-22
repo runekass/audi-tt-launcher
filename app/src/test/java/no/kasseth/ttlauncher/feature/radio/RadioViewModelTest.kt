@@ -9,13 +9,16 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.LinkedPhone
+import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.ThemeId
@@ -69,8 +72,15 @@ class RadioViewModelTest {
     private val profiles = MutableStateFlow<List<Profile>?>(null)
     private val activeId = MutableStateFlow<String?>("anna")
 
-    private fun viewModel(repository: ProfileRepository = FakeProfiles()) =
-        RadioViewModel(controls, repository, profiles, activeId, stations)
+    private val asked = mutableListOf<String>()
+    private var guideSays: NowPlaying? = null
+    private val guide = ProgrammeGuide { channel ->
+        asked += channel
+        guideSays
+    }
+
+    private fun viewModel(repository: ProfileRepository = FakeProfiles(), all: List<RadioStation> = stations) =
+        RadioViewModel(controls, repository, profiles, activeId, guide, all)
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -138,8 +148,29 @@ class RadioViewModelTest {
         val model = viewModel()
         controls.state.value = RadioState("a", RadioStatus.RECONNECTING, nowPlaying = "Old song")
         assertNull(model.uiState.value.nowPlaying)
-        controls.state.value = RadioState("a", RadioStatus.PLAYING, nowPlaying = "New song")
-        assertEquals("New song", model.uiState.value.nowPlaying)
+        controls.state.value = RadioState("a", RadioStatus.PLAYING, nowPlaying = "Band - New song")
+        assertEquals(NowPlaying(title = "New song", artist = "Band"), model.uiState.value.nowPlaying)
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
+    fun nrkStationsAskTheGuideEvery30SecondsAndPreferItsAnswer() = runTest {
+        val nrk = RadioStation("nrk", "NRK", "https://nrk", nrkChannel = "p3")
+        val model = viewModel(all = listOf(nrk))
+        controls.state.value = RadioState("nrk", RadioStatus.PLAYING, nowPlaying = "Siesta: Stream says")
+        runCurrent()
+        // The guide knew nothing, so the stream's text is shown.
+        assertEquals(NowPlaying(programme = "Siesta", title = "Stream says"), model.uiState.value.nowPlaying)
+
+        guideSays = NowPlaying(programme = "Siesta", title = "Ordinary", artist = "Alex Warren")
+        advanceTimeBy(30_001)
+        assertEquals(guideSays, model.uiState.value.nowPlaying)
+        assertEquals(listOf("p3", "p3"), asked)
+
+        controls.state.value = RadioState("nrk", RadioStatus.STOPPED)
+        advanceTimeBy(60_000)
+        assertEquals(listOf("p3", "p3"), asked)
+        assertNull(model.uiState.value.nowPlaying)
     }
 
     @Test

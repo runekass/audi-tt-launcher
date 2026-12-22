@@ -175,6 +175,25 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
 - The last station is whatever was last playing in that profile, also when changed with the steering wheel.
 - The upgrade turns the sample radio widget into the real one and keeps everything else.
 
+## 2026-12-22: what is on, from the stream and from NRK
+- The stream items carry no title. Media3 lets a title set on the item hide the one the station sends,
+  which is why no station's own text showed at first.
+- The station's text is split: NRK sends "Programme: item", the others "Artist - Song" or a programme name.
+- For NRK channels the launcher also asks `psapi.nrk.no/channels/<channel>/liveelements/now` every 30
+  seconds while one plays, and prefers its answer: programme, song, artists and a picture. The service is
+  undocumented and may change; the stream's text is then shown. Only the channel name is sent. It is not
+  asked while stopped or for other stations.
+
+## 2026-12-22: station logos, bundled and online
+- Each station's logo is loaded from the broadcaster's site and cached. If that fails, a copy bundled in
+  `assets/logos` is shown; without either, the name.
+- The copies are the broadcasters' trademarks, bundled for Rune's own car only. **Remove them, or get
+  permission, before the app is published or shared.**
+- Sources (2026-12-22): NRK's channel logos at static.nrk.no (P1 Trøndelag uses P1's), Bauer's brand pages
+  for NRJ, Radio Norge and Radio Rock, and p4.no's site icon for P4. That icon is P4-gruppen's general
+  mark rather than a P4 logo. No logo was found for P5 Hits, which shows its name.
+- NRK's logos are the light variant, with white text, made for the dark themes.
+
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
 restarts when the ignition is off, the launcher may keep running and not ask or look for phones again.

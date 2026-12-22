@@ -30,6 +30,7 @@ import no.kasseth.ttlauncher.feature.apps.LocalAppIcons
 import no.kasseth.ttlauncher.feature.apps.appIntent
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
 import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
+import no.kasseth.ttlauncher.feature.radio.NrkProgrammeGuide
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 
 class MainActivity : ComponentActivity() {
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
                     launcher.profileRepository,
                     profileViewModel.profiles,
                     profileViewModel.activeId,
+                    NrkProgrammeGuide(),
                 )
             }
         }

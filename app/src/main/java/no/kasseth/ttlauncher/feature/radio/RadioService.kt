@@ -72,14 +72,17 @@ class RadioService : MediaSessionService() {
     }
 }
 
+/**
+ * The title is left empty on purpose: a title set here would hide the one the station sends with its audio.
+ * The station name goes in Station and Artist, which the notification and car controls show instead.
+ */
 fun RadioStation.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setUri(streamUrl)
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setStation(name)
-            .setTitle(name)
-            .setDisplayTitle(name)
+            .setArtist(name)
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)

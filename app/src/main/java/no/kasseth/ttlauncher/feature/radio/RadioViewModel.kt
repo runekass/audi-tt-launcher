@@ -2,8 +2,16 @@ package no.kasseth.ttlauncher.feature.radio
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,8 +23,10 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.core.data.ProfileRepository
+import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.core.model.parseStreamTitle
 import no.kasseth.ttlauncher.core.model.radioQueue
 
 /**
@@ -28,26 +38,56 @@ data class RadioUiState(
     val favorites: List<String> = emptyList(),
     val station: RadioStation? = null,
     val status: RadioStatus = RadioStatus.STOPPED,
-    val nowPlaying: String? = null,
+    val nowPlaying: NowPlaying? = null,
 )
 
+/** How often NRK's programme service is asked what is on, while an NRK station plays. */
+private val GuideInterval = 30.seconds
+
+/**
+ * [guide] is asked what is on while an NRK station plays; what it says is preferred over the stream's own
+ * text, which is used whenever the guide knows nothing.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class RadioViewModel(
     private val controls: RadioControls,
     private val repository: ProfileRepository,
     profiles: StateFlow<List<Profile>?>,
     private val activeId: StateFlow<String?>,
+    private val guide: ProgrammeGuide,
     private val stations: List<RadioStation> = StationCatalog.stations,
 ) : ViewModel() {
 
     private val activeProfile = combine(profiles, activeId) { all, id -> all?.find { it.id == id } }
 
-    val uiState: StateFlow<RadioUiState> = combine(controls.state, activeProfile) { radio, profile ->
+    private val guideNow: Flow<NowPlaying?> = controls.state
+        .map { radio ->
+            stations.find { it.id == radio.stationId }?.nrkChannel?.takeIf { radio.status == RadioStatus.PLAYING }
+        }
+        .distinctUntilChanged()
+        .flatMapLatest { channel ->
+            if (channel == null) {
+                flowOf(null)
+            } else {
+                flow {
+                    emit(null)
+                    while (true) {
+                        emit(guide.nowOn(channel))
+                        delay(GuideInterval)
+                    }
+                }
+            }
+        }
+
+    val uiState: StateFlow<RadioUiState> = combine(controls.state, activeProfile, guideNow) { radio, profile, fromGuide ->
+        val station = stations.find { it.id == radio.stationId } ?: stations.find { it.id == profile?.lastStationId }
+        val playing = radio.status == RadioStatus.PLAYING
         RadioUiState(
             stations = stations,
             favorites = profile?.radioFavorites.orEmpty(),
-            station = stations.find { it.id == radio.stationId } ?: stations.find { it.id == profile?.lastStationId },
+            station = station,
             status = radio.status,
-            nowPlaying = radio.nowPlaying.takeIf { radio.status == RadioStatus.PLAYING },
+            nowPlaying = if (playing) fromGuide ?: parseStreamTitle(radio.nowPlaying, station) else null,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RadioUiState(stations = stations))
 

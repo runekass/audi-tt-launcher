@@ -58,9 +58,12 @@ especially sections 6 and 7 of HARDWARE_TESTS.md.
 - [x] Reconnects after network loss; Pause stops, so Play always starts at the live point
 - [x] Favourites and last station per profile; Next and Previous step through favourites
 - [x] Radio widget in every size, replacing the sample; station list screen
-- [ ] Show the station's own title. Bug: the station name set on each stream hides it. NRK P3, P1, mP3,
-  P4, P5 Hits and NRJ send one; NRK Nyheter, Radio Norge and Radio Rock send none (checked 2026-12-22)
-- [ ] Programme, song and picture for NRK channels from NRK's undocumented `psapi.nrk.no`
+- [x] Show the station's own title, split into programme, song and artist. NRK P3, P1, mP3, P4, P5 Hits
+  and NRJ send one; NRK Nyheter, Radio Norge and Radio Rock send none (checked 2026-12-22). Unit tested;
+  not yet seen in the app
+- [x] Programme, song and picture for NRK channels from NRK's undocumented `psapi.nrk.no`, asked every
+  30 seconds while an NRK station plays. Unit tested; not yet seen in the app. Nyheter and P1 Trøndelag's
+  own channel id answer with nothing, so P1 Trøndelag asks for `p1_trondelag`
 - [ ] Station logos
 - [ ] Full radio screen modelled on MBUX (photo IMG_1821, kept outside the repository)
 - [ ] On the XTRONS: playback, steering wheel buttons, calls and navigation prompts (HARDWARE_TESTS.md section 7)

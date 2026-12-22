@@ -1,7 +1,10 @@
 package no.kasseth.ttlauncher.feature.radio
 
 import androidx.media3.common.MediaMetadata
+import java.io.File
+import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.core.model.parseStreamTitle
 import no.kasseth.ttlauncher.core.model.radioQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -52,5 +55,76 @@ class RadioTest {
         assertNull(nowPlaying(title("b"), b))
         assertNull(nowPlaying(title("  "), b))
         assertNull(nowPlaying(title(null), b))
+    }
+
+    @Test
+    fun everyLogoIsSecureAndEveryBundledLogoExists() {
+        val stations = StationCatalog.stations
+        assertTrue(stations.mapNotNull { it.logoUrl }.all { it.startsWith("https://") })
+        // Unit tests run in the module folder.
+        val missing = stations.mapNotNull { it.logoAsset }.filterNot { File("src/main/assets/logos/$it").isFile }
+        assertEquals(emptyList<String>(), missing)
+    }
+
+    private val nrk = RadioStation("nrk-p3", "NRK P3", "https://p3", nrkChannel = "p3")
+
+    @Test
+    fun nrkStreamTitlesAreProgrammeThenItem() {
+        assertEquals(
+            NowPlaying(programme = "Siesta", title = "Vi sjekker livsgnisten"),
+            parseStreamTitle("Siesta: Vi sjekker livsgnisten", nrk),
+        )
+        assertEquals(NowPlaying(title = "Dagsnytt"), parseStreamTitle("Dagsnytt", nrk))
+    }
+
+    @Test
+    fun otherStreamTitlesAreArtistAndSongOrTheProgramme() {
+        assertEquals(
+            NowPlaying(title = "Ordinary", artist = "Alex Warren"),
+            parseStreamTitle("Alex Warren - Ordinary", a),
+        )
+        assertEquals(
+            NowPlaying(programme = "P4 direkte med Jan Normann"),
+            parseStreamTitle("P4 direkte med Jan Normann", a),
+        )
+        assertNull(parseStreamTitle(" A ", a))
+        assertNull(parseStreamTitle("", a))
+        assertNull(parseStreamTitle(null, a))
+    }
+
+    @Test
+    fun nowPlayingFitsOnOneLine() {
+        assertEquals(
+            "Siesta · Ordinary – Alex Warren",
+            NowPlaying(programme = "Siesta", title = "Ordinary", artist = "Alex Warren").oneLine,
+        )
+        assertEquals("Siesta", NowPlaying(programme = "Siesta").oneLine)
+    }
+
+    @Test
+    fun nrkGuideTakesTheElementOnNow() {
+        val json = """
+            [
+              {"title":"Old song","description":"Old band","type":"Music","relativeTimeType":"Past"},
+              {"title":"Ordinary","description":"Alex Warren","type":"Music","programTitle":"Siesta",
+               "imageUrl":"https://gfx.nrk.no/cover","relativeTimeType":"Present","startTime":"/Date(1)/"},
+              {"title":"Next song","type":"Music","relativeTimeType":"Future"}
+            ]
+        """.trimIndent()
+        assertEquals(
+            NowPlaying("Siesta", "Ordinary", "Alex Warren", "https://gfx.nrk.no/cover"),
+            parseNrkLiveElements(json),
+        )
+    }
+
+    @Test
+    fun nrkGuideKeepsDescriptionsOfTalkAndInsecureImagesOut() {
+        val json = """
+            [{"title":"Dagsnytt","description":"Nyheter fra NRK","type":"News",
+              "imageUrl":"http://gfx.nrk.no/x","relativeTimeType":"Present"}]
+        """.trimIndent()
+        assertEquals(NowPlaying(title = "Dagsnytt"), parseNrkLiveElements(json))
+        assertNull(parseNrkLiveElements("[]"))
+        assertNull(parseNrkLiveElements("not json"))
     }
 }

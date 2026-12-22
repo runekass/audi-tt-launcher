@@ -86,7 +86,7 @@ fun RadioWidget() {
                     StationName(state, maxFontSize = 48.sp)
                     state.nowPlaying?.let {
                         Text(
-                            it,
+                            it.oneLine,
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

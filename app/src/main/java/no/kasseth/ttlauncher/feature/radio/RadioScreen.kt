@@ -59,7 +59,7 @@ fun RadioScreen(
                     maxLines = 1,
                 )
                 Text(
-                    listOfNotNull(state.station?.name, state.nowPlaying).joinToString(" · ")
+                    listOfNotNull(state.station?.name, state.nowPlaying?.oneLine).joinToString(" · ")
                         .ifEmpty { stringResource(R.string.radio_choose) },
                     style = MaterialTheme.typography.headlineMedium,
                     maxLines = 1,

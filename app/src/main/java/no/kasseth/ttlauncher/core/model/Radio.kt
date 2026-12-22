@@ -1,7 +1,19 @@
 package no.kasseth.ttlauncher.core.model
 
-/** [id] is stored with favourites and the last station: changing it loses them. */
-data class RadioStation(val id: String, val name: String, val streamUrl: String)
+/**
+ * [id] is stored with favourites and the last station: changing it loses them.
+ * [logoUrl] is the broadcaster's current logo, preferred over [logoAsset], the copy bundled with the app
+ * (a file name under assets/logos). Without either, the name is shown instead.
+ * [nrkChannel] is the channel's name in NRK's programme service, for NRK stations only.
+ */
+data class RadioStation(
+    val id: String,
+    val name: String,
+    val streamUrl: String,
+    val logoUrl: String? = null,
+    val logoAsset: String? = null,
+    val nrkChannel: String? = null,
+)
 
 /**
  * Which stations Next and Previous step through, in order: the favourites if [current] is one of them,
