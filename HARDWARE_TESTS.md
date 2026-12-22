@@ -114,6 +114,8 @@ section 4, so favourites and pages are kept.
 | Starting the XTRONS DAB app or Bluetooth music stops the internet radio | |
 | Driving through a dead zone: **No connection, trying again…**, then playing again by itself | |
 | After ignition off and on, the radio is silent and the widget shows the last station | |
+| Podcasts: an episode plays, and steering wheel Next and Previous skip 30 s forward and 15 s back | |
+| Podcasts: after ignition off and on, the episode starts again where it stopped | |
 
 For the coming Audio widget: with DAB playing, and then Bluetooth music, check whether a media
 notification appears, and whether the steering wheel buttons work in those apps. A notification suggests

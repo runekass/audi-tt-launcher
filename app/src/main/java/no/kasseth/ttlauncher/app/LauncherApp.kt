@@ -50,6 +50,8 @@ import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
 import no.kasseth.ttlauncher.feature.profiles.SimulatedPhones
 import no.kasseth.ttlauncher.feature.profiles.StartupPhase
 import no.kasseth.ttlauncher.feature.profiles.StartupScreen
+import no.kasseth.ttlauncher.feature.podcast.PodcastHandle
+import no.kasseth.ttlauncher.feature.podcast.PodcastViewModel
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.radio.RadioHandle
 import no.kasseth.ttlauncher.feature.radio.RadioScreen
@@ -68,6 +70,7 @@ fun LauncherApp(
     viewModel: HomeViewModel,
     profileViewModel: ProfileViewModel,
     radioViewModel: RadioViewModel,
+    podcastViewModel: PodcastViewModel,
     homePresses: Flow<Unit>,
     onOpenApp: (InstalledApp?, AppShortcutConfig) -> Unit,
     onNavigate: (DestinationConfig) -> Unit,
@@ -78,6 +81,11 @@ fun LauncherApp(
     LaunchedEffect(viewModel, profileViewModel, radioViewModel) {
         merge(viewModel.saveFailures, profileViewModel.saveFailures, radioViewModel.saveFailures).collect {
             Toast.makeText(context, R.string.pages_save_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+    LaunchedEffect(podcastViewModel) {
+        podcastViewModel.failures.collect {
+            Toast.makeText(context, R.string.podcast_play_failed, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -214,7 +222,18 @@ fun LauncherApp(
                 destination == Destination.SETTINGS -> SettingsScreen(onOpenSettings, onChooseHomeApp, onClose = goHome)
                 destination == Destination.RADIO -> RadioScreen(
                     radio = radio,
+                    podcast = PodcastHandle(
+                        state = podcastViewModel.uiState.collectAsStateWithLifecycle().value,
+                        onChoose = podcastViewModel::choose,
+                        onPlay = podcastViewModel::play,
+                        onPlayOrPause = podcastViewModel::playOrPause,
+                        onSkipBack = podcastViewModel::skipBack,
+                        onSkipForward = podcastViewModel::skipForward,
+                        onRetry = podcastViewModel::retry,
+                        onSetFollowed = podcastViewModel::setFollowed,
+                    ),
                     onPlay = radioViewModel::play,
+                    onPlayOrStopStation = radioViewModel::playOrStopStation,
                     onSetFavorite = radioViewModel::setFavorite,
                     onMoveFavorite = radioViewModel::moveFavorite,
                     onClose = goHome,

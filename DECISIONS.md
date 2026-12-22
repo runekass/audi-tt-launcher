@@ -243,6 +243,32 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   soft ice-blue line.
 - The names stay beside the icons, so the buttons are clear at a glance.
 
+## 2026-12-22: NRK podcasts as the radio screen's second source
+- Podcasts is a tab beside Internet radio on the radio screen, with the same bars: the episode loaded on
+  the left with its picture and how far it has got, the chosen show's 30 newest episodes on the right,
+  the shows in a bar below like the favourites, and Back 15 s, Play or Pause, Forward 30 s and Settings.
+- Shows, episodes and audio come from NRK's programme service (`psapi.nrk.no`), the one NRK's own radio
+  pages and app use. It is not documented, so it may change without notice. Nothing about the user is
+  sent: no account, no listening history. NRK's terms for private use apply.
+- 14 starter shows, each checked on 2026-12-22 to give playable episodes (`PodcastCatalog`). A profile
+  follows any of them in Podcast settings; while it follows none, every show is listed. Searching NRK's
+  whole catalogue is left for later: typing is not something to offer while driving.
+- Followed shows are saved per profile and copied with it (database version 9). How far each episode
+  has been heard is shared by all profiles: it describes the episode, and the car usually has one
+  listener at a time. The newest 500 are kept.
+- The place is saved every 10 seconds while playing and at once on pause. An episode starts again
+  5 seconds before where it stopped, so the last sentence is heard again; one heard to within 30 seconds
+  of the end counts as heard and starts from the beginning.
+- One player for both, so the notification, the steering wheel and audio focus work the same. With an
+  episode loaded, Pause really pauses, the episode stops at its end instead of repeating, and the
+  steering wheel's Next and Previous skip 30 seconds forward and 15 seconds back. Skipping rather than
+  changing episode means a press on the steering wheel never loses the place. The home widget shows the
+  episode and its buttons do the same; its star is hidden.
+- The radio tab's own Play starts a station even while an episode is loaded, replacing it.
+- Only audio files on NRK's own server over https (`podkast.nrk.no`) are accepted by the player; other
+  apps can still only start the built-in stations, or such NRK episodes.
+- Not done yet: downloading episodes over Wi-Fi for listening without coverage.
+
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
 restarts when the ignition is off, the launcher may keep running and not ask or look for phones again.

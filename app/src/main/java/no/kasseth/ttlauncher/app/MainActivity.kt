@@ -30,6 +30,8 @@ import no.kasseth.ttlauncher.feature.apps.LocalAppIcons
 import no.kasseth.ttlauncher.feature.apps.appIntent
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
 import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
+import no.kasseth.ttlauncher.feature.podcast.NrkPodcastSource
+import no.kasseth.ttlauncher.feature.podcast.PodcastViewModel
 import no.kasseth.ttlauncher.feature.radio.NrkProgrammeGuide
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 
@@ -67,6 +69,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val podcastViewModel: PodcastViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                PodcastViewModel(
+                    launcher.radioPlayer,
+                    launcher.profileRepository,
+                    launcher.podcastProgress,
+                    NrkPodcastSource(),
+                    profileViewModel.profiles,
+                    profileViewModel.activeId,
+                )
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -81,6 +98,7 @@ class MainActivity : ComponentActivity() {
                     viewModel = viewModel,
                     profileViewModel = profileViewModel,
                     radioViewModel = radioViewModel,
+                    podcastViewModel = podcastViewModel,
                     homePresses = homePressFlow,
                     onOpenApp = ::openApp,
                     onNavigate = ::navigate,

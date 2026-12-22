@@ -1,0 +1,338 @@
+package no.kasseth.ttlauncher.feature.podcast
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
+import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.core.model.EpisodeProgress
+import no.kasseth.ttlauncher.core.model.PodcastEpisode
+import no.kasseth.ttlauncher.core.model.PodcastShow
+import no.kasseth.ttlauncher.core.model.formatDuration
+import no.kasseth.ttlauncher.feature.radio.RadioStatus
+import no.kasseth.ttlauncher.feature.radio.statusText
+import no.kasseth.ttlauncher.ui.theme.Bar
+import no.kasseth.ttlauncher.ui.theme.BarDivider
+import no.kasseth.ttlauncher.ui.theme.BarIconButton
+import no.kasseth.ttlauncher.ui.theme.BarSegment
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
+
+/** What the podcast part of the radio screen shows and does. */
+class PodcastHandle(
+    val state: PodcastUiState,
+    val onChoose: (PodcastShow) -> Unit,
+    val onPlay: (PodcastEpisode) -> Unit,
+    val onPlayOrPause: () -> Unit,
+    val onSkipBack: () -> Unit,
+    val onSkipForward: () -> Unit,
+    val onRetry: () -> Unit,
+    val onSetFollowed: (PodcastShow, Boolean) -> Unit,
+)
+
+private val Gap = 12.dp
+private val ToolWidth = 120.dp
+private val ShowWidth = 220.dp
+private val EpisodeHeight = 72.dp
+
+/**
+ * The episode playing, or loaded, on the left with its picture and how far it has got; the chosen show's
+ * newest episodes on the right; the shows in a bar below, like the radio's favourites.
+ */
+@Composable
+fun PodcastPane(podcast: PodcastHandle, modifier: Modifier = Modifier) {
+    val state = podcast.state
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Playing(state, Modifier.weight(0.4f).fillMaxHeight())
+            Episodes(podcast, Modifier.weight(0.6f).fillMaxHeight())
+        }
+        Shows(podcast)
+    }
+}
+
+/** Back 15 seconds, Play or Pause, Forward 30 seconds; for the radio screen's tool bar. */
+@Composable
+fun PodcastTools(podcast: PodcastHandle) {
+    val loaded = podcast.state.playing != null
+    val playing = podcast.state.status != RadioStatus.STOPPED
+    BarIconButton(
+        R.drawable.ic_skip_back,
+        stringResource(R.string.podcast_skip_back),
+        podcast.onSkipBack,
+        enabled = loaded,
+        width = ToolWidth,
+    )
+    BarDivider()
+    BarIconButton(
+        if (playing) R.drawable.ic_pause else R.drawable.ic_radio_play,
+        stringResource(if (playing) R.string.podcast_pause else R.string.radio_play),
+        podcast.onPlayOrPause,
+        enabled = loaded,
+        width = ToolWidth,
+    )
+    BarDivider()
+    BarIconButton(
+        R.drawable.ic_skip_forward,
+        stringResource(R.string.podcast_skip_forward),
+        podcast.onSkipForward,
+        enabled = loaded,
+        width = ToolWidth,
+    )
+}
+
+@Composable
+private fun Playing(state: PodcastUiState, modifier: Modifier) {
+    val episode = state.playing
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.weight(1f, fill = false).aspectRatio(1f).clip(LocalSkin.current.shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            AsyncImage(
+                model = episode?.imageUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
+        if (episode == null) {
+            Text(
+                stringResource(R.string.podcast_choose),
+                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = LocalSkin.current.font,
+            )
+            Text(
+                stringResource(R.string.podcast_source),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        statusText(state.status)?.let {
+            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        }
+        Text(
+            episode.showTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            episode.title,
+            style = MaterialTheme.typography.titleLarge,
+            fontFamily = LocalSkin.current.font,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (state.durationMs > 0) {
+            LinearProgressIndicator(
+                progress = { (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+            )
+            Text(
+                stringResource(R.string.podcast_position, formatDuration(state.positionMs), formatDuration(state.durationMs)),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Episodes(podcast: PodcastHandle, modifier: Modifier) {
+    val state = podcast.state
+    when (val episodes = state.episodes) {
+        EpisodeList.Loading -> Notice(stringResource(R.string.podcast_loading), modifier)
+        EpisodeList.Failed -> Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
+            Notice(stringResource(R.string.podcast_failed), Modifier)
+            Bar {
+                BarSegment(onClick = podcast.onRetry, modifier = Modifier.width(ToolWidth * 2)) {
+                    Text(stringResource(R.string.podcast_retry), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        is EpisodeList.Ready -> if (episodes.episodes.isEmpty()) {
+            Notice(stringResource(R.string.podcast_no_episodes), modifier)
+        } else {
+            val list = rememberLazyListState()
+            // A new show starts at its newest episode.
+            LaunchedEffect(state.show?.id) { list.scrollToItem(0) }
+            LazyColumn(modifier, state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(episodes.episodes, key = { it.id }) { episode ->
+                    EpisodeRow(
+                        episode,
+                        state.progress[episode.id],
+                        playing = episode.id == state.playing?.episodeId,
+                        onPlay = { podcast.onPlay(episode) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Notice(text: String, modifier: Modifier) {
+    Text(
+        text,
+        modifier = modifier.padding(top = 8.dp),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Title, then date, length and how much is left. The one loaded in the player is in the accent colour. */
+@Composable
+private fun EpisodeRow(episode: PodcastEpisode, progress: EpisodeProgress?, playing: Boolean, onPlay: () -> Unit) {
+    val details = listOfNotNull(
+        shortDate(episode.date),
+        episode.durationMs.takeIf { it > 0 }?.let { stringResource(R.string.podcast_minutes, minutes(it)) },
+        when {
+            progress == null || progress.positionMs <= 0 -> null
+            progress.finished -> stringResource(R.string.podcast_heard)
+            progress.durationMs > 0 ->
+                stringResource(R.string.podcast_minutes_left, minutes(progress.durationMs - progress.positionMs))
+            else -> null
+        },
+    ).joinToString(" · ")
+    Bar(Modifier.fillMaxWidth(), height = EpisodeHeight) {
+        BarSegment(
+            onClick = onPlay,
+            modifier = Modifier.weight(1f).semantics { selected = playing },
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    episode.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (playing) FontWeight.SemiBold else null,
+                    color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    details,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** The shows in one bar. The one whose episodes are listed is in the accent colour. */
+@Composable
+private fun Shows(podcast: PodcastHandle) {
+    val state = podcast.state
+    Bar(Modifier.fillMaxWidth()) {
+        val list = rememberLazyListState()
+        val shown = state.shows.indexOfFirst { it.id == state.show?.id }
+        LaunchedEffect(shown) { if (shown >= 0) list.animateScrollToItem(shown) }
+        LazyRow(Modifier.weight(1f).fillMaxHeight(), state = list, verticalAlignment = Alignment.CenterVertically) {
+            itemsIndexed(state.shows, key = { _, it -> it.id }) { i, show ->
+                val chosen = show.id == state.show?.id
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (i > 0) BarDivider()
+                    BarSegment(
+                        onClick = { podcast.onChoose(show) },
+                        modifier = Modifier.widthIn(max = ShowWidth).semantics(mergeDescendants = true) {
+                            contentDescription = show.title
+                            selected = chosen
+                        },
+                    ) {
+                        Text(
+                            show.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = if (chosen) FontWeight.SemiBold else null,
+                            color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Every show in the catalog, each with a star that follows it or stops following it. */
+@Composable
+fun PodcastSettings(podcast: PodcastHandle, onToggle: (PodcastShow) -> Unit, modifier: Modifier = Modifier) {
+    val followed = podcast.state.followed
+    LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        item {
+            Column {
+                Text(stringResource(R.string.podcast_shows), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(R.string.podcast_shows_hint),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        items(podcast.state.catalog, key = { it.id }) { show ->
+            val following = show.id in followed
+            Bar(Modifier.fillMaxWidth()) {
+                Text(
+                    show.title,
+                    modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                BarDivider()
+                BarIconButton(
+                    if (following) R.drawable.ic_star else R.drawable.ic_star_outline,
+                    stringResource(if (following) R.string.podcast_unfollow else R.string.podcast_follow, show.title),
+                    onClick = { onToggle(show) },
+                    width = ToolWidth,
+                )
+            }
+        }
+    }
+}
+
+private fun minutes(ms: Long): Int = ((ms + 59_999) / 60_000).toInt().coerceAtLeast(1)
+
+private val ShortDate = DateTimeFormatter.ofPattern("d MMM")
+
+/** "17 Dec", in the device's language; null if NRK's date cannot be read. */
+private fun shortDate(iso: String?): String? = try {
+    iso?.let { OffsetDateTime.parse(it).format(ShortDate) }
+} catch (_: Exception) {
+    null
+}

@@ -44,6 +44,7 @@ before making it the home app; it includes the way back to the original launcher
 | App shortcut widget: choose any installed app and open it | Working |
 | Internet radio: 12 Norwegian stations, widget, station list, favourites per profile | Working on the emulator; not yet tried in the car |
 | Radio screen modelled on MBUX, station logos, programme and song (NRK's guide for NRK channels) | Working on the emulator; not yet tried in the car |
+| NRK podcasts on the radio screen: 14 shows to follow per profile, episodes resume where they stopped | Working on the emulator; not yet tried in the car |
 | Selectable as home app | Working on the emulator; not confirmed on the head unit |
 | Widget editor: add, move, resize, remove, undo, save, cancel | Working; asks whether you are parked |
 | Profiles with their own pages; startup modes Always ask and Last active | Working |
@@ -53,7 +54,7 @@ before making it the home app; it includes the way back to the original launcher
 | Apps screen: all apps, navigation, video, Play Store | Working; video asks whether you are parked |
 | Map widget: Google map that follows the car; tap opens Google Maps | Built; needs your own Google Maps key |
 | Destination buttons: one tap starts directions in Google Maps | Built |
-| DAB, Bluetooth music, Spotify in an Audio widget; phone, vehicle, TPMS | Not started |
+| DAB, Bluetooth music, Spotify as sources; phone, vehicle, TPMS | Not started |
 
 ## Google Maps key for the map widget
 The key is yours and stays out of git. Put it in `local.properties` (already ignored by git):

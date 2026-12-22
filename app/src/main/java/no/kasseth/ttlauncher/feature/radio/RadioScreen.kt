@@ -51,7 +51,12 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.NowPlaying
+import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.feature.podcast.PodcastHandle
+import no.kasseth.ttlauncher.feature.podcast.PodcastPane
+import no.kasseth.ttlauncher.feature.podcast.PodcastSettings
+import no.kasseth.ttlauncher.feature.podcast.PodcastTools
 import no.kasseth.ttlauncher.ui.theme.Bar
 import no.kasseth.ttlauncher.ui.theme.BarDivider
 import no.kasseth.ttlauncher.ui.theme.BarHeight
@@ -68,21 +73,29 @@ private val ToolWidth = 120.dp
 /** How long a short message, such as "added to favourites", stays. */
 private val MessageTime = 2.5.seconds
 
+/** The sources at the top of the radio screen. Names are saved while the screen is open. */
+private enum class Source { RADIO, PODCASTS }
+
 /**
  * The radio, laid out like the MBUX radio: Home and the sources at the top, Previous and Next beside a
  * carousel of every station with what is on above it, a bar of numbered favourites, and a tool bar.
  * A long press on the station in the middle adds it to the favourites or removes it. Settings lists the
- * favourites, where they can be removed.
+ * favourites, where they can be removed. The Podcasts source has the same bars, with episodes in the middle.
+ * [onPlayOrStopStation] is the radio's own Play and Stop, which starts a station even while an episode is loaded.
  */
 @Composable
 fun RadioScreen(
     radio: RadioHandle,
+    podcast: PodcastHandle,
     onPlay: (RadioStation) -> Unit,
+    onPlayOrStopStation: () -> Unit,
     onSetFavorite: (RadioStation, Boolean) -> Unit,
     onMoveFavorite: (RadioStation, Int) -> Unit,
     onClose: () -> Unit,
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    // Opens on what is loaded in the player.
+    var source by rememberSaveable { mutableStateOf(if (radio.state.episode != null) Source.PODCASTS else Source.RADIO) }
     var message by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(message) {
         if (message != null) {
@@ -103,19 +116,69 @@ fun RadioScreen(
         )
     }
 
+    fun toggleFollow(show: PodcastShow) {
+        val following = show.id in podcast.state.followed
+        podcast.onSetFollowed(show, !following)
+        message = resources.getString(
+            if (following) R.string.podcast_unfollowed else R.string.podcast_followed,
+            show.title,
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(Gap),
     ) {
         Box(Modifier.fillMaxWidth().height(BarHeight)) {
             HomeButton(onClose, Modifier.align(Alignment.CenterStart))
-            // Only internet radio for now; DAB, Bluetooth and Spotify are to come.
-            TabTitle(
-                if (showSettings) stringResource(R.string.radio_settings) else stringResource(R.string.radio_title),
-                Modifier.align(Alignment.Center),
-            )
+            if (showSettings) {
+                TabTitle(
+                    stringResource(if (source == Source.PODCASTS) R.string.podcast_settings else R.string.radio_settings),
+                    Modifier.align(Alignment.Center),
+                )
+            } else {
+                // DAB, Bluetooth and Spotify are to come.
+                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    TabTitle(
+                        stringResource(R.string.radio_title),
+                        selected = source == Source.RADIO,
+                        onClick = { source = Source.RADIO },
+                    )
+                    TabTitle(
+                        stringResource(R.string.podcast_title),
+                        selected = source == Source.PODCASTS,
+                        onClick = { source = Source.PODCASTS },
+                    )
+                }
+            }
         }
-        if (showSettings) {
+        if (showSettings && source == Source.PODCASTS) {
+            Box(Modifier.weight(1f)) {
+                PodcastSettings(podcast, onToggle = ::toggleFollow, modifier = Modifier.fillMaxSize())
+                message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Bar {
+                    BarSegment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
+                        Text(stringResource(R.string.podcast_back), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        } else if (source == Source.PODCASTS) {
+            PodcastPane(podcast, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Bar {
+                    PodcastTools(podcast)
+                    BarDivider()
+                    BarIconButton(
+                        R.drawable.ic_settings,
+                        stringResource(R.string.podcast_settings),
+                        { showSettings = true },
+                        width = ToolWidth,
+                    )
+                }
+            }
+        } else if (showSettings) {
             FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Bar {
@@ -132,11 +195,11 @@ fun RadioScreen(
             Favourites(state, onPlay)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Bar {
-                    val playing = state.status != RadioStatus.STOPPED
+                    val playing = state.stationStatus != RadioStatus.STOPPED
                     BarIconButton(
                         if (playing) R.drawable.ic_radio_stop else R.drawable.ic_radio_play,
                         stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
-                        radio.onPlayOrStop,
+                        onPlayOrStopStation,
                         width = ToolWidth,
                     )
                     BarDivider()
@@ -225,7 +288,7 @@ private fun NowOn(
                     .padding(start = 16.dp, end = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                statusText(state.status)?.let {
+                statusText(state.stationStatus)?.let {
                     Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
                 Text(
@@ -271,7 +334,7 @@ private fun Programme(now: NowPlaying) {
 @Composable
 private fun Favourites(state: RadioUiState, onPlay: (RadioStation) -> Unit) {
     val favorites = state.favorites.mapNotNull { id -> state.stations.find { it.id == id } }
-    val playingId = state.station?.id.takeIf { state.status != RadioStatus.STOPPED }
+    val playingId = state.station?.id.takeIf { state.stationStatus != RadioStatus.STOPPED }
     Bar(Modifier.fillMaxWidth()) {
         if (favorites.isEmpty()) {
             Text(

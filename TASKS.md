@@ -8,7 +8,8 @@ Milestone 3 works on the emulator; not yet tried on the XTRONS. The live map, wi
 the destination buttons work on the emulator (2026-12-22), including Google Maps' floating window.
 Milestone 4 has started: internet radio plays on the emulator (2026-12-22), confirmed by the owner.
 The radio screen modelled on MBUX, logos and what is on work on the emulator (2026-12-22).
-**Next:** the Audio widget with sources (internet radio, DAB, Bluetooth, Spotify). Try the current version
+NRK podcasts work on the emulator as a second source on the radio screen (2026-12-22).
+**Next:** more audio sources (DAB, Bluetooth, Spotify). Try the current version
 on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed limits and traffic, below.
 **Still to confirm on the XTRONS:** screen size, Android version and home app selection, see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
 
@@ -85,15 +86,20 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [ ] Instrumented tests not run for the radio screen: they erase the emulator's data. Run them when that
   is acceptable
 - [ ] On the XTRONS: playback, steering wheel buttons, calls and navigation prompts (HARDWARE_TESTS.md section 7)
-- [ ] Audio widget with sources: internet radio, NRK podcasts, DAB, Bluetooth, Spotify. DAB, Bluetooth and
-  Spotify through their apps' media sessions: show what is playing and offer Previous and Next, or open the app
-- [ ] NRK podcasts as a source tab beside Internet radio (agreed with Rune 2026-12-22):
-  - Shows and episodes from NRK's programme service (`psapi.nrk.no`, paths such as
-    `radio/catalog/podcast/<id>/episodes`); check NRK's own documentation first. RSS as a fallback
-  - Followed shows per profile, like favourites; newest episodes first; cover art in the carousel
-  - Pause and resume, skip back and forward, and the place in each episode remembered
-  - Optional download over Wi-Fi at home, for listening without coverage
-  - Undocumented service: may change without notice; NRK's terms for private use apply
+- [ ] Audio sources: DAB, Bluetooth, Spotify, as tabs beside Internet radio and Podcasts. Through their apps'
+  media sessions: show what is playing and offer Previous and Next, or open the app
+- [x] NRK podcasts as a source tab beside Internet radio (agreed with Rune 2026-12-22). Checked on the
+  emulator (2026-12-22): episodes listed, played, skipped with the media Next key, paused, resumed where they
+  stopped after the app was stopped, shows followed, and the radio's Play taking over
+  - [x] Shows, episodes and MP3 addresses from NRK's programme service (`psapi.nrk.no`); no documentation
+    found, so it may change without notice. NRK's terms for private use apply
+  - [x] 14 starter shows; followed shows per profile, in the order followed; newest episodes first
+  - [x] Pause and resume, back 15 s and forward 30 s (also the steering wheel), the place in each episode
+    remembered
+  - [ ] Migration test for database version 9 written but not run (instrumented tests erase the emulator's data)
+  - [ ] Optional download over Wi-Fi at home, for listening without coverage
+  - [ ] Later: reorder followed shows; search NRK's whole catalogue while parked; the show's picture while
+    nothing is loaded (the picture is blank until an episode starts)
 - [ ] Later: auto-resume after ignition on, editing the station list, a source for Radio Norge and Radio Rock
 
 ## Proposed: speed limits and traffic (agreed with Rune 2026-12-22, not scheduled)

@@ -162,4 +162,27 @@
     <string name="radio_favorite_up">Move %1$s up</string>
     <string name="radio_favorite_down">Move %1$s down</string>
     <string name="radio_favorites_only">Favourites only</string>
+    <string name="podcast_title">Podcasts</string>
+    <string name="podcast_choose">Choose an episode</string>
+    <string name="podcast_loading">Fetching episodes from NRK…</string>
+    <string name="podcast_failed">Could not fetch the episodes. Check the connection.</string>
+    <string name="podcast_retry">Try again</string>
+    <string name="podcast_no_episodes">No episodes to play.</string>
+    <string name="podcast_play_failed">Could not start the episode. Check the connection.</string>
+    <string name="podcast_pause">Pause</string>
+    <string name="podcast_skip_back">Back 15 seconds</string>
+    <string name="podcast_skip_forward">Forward 30 seconds</string>
+    <string name="podcast_settings">Podcast settings</string>
+    <string name="podcast_back">Back to podcasts</string>
+    <string name="podcast_shows">Shows to follow</string>
+    <string name="podcast_shows_hint">The shows you follow are listed at the bottom of Podcasts, in the order you followed them. While you follow none, every show is listed.</string>
+    <string name="podcast_follow">Follow %1$s</string>
+    <string name="podcast_unfollow">Stop following %1$s</string>
+    <string name="podcast_followed">Following %1$s</string>
+    <string name="podcast_unfollowed">No longer following %1$s</string>
+    <string name="podcast_heard">Heard</string>
+    <string name="podcast_minutes">%1$d min</string>
+    <string name="podcast_minutes_left">%1$d min left</string>
+    <string name="podcast_position">%1$s of %2$s</string>
+    <string name="podcast_source">From NRK</string>
 </resources>

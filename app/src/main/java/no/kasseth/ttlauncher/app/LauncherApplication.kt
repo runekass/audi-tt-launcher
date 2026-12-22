@@ -18,6 +18,8 @@ import no.kasseth.ttlauncher.core.data.AllMigrations
 import no.kasseth.ttlauncher.core.data.DataStoreSettingsRepository
 import no.kasseth.ttlauncher.core.data.LauncherDatabase
 import no.kasseth.ttlauncher.core.data.PageRepository
+import no.kasseth.ttlauncher.core.data.PodcastProgressRepository
+import no.kasseth.ttlauncher.core.data.RoomPodcastProgressRepository
 import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.data.RoomPageRepository
 import no.kasseth.ttlauncher.core.data.RoomProfileRepository
@@ -71,6 +73,8 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
 
     /** Lives as long as the app, so the radio keeps playing while screens come and go. */
     val radioPlayer: RadioPlayer by lazy { RadioPlayer(this) }
+
+    val podcastProgress: PodcastProgressRepository by lazy { RoomPodcastProgressRepository(database.podcastDao()) }
 
     val pageRepository: PageRepository by lazy {
         RoomPageRepository(database.pageDao(), firstPageName = { getString(R.string.page_home) })

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -108,21 +109,35 @@ fun BarLabelButton(
     }
 }
 
-/** A title in the accent colour with a short line under it, like the chosen source in MBUX. */
+/**
+ * A title in the accent colour with a short line under it, like the chosen source in MBUX. With [onClick],
+ * it is a tab: when not [selected], it is dimmed without the line, and a press chooses it.
+ */
 @Composable
-fun TabTitle(title: String, modifier: Modifier = Modifier) {
+fun TabTitle(title: String, modifier: Modifier = Modifier, selected: Boolean = true, onClick: (() -> Unit)? = null) {
+    val tab = if (onClick != null) {
+        Modifier.clip(LocalSkin.current.shape)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .height(BarHeight)
+            .padding(horizontal = 16.dp)
+    } else {
+        Modifier
+    }
     Column(
-        modifier.semantics { selected = true },
+        modifier.then(tab).semantics { this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         Text(
             title,
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontFamily = LocalSkin.current.font,
             maxLines = 1,
         )
-        Box(Modifier.width(48.dp).height(3.dp).background(MaterialTheme.colorScheme.primary))
+        Box(
+            Modifier.width(48.dp).height(3.dp)
+                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
+        )
     }
 }

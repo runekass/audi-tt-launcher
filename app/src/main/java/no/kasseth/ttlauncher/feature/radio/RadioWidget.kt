@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -78,7 +80,10 @@ fun RadioWidget() {
     val state = radio?.state ?: RadioUiState()
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
         val compact = maxHeight < CompactHeight
-        val star = if (radio != null) StarSize + ButtonGap else 0.dp
+        val episode = state.episode
+        // The star chooses stations; it has nothing to do while an episode is loaded.
+        val showStar = radio != null && episode == null
+        val star = if (showStar) StarSize + ButtonGap else 0.dp
         val rowWidth = if (compact) maxWidth - NameWidth - ButtonGap - star else maxWidth
         val fitted = (rowWidth - ButtonGap * 2) / 3
         val allButtons = fitted >= MinButton
@@ -91,40 +96,38 @@ fun RadioWidget() {
         if (compact) {
             // The logo only when it leaves room for all three buttons.
             val logo = minOf(maxHeight, MaxLogo)
-            val showLogo = station != null && (fitted - (logo + ButtonGap) / 3) >= MinButton
+            val showLogo = (station != null || episode != null) && (fitted - (logo + ButtonGap) / 3) >= MinButton
             Row(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(ButtonGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (showLogo) StationLogo(station, Modifier.size(logo))
+                if (showLogo) Picture(state, Modifier.size(logo))
                 Column(Modifier.weight(1f)) {
                     StatusLine(state)
                     StationName(state, maxFontSize = 28.sp)
                 }
-                if (radio != null) {
-                    Controls(radio, allButtons, buttonSize)
-                    FavoritesOnlyStar(radio)
-                }
+                if (radio != null) Controls(radio, allButtons, buttonSize)
+                if (showStar) FavoritesOnlyStar(radio)
             }
         } else {
             val logo = minOf(maxHeight - buttonSize - LargeChrome, maxWidth / 3, MaxLogo)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().height(StarSize), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { StatusLine(state) }
-                    if (radio != null) FavoritesOnlyStar(radio)
+                    if (showStar) FavoritesOnlyStar(radio)
                 }
                 Row(
                     Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (station != null && logo >= MinLogo) StationLogo(station, Modifier.size(logo))
+                    if ((station != null || episode != null) && logo >= MinLogo) Picture(state, Modifier.size(logo))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                         StationName(state, maxFontSize = 48.sp)
-                        state.nowPlaying?.let {
+                        (episode?.title ?: state.nowPlaying?.oneLine)?.let {
                             Text(
-                                it.oneLine,
+                                it,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
@@ -165,11 +168,27 @@ private fun FavoritesOnlyStar(radio: RadioHandle) {
     }
 }
 
+/** The episode's picture, or the station's logo. */
+@Composable
+private fun Picture(state: RadioUiState, modifier: Modifier) {
+    val episode = state.episode
+    val station = state.station
+    when {
+        episode != null -> AsyncImage(
+            model = episode.imageUrl,
+            contentDescription = null,
+            modifier = modifier.clip(LocalSkin.current.shape),
+            contentScale = ContentScale.Crop,
+        )
+        station != null -> StationLogo(station, modifier)
+    }
+}
+
 @Composable
 private fun StatusLine(state: RadioUiState) {
     val status = statusText(state.status)
     Text(
-        status ?: stringResource(R.string.radio_title),
+        status ?: stringResource(if (state.episode != null) R.string.podcast_title else R.string.radio_title),
         style = MaterialTheme.typography.titleMedium,
         color = if (status != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
@@ -189,7 +208,7 @@ fun statusText(status: RadioStatus): String? = when (status) {
 @Composable
 private fun StationName(state: RadioUiState, maxFontSize: TextUnit) {
     BasicText(
-        state.station?.name ?: stringResource(R.string.radio_choose),
+        state.episode?.showTitle ?: state.station?.name ?: stringResource(R.string.radio_choose),
         style = TextStyle(
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
@@ -202,18 +221,42 @@ private fun StationName(state: RadioUiState, maxFontSize: TextUnit) {
     )
 }
 
+/** Previous, Play or Stop, Next; for an episode, Back 15 seconds, Play or Pause, Forward 30 seconds. */
 @Composable
 fun Controls(radio: RadioHandle, allButtons: Boolean, size: Dp) {
     val playing = radio.state.status != RadioStatus.STOPPED
+    val episode = radio.state.episode != null
     Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap), verticalAlignment = Alignment.CenterVertically) {
-        if (allButtons) RoundButton(R.drawable.ic_radio_previous, stringResource(R.string.radio_previous), size, radio.onPrevious)
+        if (allButtons) {
+            if (episode) {
+                RoundButton(R.drawable.ic_skip_back, stringResource(R.string.podcast_skip_back), size, radio.onPrevious)
+            } else {
+                RoundButton(R.drawable.ic_radio_previous, stringResource(R.string.radio_previous), size, radio.onPrevious)
+            }
+        }
         RoundButton(
-            if (playing) R.drawable.ic_radio_stop else R.drawable.ic_radio_play,
-            stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
+            when {
+                !playing -> R.drawable.ic_radio_play
+                episode -> R.drawable.ic_pause
+                else -> R.drawable.ic_radio_stop
+            },
+            stringResource(
+                when {
+                    !playing -> R.string.radio_play
+                    episode -> R.string.podcast_pause
+                    else -> R.string.radio_stop
+                },
+            ),
             size,
             radio.onPlayOrStop,
         )
-        if (allButtons) RoundButton(R.drawable.ic_radio_next, stringResource(R.string.radio_next), size, radio.onNext)
+        if (allButtons) {
+            if (episode) {
+                RoundButton(R.drawable.ic_skip_forward, stringResource(R.string.podcast_skip_forward), size, radio.onNext)
+            } else {
+                RoundButton(R.drawable.ic_radio_next, stringResource(R.string.radio_next), size, radio.onNext)
+            }
+        }
     }
 }
 
