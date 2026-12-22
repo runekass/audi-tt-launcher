@@ -70,7 +70,7 @@ especially sections 6 and 7 of HARDWARE_TESTS.md.
 - [x] Full radio screen modelled on MBUX (photo IMG_1821, kept outside the repository): sources, the
   station between its neighbours, what is on, numbered favourites, All stations, Play/Stop and Close
 - [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next
-- [ ] Programme pictures from NRK are shown when NRK sends one; none was sent during the emulator check
+- [x] Programme pictures from NRK: seen on the emulator for mP3 (2026-12-22)
 - [ ] Instrumented tests not run for the radio screen: they erase the emulator's data. Run them when that
   is acceptable
 - [ ] On the XTRONS: playback, steering wheel buttons, calls and navigation prompts (HARDWARE_TESTS.md section 7)

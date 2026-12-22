@@ -203,6 +203,9 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   other people's names): sources at the top, Previous and Next on the left, the station large between its
   neighbours in the queue, what is on beside it, numbered favourites, and a bottom bar.
 - Sources has only Internet radio until DAB, Bluetooth and Spotify are added.
+- The carousel always runs through every station, in catalog order; the favourites have their own row
+  (Rune, 2026-12-22). The arrows beside it play the neighbour it shows. The widget, notification and
+  steering wheel buttons still step through the favourites when a favourite is playing.
 - All stations is the station list with stars, shown in the same screen; Back returns to the radio.
 - The home widget is the short version: logo, station, one line of what is on, and the three buttons.
   A tap elsewhere on it opens the radio screen.

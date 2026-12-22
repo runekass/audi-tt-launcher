@@ -44,7 +44,6 @@ import coil3.compose.AsyncImage
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.RadioStation
-import no.kasseth.ttlauncher.core.model.radioQueue
 import no.kasseth.ttlauncher.feature.home.LauncherButton
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.Tile
@@ -117,13 +116,16 @@ private fun PlayOrStop(radio: RadioHandle, modifier: Modifier) {
 private fun NowOn(radio: RadioHandle, onPlay: (RadioStation) -> Unit, modifier: Modifier) {
     val state = radio.state
     val station = state.station
-    val queue = radioQueue(state.stations, state.favorites, station?.id)
-    val index = queue.indexOfFirst { it.id == station?.id }
+    // The carousel always runs through every station; the favourites have their own row below.
+    val all = state.stations
+    val index = all.indexOfFirst { it.id == station?.id }
     // With two stations, the other one is shown once, as the next.
     fun neighbour(offset: Int) = when {
-        index < 0 || queue.size < 2 || (queue.size == 2 && offset < 0) -> null
-        else -> queue[Math.floorMod(index + offset, queue.size)]
+        index < 0 || all.size < 2 || (all.size == 2 && offset < 0) -> null
+        else -> all[Math.floorMod(index + offset, all.size)]
     }
+    // The arrows move the carousel, so they play the neighbour shown. With no station yet, they start one.
+    fun step(offset: Int) = neighbour(offset)?.let(onPlay) ?: if (offset < 0) radio.onPrevious() else radio.onNext()
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -131,8 +133,8 @@ private fun NowOn(radio: RadioHandle, onPlay: (RadioStation) -> Unit, modifier: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
-            RoundButton(R.drawable.ic_radio_previous, stringResource(R.string.radio_previous), StepButton, radio.onPrevious)
-            RoundButton(R.drawable.ic_radio_next, stringResource(R.string.radio_next), StepButton, radio.onNext)
+            RoundButton(R.drawable.ic_radio_previous, stringResource(R.string.radio_previous), StepButton) { step(-1) }
+            RoundButton(R.drawable.ic_radio_next, stringResource(R.string.radio_next), StepButton) { step(1) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
             Neighbour(neighbour(-1), onPlay)
