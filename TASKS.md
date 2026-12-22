@@ -124,8 +124,12 @@ Dash camera, FitCamX for Audi, GD2-7708 (Model A). The phone app reaches it by j
 - [ ] Check that Android keeps mobile data for the radio and map while joined to the camera's Wi-Fi
   (it should, as the camera's network has no internet). The launcher would ask for the camera's network
   itself (WifiNetworkSpecifier) and send only camera traffic over it
-- [ ] Check whether the FitCamX app installs and works on the head unit; if so, a launcher button that
-  opens it may be enough for a start
+- [x] The FitCamX app installs on the head unit (Rune, 2026-12-22)
+- [ ] Rune: join the camera's Wi-Fi on the head unit and run the checks in HARDWARE_TESTS.md section 8.
+  Ignition on; phone off the camera's Wi-Fi first; app list → Settings → Network & internet → Internet;
+  pick the camera's network with the phone's password; choose "Stay connected" at "No internet access".
+  If the radio stops, turn on "Mobile data always active" (Developer options) and try again
+- [ ] If live view works in the FitCamX app on the head unit: a launcher button that opens it, as a start
 - [ ] Dash camera widget: recording status, and a button that saves the last clip (if the camera allows)
 - [ ] Live view and the list of clips on a full screen, only while parked
 - [ ] Copying clips to the head unit or phone, also only while parked

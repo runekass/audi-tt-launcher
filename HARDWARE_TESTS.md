@@ -134,4 +134,5 @@ Do not write down the camera's Wi-Fi name, password or serial number here.
 | The FitCamX app on the phone: live view, clip list and downloads work | |
 | The head unit can join the FitCamX Wi-Fi in Android settings | |
 | Joined to the FitCamX Wi-Fi: the internet radio keeps playing and the map keeps loading over the SIM | |
-| The FitCamX app installs on the head unit from Play, and live view works there | |
+| The FitCamX app installs on the head unit from Play | Yes (Rune, 2026-12-22) |
+| Live view and the clip list work in the FitCamX app on the head unit | |
