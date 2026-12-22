@@ -66,7 +66,7 @@ especially sections 6 and 7 of HARDWARE_TESTS.md.
   Nyheter and P1 Trøndelag's own channel id answer with nothing, so P1 Trøndelag asks for `p1_trondelag`
 - [x] Station logos: online, then the bundled copy, then the name. Seen on the emulator (2026-12-22)
 - [x] Logo for NRK P3: bundled copy only, since NRK's online file shows the closed P13
-- [ ] Logo for P5 Hits; shows its name for now
+- [x] Logo for P5 Hits: bundled copy only, supplied by Rune
 - [x] Full radio screen modelled on MBUX (photo IMG_1821, kept outside the repository): sources, the
   station between its neighbours, what is on, numbered favourites, All stations, Play/Stop and Close
 - [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next

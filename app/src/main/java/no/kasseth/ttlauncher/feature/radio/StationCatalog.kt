@@ -35,7 +35,8 @@ object StationCatalog {
             "p4", "P4", "https://p4.p4groupaudio.com/P04_AH",
             logoUrl = "https://www.p4.no/img/apple-touch-icon.png", logoAsset = "p4.png",
         ),
-        RadioStation("p5-hits", "P5 Hits", "https://p5.p4groupaudio.com/P05_AH"),
+        // No online address found for P5 Hits' logo; the bundled copy is the one Rune supplied.
+        RadioStation("p5-hits", "P5 Hits", "https://p5.p4groupaudio.com/P05_AH", logoAsset = "p5-hits.jpg"),
         RadioStation(
             "nrj", "NRJ", "https://nrj.p4groupaudio.com/NRJ_AH",
             logoUrl = "${BAUER_LOGO}v1733412560/brand_manager/stations/op6xarklazczsrwxi2ga.png", logoAsset = "nrj.png",
