@@ -207,8 +207,8 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   lit, about nine in view, sliding when the station changes. What is on is text only, above its right
   side, where the logos are dimmed most (Rune, 2026-12-22).
 - The carousel always runs through every station, in catalog order (Rune, 2026-12-22). The arrows beside
-  it play the neighbour it shows. The widget, notification and steering wheel buttons still step through
-  the favourites when a favourite is playing.
+  it play the neighbour it shows. The widget, notification and steering wheel buttons follow the star on
+  the home widget (see below).
 - Favourites and the tool bar are framed bars divided by thin lines, like MBUX's: favourites as number and
   name only, the tool bar as icons (Play or Stop, Settings). There is no All stations button (Rune,
   2026-12-22).
@@ -219,6 +219,18 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   plays it, so a swipe past several stations does not start each of them.
 - The home widget is the short version: logo, station, one line of what is on, and the three buttons.
   A tap elsewhere on it opens the radio screen.
+
+## 2026-12-22: a star chooses what Next and Previous step through
+- A star at the top right of the radio widget (Rune, 2026-12-22). Filled: Next and Previous step through
+  the favourites only, in their order. Outlined: they step through every station. This replaces the old
+  rule of stepping through the favourites whenever a favourite was playing.
+- From a station that is not a favourite, Next goes to the first favourite and Previous to the last.
+- With no favourites, a filled star steps through every station.
+- The choice is saved per profile, like the favourites (database version 8; existing profiles start with
+  the star outlined) and is copied with the profile.
+- The player's list is changed to match whenever the star, the favourites or the station change, without
+  interrupting the sound, so the steering wheel and the notification step the same way as the widget.
+- The radio screen's carousel and its arrows still go through every station.
 
 ## 2026-12-22: home screen styled like the radio screen
 - The home screen keeps its layout (status line, pages of widgets, six buttons at the bottom), but looks

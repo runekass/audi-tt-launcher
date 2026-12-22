@@ -31,6 +31,9 @@ interface RadioControls {
 
     /** Plays [station]. Next and Previous then step through [queue], which should contain it. */
     fun play(station: RadioStation, queue: List<RadioStation>)
+
+    /** Changes what Next and Previous step through without interrupting the station playing, which [queue] must contain. */
+    fun setQueue(queue: List<RadioStation>)
     fun stop()
     fun next()
     fun previous()
@@ -93,6 +96,20 @@ class RadioPlayer(private val context: Context) : RadioControls {
         player.setMediaItems(items.map { it.toMediaItem() }, index, 0L)
         player.prepare()
         player.play()
+    }
+
+    override fun setQueue(queue: List<RadioStation>) = send { player ->
+        val playing = player.currentMediaItem?.mediaId ?: return@send
+        val ids = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+        if (ids == queue.map { it.id }) return@send
+        val at = queue.indexOfFirst { it.id == playing }
+        if (at < 0) return@send
+        // Replaces the stations around the one playing, which is left alone so the sound does not stop.
+        val index = player.currentMediaItemIndex
+        player.removeMediaItems(index + 1, player.mediaItemCount)
+        player.removeMediaItems(0, index)
+        player.addMediaItems(0, queue.subList(0, at).map { it.toMediaItem() })
+        player.addMediaItems(queue.subList(at + 1, queue.size).map { it.toMediaItem() })
     }
 
     override fun stop() = send { it.pause() }

@@ -72,6 +72,9 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next
 - [x] MBUX-style bars, Home tab, long press to add or remove a favourite, Settings to remove favourites
 - [x] Reorder favourites in Settings with up and down buttons; swipe the carousel (2026-12-22)
+- [x] Star on the radio widget: filled steps through favourites only, outlined through every station; saved
+  per profile; steering wheel follows. Checked on the emulator with the widget and media keys (2026-12-22)
+- [ ] Migration test for database version 8 written but not run (instrumented tests erase the emulator's data)
 - [x] Home screen styled like the radio screen, same layout: the bottom buttons as one framed bar of icons
   and names, the page name as an accent title. The frame is set per skin; checked in all three skins on
   the emulator (2026-12-22)

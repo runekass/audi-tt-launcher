@@ -2,6 +2,12 @@ package no.kasseth.ttlauncher.feature.radio
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,13 +37,17 @@ import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.Tile
 
-/** What radio widgets show and do. [onOpen] shows the list of stations. */
+/**
+ * What radio widgets show and do. [onOpen] shows the list of stations. [onToggleFavoritesOnly] switches Next
+ * and Previous between the favourites and every station.
+ */
 class RadioHandle(
     val state: RadioUiState,
     val onPlayOrStop: () -> Unit,
     val onNext: () -> Unit,
     val onPrevious: () -> Unit,
     val onOpen: () -> Unit,
+    val onToggleFavoritesOnly: () -> Unit = {},
 )
 
 /** Null where the radio cannot be used, such as in the editor; widgets then only show their name. */
@@ -56,13 +66,20 @@ private val NameWidth = 120.dp
 private val MinLogo = 56.dp
 private val MaxLogo = 140.dp
 
+/** The star's touch area; the star itself is smaller. */
+private val StarSize = 48.dp
+
+/** Room above and below the station in a large widget: the top line with the star, and the gaps. */
+private val LargeChrome = StarSize + 24.dp
+
 @Composable
 fun RadioWidget() {
     val radio = LocalRadio.current
     val state = radio?.state ?: RadioUiState()
     BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
         val compact = maxHeight < CompactHeight
-        val rowWidth = if (compact) maxWidth - NameWidth - ButtonGap else maxWidth
+        val star = if (radio != null) StarSize + ButtonGap else 0.dp
+        val rowWidth = if (compact) maxWidth - NameWidth - ButtonGap - star else maxWidth
         val fitted = (rowWidth - ButtonGap * 2) / 3
         val allButtons = fitted >= MinButton
         val buttonSize = if (compact) {
@@ -85,12 +102,18 @@ fun RadioWidget() {
                     StatusLine(state)
                     StationName(state, maxFontSize = 28.sp)
                 }
-                if (radio != null) Controls(radio, allButtons, buttonSize)
+                if (radio != null) {
+                    Controls(radio, allButtons, buttonSize)
+                    FavoritesOnlyStar(radio)
+                }
             }
         } else {
-            val logo = minOf(maxHeight - buttonSize - 48.dp, maxWidth / 3, MaxLogo)
+            val logo = minOf(maxHeight - buttonSize - LargeChrome, maxWidth / 3, MaxLogo)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusLine(state)
+                Row(Modifier.fillMaxWidth().height(StarSize), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { StatusLine(state) }
+                    if (radio != null) FavoritesOnlyStar(radio)
+                }
                 Row(
                     Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -117,6 +140,28 @@ fun RadioWidget() {
                 }
             }
         }
+    }
+}
+
+/**
+ * Filled when Next and Previous step through the favourites only; outlined when they step through every
+ * station. Read by TalkBack as a switch.
+ */
+@Composable
+private fun FavoritesOnlyStar(radio: RadioHandle) {
+    val on = radio.state.favoritesOnly
+    Box(
+        Modifier.size(StarSize)
+            .clip(CircleShape)
+            .toggleable(value = on, role = Role.Switch, onValueChange = { radio.onToggleFavoritesOnly() }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(if (on) R.drawable.ic_star else R.drawable.ic_star_outline),
+            contentDescription = stringResource(R.string.radio_favorites_only),
+            modifier = Modifier.size(32.dp),
+            tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

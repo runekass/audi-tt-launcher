@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         PageEntity::class,
         WidgetEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class LauncherDatabase : RoomDatabase() {

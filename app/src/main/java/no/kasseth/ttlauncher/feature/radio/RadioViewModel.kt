@@ -28,15 +28,18 @@ import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.moved
 import no.kasseth.ttlauncher.core.model.parseStreamTitle
+import no.kasseth.ttlauncher.core.model.playerQueue
 import no.kasseth.ttlauncher.core.model.radioQueue
+import no.kasseth.ttlauncher.core.model.stepIn
 
 /**
  * [station] is the one in the player, or else the active profile's last station, or null if neither is known.
- * [favorites] are the active profile's, in order.
+ * [favorites] are the active profile's, in order. With [favoritesOnly], Next and Previous step through them only.
  */
 data class RadioUiState(
     val stations: List<RadioStation> = emptyList(),
     val favorites: List<String> = emptyList(),
+    val favoritesOnly: Boolean = false,
     val station: RadioStation? = null,
     val status: RadioStatus = RadioStatus.STOPPED,
     val nowPlaying: NowPlaying? = null,
@@ -86,6 +89,7 @@ class RadioViewModel(
         RadioUiState(
             stations = stations,
             favorites = profile?.radioFavorites.orEmpty(),
+            favoritesOnly = profile?.radioFavoritesOnly ?: false,
             station = station,
             status = radio.status,
             nowPlaying = if (playing) fromGuide ?: parseStreamTitle(radio.nowPlaying, station) else null,
@@ -104,10 +108,27 @@ class RadioViewModel(
                 .distinctUntilChanged()
                 .collect { stationId -> save { profileId -> repository.setLastStation(profileId, stationId) } }
         }
+        // Keeps the player's list in step when the star or the favourites change, or the station changes from
+        // outside the launcher, so the steering wheel steps through the same stations as the launcher.
+        viewModelScope.launch {
+            uiState
+                .map { state -> state.station.takeIf { state.status != RadioStatus.STOPPED }?.let { queueFor(it, state) } }
+                .distinctUntilChanged()
+                .collect { queue -> if (queue != null) controls.setQueue(queue) }
+        }
     }
 
+    private fun queueFor(station: RadioStation, state: RadioUiState) =
+        playerQueue(radioQueue(stations, state.favorites, state.favoritesOnly), station)
+
     fun play(station: RadioStation) {
-        controls.play(station, radioQueue(stations, uiState.value.favorites, station.id))
+        controls.play(station, queueFor(station, uiState.value))
+    }
+
+    /** Switches between stepping through the favourites only and through every station. */
+    fun toggleFavoritesOnly() {
+        val favoritesOnly = !uiState.value.favoritesOnly
+        save { profileId -> repository.setRadioFavoritesOnly(profileId, favoritesOnly) }
     }
 
     /** Starts the shown station, or the first favourite or station if none is shown yet; stops if playing. */
@@ -131,9 +152,7 @@ class RadioViewModel(
             firstChoice(state)?.let(::play)
             return
         }
-        val queue = radioQueue(stations, state.favorites, current.id)
-        val index = queue.indexOfFirst { it.id == current.id }
-        play(queue[Math.floorMod(index + offset, queue.size)])
+        stepIn(radioQueue(stations, state.favorites, state.favoritesOnly), current.id, offset)?.let(::play)
     }
 
     private fun firstChoice(state: RadioUiState): RadioStation? =

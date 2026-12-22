@@ -21,6 +21,8 @@ data class ProfileEntity(
     @ColumnInfo(defaultValue = "NEUTRAL") val theme: String = ThemeId.NEUTRAL.name,
     /** The station last started in this profile, offered again when the radio is off. */
     val lastStationId: String? = null,
+    /** Next and Previous step through the favourites only, rather than every station. */
+    @ColumnInfo(defaultValue = "0") val radioFavoritesOnly: Boolean = false,
 )
 
 /** A phone can belong to several profiles, and a profile can have several phones. */
@@ -93,4 +95,5 @@ fun ProfileWithDetails.toProfile() = Profile(
     }.filterValues { it.isNotEmpty() },
     radioFavorites = radioFavorites.sortedBy { it.position }.map { it.stationId },
     lastStationId = profile.lastStationId,
+    radioFavoritesOnly = profile.radioFavoritesOnly,
 )

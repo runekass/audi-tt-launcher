@@ -134,6 +134,7 @@ fun LauncherApp(
                 onNext = radioViewModel::next,
                 onPrevious = radioViewModel::previous,
                 onOpen = { destination = Destination.RADIO },
+                onToggleFavoritesOnly = radioViewModel::toggleFavoritesOnly,
             )
 
             when {

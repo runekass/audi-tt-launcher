@@ -42,6 +42,11 @@ class RadioViewModelTest {
         override fun play(station: RadioStation, queue: List<RadioStation>) {
             played += station.id to queue.map { it.id }
             state.value = RadioState(station.id, RadioStatus.PLAYING)
+            this.playerQueue = queue.map { it.id }
+        }
+        var playerQueue = emptyList<String>()
+        override fun setQueue(queue: List<RadioStation>) {
+            this.playerQueue = queue.map { it.id }
         }
         override fun stop() = state.update { it.copy(status = RadioStatus.STOPPED) }
         override fun next() = Unit
@@ -69,6 +74,10 @@ class RadioViewModelTest {
         val orders = mutableListOf<Pair<String, List<String>>>()
         override suspend fun orderRadioFavorites(profileId: String, stationIds: List<String>) {
             orders += profileId to stationIds
+        }
+        val favoritesOnly = mutableListOf<Pair<String, Boolean>>()
+        override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) {
+            this.favoritesOnly += profileId to favoritesOnly
         }
     }
 
@@ -106,18 +115,47 @@ class RadioViewModelTest {
         profiles.value = listOf(Profile("anna", "Anna", radioFavorites = listOf("c", "a")))
         val model = viewModel()
         model.playOrStop()
-        assertEquals(listOf("c" to listOf("c", "a")), controls.played)
+        assertEquals(listOf("c" to listOf("a", "b", "c")), controls.played)
     }
 
     @Test
-    fun nextAndPreviousWrapAroundTheFavourites() = runTest {
-        profiles.value = listOf(Profile("anna", "Anna", radioFavorites = listOf("c", "a")))
+    fun withTheStarFilledNextAndPreviousWrapAroundTheFavourites() = runTest {
+        profiles.value = listOf(Profile("anna", "Anna", radioFavorites = listOf("c", "a"), radioFavoritesOnly = true))
         val model = viewModel()
         model.play(a)
         model.next()
         model.previous()
         model.previous()
         assertEquals(listOf("a", "c", "a", "c"), controls.played.map { it.first })
+        assertEquals(listOf("c", "a"), controls.playerQueue)
+    }
+
+    @Test
+    fun withoutTheStarAPlayingFavouriteStepsThroughEveryStation() = runTest {
+        profiles.value = listOf(Profile("anna", "Anna", radioFavorites = listOf("c", "a")))
+        val model = viewModel()
+        model.play(a)
+        model.next()
+        assertEquals(listOf("a", "b"), controls.played.map { it.first })
+    }
+
+    @Test
+    fun fillingTheStarIsSavedAndThePlayerStepsThroughFavouritesFromAnyStation() = runTest {
+        profiles.value = listOf(Profile("anna", "Anna", radioFavorites = listOf("c", "a")))
+        val repository = FakeProfiles()
+        val model = viewModel(repository)
+        model.play(b)
+        assertEquals(listOf("a", "b", "c"), controls.playerQueue)
+
+        model.toggleFavoritesOnly()
+        assertEquals(listOf("anna" to true), repository.favoritesOnly)
+        // As if saved: the profile comes back with the star filled.
+        profiles.value = listOf(Profile("anna", "Anna", radioFavorites = listOf("c", "a"), radioFavoritesOnly = true))
+        // B is not a favourite, so it stays first and the steering wheel's Next goes to the first favourite.
+        assertEquals(listOf("b", "c", "a"), controls.playerQueue)
+        model.next()
+        assertEquals("c", controls.played.last().first)
+        assertEquals(listOf("c", "a"), controls.playerQueue)
     }
 
     @Test

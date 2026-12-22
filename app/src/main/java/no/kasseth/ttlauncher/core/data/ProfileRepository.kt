@@ -42,6 +42,9 @@ interface ProfileRepository {
     /** Puts the favourites in the order of [stationIds]. */
     suspend fun orderRadioFavorites(profileId: String, stationIds: List<String>)
     suspend fun setLastStation(profileId: String, stationId: String)
+
+    /** Whether Next and Previous step through the favourites only. */
+    suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean)
 }
 
 class RoomProfileRepository(
@@ -80,4 +83,7 @@ class RoomProfileRepository(
         dao.orderFavorites(profileId, stationIds)
 
     override suspend fun setLastStation(profileId: String, stationId: String) = dao.setLastStation(profileId, stationId)
+
+    override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) =
+        dao.setRadioFavoritesOnly(profileId, favoritesOnly)
 }

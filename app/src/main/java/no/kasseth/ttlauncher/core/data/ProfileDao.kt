@@ -42,6 +42,12 @@ abstract class ProfileDao {
     @Query("SELECT lastStationId FROM profiles WHERE id = :id")
     protected abstract suspend fun lastStationOf(id: String): String?
 
+    @Query("UPDATE profiles SET radioFavoritesOnly = :favoritesOnly WHERE id = :id")
+    abstract suspend fun setRadioFavoritesOnly(id: String, favoritesOnly: Boolean)
+
+    @Query("SELECT radioFavoritesOnly FROM profiles WHERE id = :id")
+    protected abstract suspend fun radioFavoritesOnlyOf(id: String): Boolean?
+
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM radio_favorites WHERE profileId = :profileId")
     protected abstract suspend fun nextFavoritePosition(profileId: String): Int
 
@@ -114,7 +120,15 @@ abstract class ProfileDao {
     open suspend fun append(profile: ProfileEntity, copyFrom: String?) {
         val theme = copyFrom?.let { themeOf(it) } ?: profile.theme
         val lastStation = copyFrom?.let { lastStationOf(it) }
-        insert(profile.copy(position = nextPosition(), theme = theme, lastStationId = lastStation))
+        val favoritesOnly = copyFrom?.let { radioFavoritesOnlyOf(it) } ?: profile.radioFavoritesOnly
+        insert(
+            profile.copy(
+                position = nextPosition(),
+                theme = theme,
+                lastStationId = lastStation,
+                radioFavoritesOnly = favoritesOnly,
+            ),
+        )
         val copies = copyFrom?.let { pagesOf(it) }.orEmpty().map { source ->
             val page = source.page.copy(id = newId(), profileId = profile.id)
             PageWithWidgets(page, source.widgets.map { it.copy(id = newId(), pageId = page.id) })

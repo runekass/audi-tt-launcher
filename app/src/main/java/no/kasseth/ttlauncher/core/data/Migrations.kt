@@ -82,5 +82,19 @@ val Migration6To7 = object : Migration(6, 7) {
     }
 }
 
-val AllMigrations =
-    arrayOf<Migration>(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7)
+/** Adds each profile's choice to step through the favourites only. Off for existing profiles. */
+val Migration7To8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE profiles ADD COLUMN radioFavoritesOnly INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+val AllMigrations = arrayOf<Migration>(
+    Migration1To2,
+    Migration2To3,
+    Migration3To4,
+    Migration4To5,
+    Migration5To6,
+    Migration6To7,
+    Migration7To8,
+)

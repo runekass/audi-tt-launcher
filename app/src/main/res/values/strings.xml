@@ -150,7 +150,7 @@
     <string name="radio_previous">Previous station</string>
     <string name="radio_favorite_add">Add %1$s to favourites</string>
     <string name="radio_favorite_remove">Remove %1$s from favourites</string>
-    <string name="radio_favorites_hint">Long press the station in the middle of the radio to add more. When a favourite is playing, Next and Previous on the home screen and steering wheel move between favourites.</string>
+    <string name="radio_favorites_hint">Long press the station in the middle of the radio to add more. With the star on the home screen\'s radio filled, Next and Previous, also on the steering wheel, move between favourites only.</string>
     <string name="radio_favorites">Favourites</string>
     <string name="radio_back">Back to radio</string>
     <string name="radio_no_favorites">No favourites yet. Long press the station in the middle to add it.</string>
@@ -161,4 +161,5 @@
     <string name="radio_home">Home</string>
     <string name="radio_favorite_up">Move %1$s up</string>
     <string name="radio_favorite_down">Move %1$s down</string>
+    <string name="radio_favorites_only">Favourites only</string>
 </resources>

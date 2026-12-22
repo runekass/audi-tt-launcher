@@ -29,6 +29,8 @@ data class Profile(
     /** Station ids, in the order they were added. */
     val radioFavorites: List<String> = emptyList(),
     val lastStationId: String? = null,
+    /** Next and Previous step through [radioFavorites] only, rather than every station. */
+    val radioFavoritesOnly: Boolean = false,
 )
 
 /** Names are stored in the settings: renaming one loses the user's choice. */

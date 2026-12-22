@@ -6,7 +6,9 @@ import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.moved
 import no.kasseth.ttlauncher.core.model.parseStreamTitle
+import no.kasseth.ttlauncher.core.model.playerQueue
 import no.kasseth.ttlauncher.core.model.radioQueue
+import no.kasseth.ttlauncher.core.model.stepIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -19,18 +21,35 @@ class RadioTest {
     private val all = listOf(a, b, c)
 
     @Test
-    fun aPlayingFavouriteStepsThroughFavouritesInTheirOrder() =
-        assertEquals(listOf(c, a), radioQueue(all, favourites = listOf("c", "a"), current = "a"))
+    fun withTheStarFilledNextStepsThroughFavouritesInTheirOrder() =
+        assertEquals(listOf(c, a), radioQueue(all, favourites = listOf("c", "a"), favouritesOnly = true))
 
     @Test
-    fun anyOtherStationStepsThroughAll() {
-        assertEquals(all, radioQueue(all, favourites = listOf("c"), current = "b"))
-        assertEquals(all, radioQueue(all, favourites = listOf("c"), current = null))
+    fun withoutTheStarOrWithoutFavouritesNextStepsThroughAll() {
+        assertEquals(all, radioQueue(all, favourites = listOf("c"), favouritesOnly = false))
+        assertEquals(all, radioQueue(all, favourites = emptyList(), favouritesOnly = true))
+        assertEquals(all, radioQueue(all, favourites = listOf("gone"), favouritesOnly = true))
     }
 
     @Test
     fun removedStationsAreLeftOutOfFavourites() =
-        assertEquals(listOf(b), radioQueue(all, favourites = listOf("gone", "b"), current = "b"))
+        assertEquals(listOf(b), radioQueue(all, favourites = listOf("gone", "b"), favouritesOnly = true))
+
+    @Test
+    fun stepsWrapAroundAndAStationOutsideTheQueueGoesToItsEnds() {
+        val favourites = listOf(c, a)
+        assertEquals(c, stepIn(favourites, "a", 1))
+        assertEquals(a, stepIn(favourites, "c", -1))
+        assertEquals(c, stepIn(favourites, "b", 1))
+        assertEquals(a, stepIn(favourites, "b", -1))
+        assertNull(stepIn(emptyList(), "b", 1))
+    }
+
+    @Test
+    fun thePlayerGetsThePlayingStationFirstIfItIsOutsideTheQueue() {
+        assertEquals(listOf(b, c, a), playerQueue(listOf(c, a), b))
+        assertEquals(listOf(c, a), playerQueue(listOf(c, a), a))
+    }
 
     @Test
     fun catalogHasUniqueIdsAndSecureAddresses() {
