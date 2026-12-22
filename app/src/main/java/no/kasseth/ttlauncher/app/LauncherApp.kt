@@ -233,6 +233,7 @@ fun LauncherApp(
                         onSetFollowed = podcastViewModel::setFollowed,
                         onSearch = podcastViewModel::search,
                         onClearSearch = podcastViewModel::clearSearch,
+                        onLoadOlder = podcastViewModel::loadOlder,
                     ),
                     onPlay = radioViewModel::play,
                     onPlayOrStopStation = radioViewModel::playOrStopStation,

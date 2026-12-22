@@ -1,6 +1,7 @@
 package no.kasseth.ttlauncher.feature.podcast
 
 import no.kasseth.ttlauncher.core.model.EpisodeProgress
+import no.kasseth.ttlauncher.core.model.PodcastEpisode
 import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.episodeMediaId
 import no.kasseth.ttlauncher.core.model.formatDuration
@@ -34,7 +35,9 @@ class PodcastTest {
 
     @Test
     fun episodesWithoutIdOrTitleAreLeftOut() {
-        val parsed = parseNrkEpisodes(episodes, "drivkraft")!!
+        val page = parseNrkEpisodes(episodes, "drivkraft")!!
+        assertTrue(page.hasOlder)
+        val parsed = page.episodes
         assertEquals(1, parsed.size)
         val episode = parsed.single()
         assertEquals("l_a718e3a5", episode.id)
@@ -52,7 +55,13 @@ class PodcastTest {
         assertNull(parseNrkEpisodes("Could not find episodes for podcast abels-taarn", "abels-taarn"))
         assertNull(parseNrkEpisodes("<html>", "x"))
         assertNull(parseNrkManifest("{"))
-        assertEquals(emptyList<Any>(), parseNrkEpisodes("{}", "x"))
+        assertEquals(EpisodePage(emptyList(), hasOlder = false), parseNrkEpisodes("{}", "x"))
+    }
+
+    @Test
+    fun theLastPageHasNoOlderEpisodes() {
+        val last = episodes.replace(""""next":{"href":"/radio/catalog/podcast/drivkraft/episodes?page=2"}""", """"self":{}""")
+        assertFalse(parseNrkEpisodes(last, "drivkraft")!!.hasOlder)
     }
 
     @Test
@@ -99,10 +108,17 @@ class PodcastTest {
     }
 
     @Test
-    fun searchKeepsPodcastsOnlyAndEachOnce() {
+    fun searchKeepsPodcastsAndTheirEpisodesOnlyAndEachOnce() {
         val search = """
             {"count":5,"results":{"channels":{"results":[]},
              "categories":{"results":[{"id":"dokumentar","type":"category","title":"Dokumentar"}]},
+             "episodes":{"results":[
+              {"episodeId":"l_051b","seriesId":"heia_fotball","type":"podcastEpisode","title":"Heia Fotballs julequiz 2015",
+               "seriesTitle":"Heia Fotball","date":"2015-12-27T08:00:00+00:00",
+               "images":[{"uri":"https://gfx.nrk.no/wide","width":600}],"images_1_1":[{"uri":"https://gfx.nrk.no/sq","width":600}]},
+              {"episodeId":"l_051b","seriesId":"heia_fotball","type":"podcastEpisode","title":"Heia Fotballs julequiz 2015"},
+              {"episodeId":"p_1","seriesId":"dagsnytt","type":"programEpisode","title":"Dagsnytt"},
+              {"seriesId":"heia_fotball","type":"podcastEpisode","title":"No id"}]},
              "series":{"links":{"next":"/radio/search/search?q=historie&skip=10"},"results":[
               {"seriesId":"verdiboersen","type":"customSeason","title":"Norges historie"},
               {"seriesId":"hele_historien","type":"podcast","title":"Hele historien","description":"x"},
@@ -111,11 +127,25 @@ class PodcastTest {
               {"seriesId":"verdiboersen","type":"podcast","title":" Verdibørsen "},
               {"type":"podcast","title":"No id"}]}}}
         """.trimIndent()
+        val found = parseNrkSearch(search)!!
         assertEquals(
             listOf(PodcastShow("hele_historien", "Hele historien"), PodcastShow("verdiboersen", "Verdibørsen")),
-            parseNrkSearch(search),
+            found.shows,
         )
-        assertEquals(emptyList<PodcastShow>(), parseNrkSearch("{}"))
+        assertEquals(
+            listOf(
+                PodcastEpisode(
+                    "l_051b",
+                    "heia_fotball",
+                    "Heia Fotball",
+                    "Heia Fotballs julequiz 2015",
+                    date = "2015-12-27T08:00:00+00:00",
+                    imageUrl = "https://gfx.nrk.no/sq",
+                ),
+            ),
+            found.episodes,
+        )
+        assertEquals(SearchFound(emptyList(), emptyList()), parseNrkSearch("{}"))
         assertNull(parseNrkSearch("not json"))
     }
 

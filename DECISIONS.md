@@ -256,6 +256,10 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   It uses NRK's own search (`/radio/search/search`) and lists only podcasts: seasons of a podcast are
   in the podcast already, and radio programmes are played another way by NRK. Only the words typed are
   sent. A show found can be opened without following it, or followed with its star.
+- Long-running shows (Rune, 2026-12-22, about Heia Fotball's 688 episodes back to 2014): the list ends
+  with Older episodes, which adds NRK's next 30 each time, until the oldest. Search NRK also lists
+  single episodes, so adding words to a show's name finds one ("heia fotball solskjær"); a press plays
+  it and lists its show. Dates older than a year show the year. Browsing by month is left for later.
 - Followed shows keep NRK's title (database version 10), so shows found by searching are listed without
   asking NRK again. Shows followed in version 9 take the starter list's title.
 - Followed shows are saved per profile and copied with it (database versions 9 and 10). How far each episode

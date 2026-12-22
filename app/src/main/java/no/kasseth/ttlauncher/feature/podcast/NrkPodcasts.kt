@@ -9,19 +9,24 @@ import no.kasseth.ttlauncher.core.model.PodcastEpisode
 import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.feature.radio.fetchText
 
+/** One page of a show's episodes, newest first. [hasOlder] tells whether another page follows. */
+data class EpisodePage(val episodes: List<PodcastEpisode>, val hasOlder: Boolean)
+
+/** What a search found: podcast shows, and single episodes of podcasts. Best match first. */
+data class SearchFound(val shows: List<PodcastShow>, val episodes: List<PodcastEpisode>)
+
 /** Where podcast shows, episodes and their audio come from. Every answer is null when it cannot be had. */
 interface PodcastSource {
-    /** The newest episodes first. */
-    suspend fun episodes(showId: String, count: Int = EpisodePage): List<PodcastEpisode>?
+    /** Page [page] of the show's episodes, counting from 1 for the newest. */
+    suspend fun episodes(showId: String, page: Int = 1, count: Int = PageSize): EpisodePage?
 
     /** The address of the episode's audio file. */
     suspend fun audioUrl(episodeId: String): String?
 
-    /** Podcast shows matching [query], best match first. */
-    suspend fun search(query: String): List<PodcastShow>?
+    suspend fun search(query: String): SearchFound?
 
     companion object {
-        const val EpisodePage = 30
+        const val PageSize = 30
     }
 }
 
@@ -30,17 +35,17 @@ interface PodcastSource {
  * without notice. Nothing about the user is sent: no account, no listening history.
  */
 class NrkPodcastSource : PodcastSource {
-    override suspend fun episodes(showId: String, count: Int): List<PodcastEpisode>? =
-        fetchText("$Base/radio/catalog/podcast/${safe(showId)}/episodes?pageSize=$count&sort=desc")
+    override suspend fun episodes(showId: String, page: Int, count: Int): EpisodePage? =
+        fetchText("$Base/radio/catalog/podcast/${safe(showId)}/episodes?page=$page&pageSize=$count&sort=desc")
             ?.let { parseNrkEpisodes(it, showId) }
 
     override suspend fun audioUrl(episodeId: String): String? =
         fetchText("$Base/playback/manifest/podcast/${safe(episodeId)}")?.let(::parseNrkManifest)
 
     /** Only the words typed are sent. */
-    override suspend fun search(query: String): List<PodcastShow>? {
+    override suspend fun search(query: String): SearchFound? {
         val words = query.trim().take(MaxQuery)
-        if (words.isEmpty()) return emptyList()
+        if (words.isEmpty()) return SearchFound(emptyList(), emptyList())
         val encoded = URLEncoder.encode(words, "UTF-8")
         return fetchText("$Base/radio/search/search?q=$encoded&take=$SearchTake")?.let(::parseNrkSearch)
     }
@@ -59,31 +64,62 @@ class NrkPodcastSource : PodcastSource {
 
 private val PodcastJson = Json { ignoreUnknownKeys = true }
 
+/** Search answers write "uri" where the catalog writes "url". */
 @Serializable
-private data class Found(val seriesId: String? = null, val type: String? = null, val title: String? = null)
+private data class FoundImage(val uri: String? = null, val width: Int = 0)
+
+@Serializable
+private data class Found(
+    val seriesId: String? = null,
+    val episodeId: String? = null,
+    val type: String? = null,
+    val title: String? = null,
+    val seriesTitle: String? = null,
+    val date: String? = null,
+    val images: List<FoundImage> = emptyList(),
+    @SerialName("images_1_1") val squareImages: List<FoundImage> = emptyList(),
+)
 
 @Serializable
 private data class FoundList(val results: List<Found> = emptyList())
 
 @Serializable
-private data class SearchResults(val series: FoundList? = null)
+private data class SearchResults(val series: FoundList? = null, val episodes: FoundList? = null)
 
 @Serializable
 private data class SearchAnswer(val results: SearchResults? = null)
 
 /**
- * The podcasts among the search results, each once. Seasons of a podcast ("customSeason") and radio
- * programmes ("series") are left out: the first are in their podcast, the second NRK plays another way.
+ * The podcasts and podcast episodes among the search results, each once. Seasons of a podcast
+ * ("customSeason") and radio programmes ("series") are left out: the first are in their podcast, the
+ * second NRK plays another way. Episodes found have no length: the search does not say.
  */
-internal fun parseNrkSearch(json: String): List<PodcastShow>? {
+internal fun parseNrkSearch(json: String): SearchFound? {
     val answer = decode<SearchAnswer>(json) ?: return null
-    return answer.results?.series?.results.orEmpty()
+    val shows = answer.results?.series?.results.orEmpty()
         .filter { it.type == "podcast" }
         .mapNotNull { found ->
             val id = found.seriesId.clean() ?: return@mapNotNull null
             PodcastShow(id, found.title.clean() ?: return@mapNotNull null)
         }
         .distinctBy { it.id }
+    val episodes = answer.results?.episodes?.results.orEmpty()
+        .filter { it.type == "podcastEpisode" }
+        .mapNotNull { found ->
+            val id = found.episodeId.clean() ?: return@mapNotNull null
+            val showId = found.seriesId.clean() ?: return@mapNotNull null
+            PodcastEpisode(
+                id = id,
+                showId = showId,
+                showTitle = found.seriesTitle.clean() ?: showId,
+                title = found.title.clean() ?: return@mapNotNull null,
+                date = found.date.clean(),
+                imageUrl = (found.squareImages.ifEmpty { found.images })
+                    .map { Image(it.uri, it.width) }.pick(),
+            )
+        }
+        .distinctBy { it.id }
+    return SearchFound(shows, episodes)
 }
 
 @Serializable
@@ -114,7 +150,16 @@ private data class Episode(
 private data class Embedded(val episodes: List<Episode> = emptyList())
 
 @Serializable
-private data class EpisodesAnswer(@SerialName("_embedded") val embedded: Embedded? = null)
+private data class Href(val href: String? = null)
+
+@Serializable
+private data class PageLinks(val next: Href? = null)
+
+@Serializable
+private data class EpisodesAnswer(
+    @SerialName("_embedded") val embedded: Embedded? = null,
+    @SerialName("_links") val links: PageLinks? = null,
+)
 
 @Serializable
 private data class Asset(val url: String? = null, val format: String? = null)
@@ -137,10 +182,10 @@ private inline fun <reified T> decode(json: String): T? = try {
     null
 }
 
-/** Episodes without an id or title are left out. */
-internal fun parseNrkEpisodes(json: String, showId: String): List<PodcastEpisode>? {
+/** Episodes without an id or title are left out. NRK links to the next page while there is one. */
+internal fun parseNrkEpisodes(json: String, showId: String): EpisodePage? {
     val answer = decode<EpisodesAnswer>(json) ?: return null
-    return answer.embedded?.episodes.orEmpty().mapNotNull { episode ->
+    val episodes = answer.embedded?.episodes.orEmpty().mapNotNull { episode ->
         val id = episode.episodeId.clean() ?: return@mapNotNull null
         val title = episode.titles?.title.clean() ?: return@mapNotNull null
         PodcastEpisode(
@@ -154,6 +199,7 @@ internal fun parseNrkEpisodes(json: String, showId: String): List<PodcastEpisode
             imageUrl = episode.squareImage.pick() ?: episode.image.pick(),
         )
     }
+    return EpisodePage(episodes, hasOlder = episodes.isNotEmpty() && answer.links?.next?.href != null)
 }
 
 /** The episode's MP3 file, only if NRK says it can be played and the file is on NRK's own server. */

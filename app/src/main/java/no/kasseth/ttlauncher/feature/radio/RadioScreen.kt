@@ -162,6 +162,13 @@ fun RadioScreen(
                         podcast.onClearSearch()
                         showSettings = false
                     },
+                    // Plays it and goes back to Podcasts, with its show's episodes listed.
+                    onPlayFound = { episode ->
+                        podcast.onPlay(episode)
+                        podcast.onChoose(PodcastShow(episode.showId, episode.showTitle))
+                        podcast.onClearSearch()
+                        showSettings = false
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
                 message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }

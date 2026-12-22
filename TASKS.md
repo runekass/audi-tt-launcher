@@ -98,6 +98,10 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
     remembered
   - [x] Search NRK's podcasts while parked; follow or open a show found (Rune, 2026-12-22). Checked on the
     emulator: "historie" found Hele historien, which was followed, listed and played
+  - [x] Older episodes, 30 at a time, and single episodes in Search NRK (Rune, 2026-12-22). Checked on the
+    emulator with Heia Fotball: "heia fotball solskjaer" found and played an episode from January 2025, and
+    Older episodes added November 2024
+  - [ ] Later, if wanted: jump to a year or month in a long show (NRK groups episodes by month)
   - [ ] Migration tests for database versions 9 and 10 written but not run (instrumented tests erase the
     emulator's data)
   - [ ] Optional download over Wi-Fi at home, for listening without coverage

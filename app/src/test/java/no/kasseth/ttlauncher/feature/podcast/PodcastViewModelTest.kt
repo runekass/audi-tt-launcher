@@ -61,16 +61,20 @@ class PodcastViewModelTest {
     }
 
     private class FakeSource(private val audio: String? = "https://podkast.nrk.no/fil/x.mp3") : PodcastSource {
-        val asked = mutableListOf<String>()
+        val asked = mutableListOf<Pair<String, Int>>()
         var episodes: Map<String, List<PodcastEpisode>> = emptyMap()
-        override suspend fun episodes(showId: String, count: Int): List<PodcastEpisode>? {
-            asked += showId
-            return episodes[showId]
+        var pageSize = 30
+        var failing = false
+        override suspend fun episodes(showId: String, page: Int, count: Int): EpisodePage? {
+            asked += showId to page
+            if (failing) return null
+            val all = episodes[showId] ?: return null
+            return EpisodePage(all.drop((page - 1) * pageSize).take(pageSize), hasOlder = all.size > page * pageSize)
         }
         override suspend fun audioUrl(episodeId: String) = audio
-        var found: List<PodcastShow>? = emptyList()
+        var found: SearchFound? = SearchFound(emptyList(), emptyList())
         val searches = mutableListOf<String>()
-        override suspend fun search(query: String): List<PodcastShow>? {
+        override suspend fun search(query: String): SearchFound? {
             searches += query
             return found
         }
@@ -197,12 +201,12 @@ class PodcastViewModelTest {
     fun searchingListsWhatNrkFindsAndAShowFoundCanBeOpenedWithoutFollowingIt() = runTest {
         val found = PodcastShow("hele_historien", "Hele historien")
         val e3 = PodcastEpisode("e3", "hele_historien", "Hele historien", "Del 1")
-        source.found = listOf(found)
+        source.found = SearchFound(listOf(found), listOf(e3))
         source.episodes = source.episodes + ("hele_historien" to listOf(e3))
         val model = viewModel()
         model.search("  historie ")
         assertEquals(listOf("historie"), source.searches)
-        assertEquals(PodcastSearch.Done("historie", listOf(found)), model.uiState.value.search)
+        assertEquals(PodcastSearch.Done("historie", listOf(found), listOf(e3)), model.uiState.value.search)
         model.choose(found)
         assertEquals(found, model.uiState.value.show)
         assertEquals(EpisodeList.Ready(listOf(e3)), model.uiState.value.episodes)
@@ -220,8 +224,38 @@ class PodcastViewModelTest {
         source.found = null
         model.search("krim")
         assertEquals(PodcastSearch.Failed("krim"), model.uiState.value.search)
-        source.found = emptyList()
+        source.found = SearchFound(emptyList(), emptyList())
         model.search("zzz")
         assertEquals(PodcastSearch.Done("zzz", emptyList()), model.uiState.value.search)
+    }
+
+    @Test
+    fun olderEpisodesAreAddedAPageAtATimeUntilTheOldest() = runTest {
+        val many = (1..5).map { PodcastEpisode("h$it", "drivkraft", "Drivkraft", "Episode $it") }
+        source.episodes = mapOf("drivkraft" to many)
+        source.pageSize = 2
+        val model = viewModel()
+        assertEquals(EpisodeList.Ready(many.take(2), hasOlder = true), model.uiState.value.episodes)
+        model.loadOlder()
+        assertEquals(EpisodeList.Ready(many.take(4), hasOlder = true), model.uiState.value.episodes)
+        model.loadOlder()
+        assertEquals(EpisodeList.Ready(many, hasOlder = false), model.uiState.value.episodes)
+        // Nothing more to ask for.
+        model.loadOlder()
+        assertEquals(listOf(1, 2, 3), source.asked.map { it.second })
+    }
+
+    @Test
+    fun aFailedPageOfOlderEpisodesKeepsTheListAndCanBeTriedAgain() = runTest {
+        val many = (1..3).map { PodcastEpisode("h$it", "drivkraft", "Drivkraft", "Episode $it") }
+        source.episodes = mapOf("drivkraft" to many)
+        source.pageSize = 2
+        val model = viewModel()
+        source.failing = true
+        model.loadOlder()
+        assertEquals(EpisodeList.Ready(many.take(2), hasOlder = true, olderFailed = true), model.uiState.value.episodes)
+        source.failing = false
+        model.loadOlder()
+        assertEquals(EpisodeList.Ready(many, hasOlder = false), model.uiState.value.episodes)
     }
 }

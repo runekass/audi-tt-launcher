@@ -76,6 +76,7 @@ class PodcastHandle(
     val onSetFollowed: (PodcastShow, Boolean) -> Unit,
     val onSearch: (String) -> Unit,
     val onClearSearch: () -> Unit,
+    val onLoadOlder: () -> Unit,
 )
 
 private val Gap = 12.dp
@@ -216,7 +217,30 @@ private fun Episodes(podcast: PodcastHandle, modifier: Modifier) {
                         onPlay = { podcast.onPlay(episode) },
                     )
                 }
+                if (episodes.hasOlder || episodes.olderFailed) {
+                    item(key = "older") { OlderButton(episodes, podcast.onLoadOlder) }
+                }
             }
+        }
+    }
+}
+
+/** Fetches the next 30 older episodes; says so while it does, and offers to try again if it failed. */
+@Composable
+private fun OlderButton(episodes: EpisodeList.Ready, onLoadOlder: () -> Unit) {
+    Bar(Modifier.fillMaxWidth()) {
+        BarSegment(onClick = onLoadOlder, modifier = Modifier.weight(1f), enabled = !episodes.loadingOlder) {
+            Text(
+                stringResource(
+                    when {
+                        episodes.loadingOlder -> R.string.podcast_loading_older
+                        episodes.olderFailed -> R.string.podcast_older_failed
+                        else -> R.string.podcast_older
+                    },
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -231,10 +255,20 @@ private fun Notice(text: String, modifier: Modifier) {
     )
 }
 
-/** Title, then date, length and how much is left. The one loaded in the player is in the accent colour. */
+/**
+ * Title, then date, length and how much is left; with [showName], the show's name first, for episodes of
+ * several shows. The one loaded in the player is in the accent colour.
+ */
 @Composable
-private fun EpisodeRow(episode: PodcastEpisode, progress: EpisodeProgress?, playing: Boolean, onPlay: () -> Unit) {
+private fun EpisodeRow(
+    episode: PodcastEpisode,
+    progress: EpisodeProgress?,
+    playing: Boolean,
+    onPlay: () -> Unit,
+    showName: Boolean = false,
+) {
     val details = listOfNotNull(
+        episode.showTitle.takeIf { showName },
         shortDate(episode.date),
         episode.durationMs.takeIf { it > 0 }?.let { stringResource(R.string.podcast_minutes, minutes(it)) },
         when {
@@ -318,6 +352,7 @@ fun PodcastSettings(
     podcast: PodcastHandle,
     onToggle: (PodcastShow) -> Unit,
     onOpen: (PodcastShow) -> Unit,
+    onPlayFound: (PodcastEpisode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var step by rememberSaveable { mutableStateOf(SettingsStep.SHOWS) }
@@ -334,6 +369,7 @@ fun PodcastSettings(
             podcast,
             onToggle,
             onOpen,
+            onPlayFound,
             onClose = {
                 podcast.onClearSearch()
                 step = SettingsStep.SHOWS
@@ -380,6 +416,7 @@ private fun Search(
     podcast: PodcastHandle,
     onToggle: (PodcastShow) -> Unit,
     onOpen: (PodcastShow) -> Unit,
+    onPlayFound: (PodcastEpisode) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier,
 ) {
@@ -415,13 +452,27 @@ private fun Search(
             PodcastSearch.Idle -> Unit
             is PodcastSearch.Searching -> Notice(stringResource(R.string.podcast_searching), Modifier)
             is PodcastSearch.Failed -> Notice(stringResource(R.string.podcast_search_failed), Modifier)
-            is PodcastSearch.Done -> if (search.shows.isEmpty()) {
+            is PodcastSearch.Done -> if (search.shows.isEmpty() && search.episodes.isEmpty()) {
                 Notice(stringResource(R.string.podcast_search_none, search.query), Modifier)
             } else {
                 Notice(stringResource(R.string.podcast_search_results, search.query), Modifier)
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Gap)) {
-                    items(search.shows, key = { it.id }) { show ->
+                    items(search.shows, key = { "show/${it.id}" }) { show ->
                         ShowRow(show, state.follows(show), onToggle, onOpen)
+                    }
+                    if (search.episodes.isNotEmpty()) {
+                        item(key = "episodes") {
+                            Text(stringResource(R.string.podcast_search_episodes), style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                    items(search.episodes, key = { "episode/${it.id}" }) { episode ->
+                        EpisodeRow(
+                            episode,
+                            state.progress[episode.id],
+                            playing = episode.id == state.playing?.episodeId,
+                            onPlay = { onPlayFound(episode) },
+                            showName = true,
+                        )
                     }
                 }
             }
@@ -466,10 +517,17 @@ private fun ShowRow(show: PodcastShow, following: Boolean, onToggle: (PodcastSho
 private fun minutes(ms: Long): Int = ((ms + 59_999) / 60_000).toInt().coerceAtLeast(1)
 
 private val ShortDate = DateTimeFormatter.ofPattern("d MMM")
+private val LongDate = DateTimeFormatter.ofPattern("d MMM yyyy")
 
-/** "17 Dec", in the device's language; null if NRK's date cannot be read. */
+/**
+ * "17 Dec" in the last twelve months, "7 Feb 2014" before, in the device's language; null if NRK's date
+ * cannot be read. Older episodes need the year to be told apart.
+ */
 private fun shortDate(iso: String?): String? = try {
-    iso?.let { OffsetDateTime.parse(it).format(ShortDate) }
+    iso?.let {
+        val date = OffsetDateTime.parse(it)
+        date.format(if (date.isAfter(OffsetDateTime.now().minusMonths(11))) ShortDate else LongDate)
+    }
 } catch (_: Exception) {
     null
 }

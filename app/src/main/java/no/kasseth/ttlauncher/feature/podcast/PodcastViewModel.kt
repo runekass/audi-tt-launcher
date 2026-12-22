@@ -30,19 +30,31 @@ import no.kasseth.ttlauncher.feature.radio.RadioControls
 import no.kasseth.ttlauncher.feature.radio.RadioState
 import no.kasseth.ttlauncher.feature.radio.RadioStatus
 
-/** The newest episodes of the chosen show. */
+/**
+ * The chosen show's episodes, newest first, as far back as fetched. [hasOlder]: NRK has more, fetched with
+ * [PodcastViewModel.loadOlder]. [olderFailed]: the last try to fetch them failed.
+ */
 sealed interface EpisodeList {
     data object Loading : EpisodeList
     data object Failed : EpisodeList
-    data class Ready(val episodes: List<PodcastEpisode>) : EpisodeList
+    data class Ready(
+        val episodes: List<PodcastEpisode>,
+        val hasOlder: Boolean = false,
+        val loadingOlder: Boolean = false,
+        val olderFailed: Boolean = false,
+    ) : EpisodeList
 }
 
-/** Searching NRK for shows. Every state but [Idle] carries what was searched for. */
+/** Searching NRK for shows and episodes. Every state but [Idle] carries what was searched for. */
 sealed interface PodcastSearch {
     data object Idle : PodcastSearch
     data class Searching(val query: String) : PodcastSearch
     data class Failed(val query: String) : PodcastSearch
-    data class Done(val query: String, val shows: List<PodcastShow>) : PodcastSearch
+    data class Done(
+        val query: String,
+        val shows: List<PodcastShow>,
+        val episodes: List<PodcastEpisode> = emptyList(),
+    ) : PodcastSearch
 }
 
 /**
@@ -89,6 +101,9 @@ class PodcastViewModel(
     /** Bumped by [retry], so a failed list is asked for again. */
     private val attempt = MutableStateFlow(0)
 
+    /** Asks for the next page of older episodes of the show listed. */
+    private val older = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** Shows saved without a title, from database version 9, take the catalog's, or else their id. */
     private val followed = combine(allProfiles, activeId) { all, id ->
         all?.find { it.id == id }?.podcastShows.orEmpty().map { show ->
@@ -108,7 +123,29 @@ class PodcastViewModel(
             } else {
                 flow<EpisodeList> {
                     emit(EpisodeList.Loading)
-                    emit(source.episodes(show.id)?.let { EpisodeList.Ready(it) } ?: EpisodeList.Failed)
+                    val first = source.episodes(show.id, page = 1)
+                    if (first == null) {
+                        emit(EpisodeList.Failed)
+                        return@flow
+                    }
+                    var list = EpisodeList.Ready(first.episodes, first.hasOlder)
+                    var page = 1
+                    emit(list)
+                    older.collect {
+                        if (!list.hasOlder || list.loadingOlder) return@collect
+                        list = list.copy(loadingOlder = true, olderFailed = false)
+                        emit(list)
+                        val next = source.episodes(show.id, page = page + 1)
+                        list = if (next == null) {
+                            list.copy(loadingOlder = false, olderFailed = true)
+                        } else {
+                            page++
+                            // NRK may shift its pages when a new episode comes out meanwhile.
+                            val known = list.episodes.mapTo(HashSet()) { it.id }
+                            EpisodeList.Ready(list.episodes + next.episodes.filterNot { it.id in known }, next.hasOlder)
+                        }
+                        emit(list)
+                    }
                 }
             }
         }
@@ -160,7 +197,8 @@ class PodcastViewModel(
         }
         search.value = PodcastSearch.Searching(words)
         searching = viewModelScope.launch {
-            search.value = source.search(words)?.let { PodcastSearch.Done(words, it) } ?: PodcastSearch.Failed(words)
+            search.value = source.search(words)?.let { PodcastSearch.Done(words, it.shows, it.episodes) }
+                ?: PodcastSearch.Failed(words)
         }
     }
 
@@ -171,6 +209,11 @@ class PodcastViewModel(
 
     fun retry() {
         attempt.value++
+    }
+
+    /** Adds the next page of older episodes to the list, if NRK has more. */
+    fun loadOlder() {
+        older.tryEmit(Unit)
     }
 
     /** Plays [episode] from where it was left, asking NRK for its audio file first. */
