@@ -24,7 +24,7 @@ data class GridRect(val col: Int, val row: Int, val colSpan: Int, val rowSpan: I
 /** Names are stored in the database: renaming one needs a migration. */
 enum class WidgetType(val defaultColSpan: Int, val defaultRowSpan: Int) {
     CLOCK(2, 2),
-    SAMPLE_RADIO(2, 2),
+    RADIO(2, 2),
     APP_SHORTCUT(1, 1),
     MAP(2, 2),
     DESTINATION(1, 1),
@@ -63,7 +63,7 @@ val DefaultHomeLayout = PageLayout(
     grid = DefaultGrid,
     widgets = listOf(
         WidgetInstance("default-clock", WidgetType.CLOCK, GridRect(col = 0, row = 0, colSpan = 2, rowSpan = 4)),
-        WidgetInstance("default-radio", WidgetType.SAMPLE_RADIO, GridRect(col = 2, row = 0, colSpan = 2, rowSpan = 2)),
+        WidgetInstance("default-radio", WidgetType.RADIO, GridRect(col = 2, row = 0, colSpan = 2, rowSpan = 2)),
         WidgetInstance("default-shortcut", WidgetType.APP_SHORTCUT, GridRect(col = 2, row = 2, colSpan = 2, rowSpan = 2)),
     ),
 )

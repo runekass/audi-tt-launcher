@@ -101,7 +101,7 @@ private fun Miniature(template: LayoutTemplate, modifier: Modifier) {
 private val WidgetType.shortName
     get() = when (this) {
         WidgetType.CLOCK -> R.string.widget_clock
-        WidgetType.SAMPLE_RADIO -> R.string.sample_radio_title
+        WidgetType.RADIO -> R.string.radio_short
         WidgetType.APP_SHORTCUT -> R.string.template_app
         WidgetType.MAP -> R.string.widget_map
         WidgetType.DESTINATION -> R.string.widget_destination

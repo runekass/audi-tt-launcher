@@ -9,6 +9,7 @@
 | Compose BOM | 2026.12.00 |
 | compileSdk / targetSdk / minSdk | 37.2 / 37 / 29 |
 | JDK | 25 (bundled with Android Studio) |
+| Media3 (added 2026-12-22) | 1.11.2 |
 
 - compileSdk is 37.2 because the current Compose release requires at least 37.1.
 - Kotlin 2.4.21 was chosen over the brand-new 2.5.0 as the more settled release.
@@ -103,7 +104,7 @@ Android backup should include them.
 - Shortcuts are filled with suggested apps only if installed (Google Maps, Waze, NRK Radio, Spotify,
   YouTube Music). In the editor, apps already on the page take the shortcuts left over.
 - No video apps are suggested until the video hub has its driving restrictions.
-- The radio in them is still the labelled sample until Milestone 4.
+- The radio in them was a labelled sample until 2026-12-22, when it became the real internet radio.
 
 ## 2026-12-21: Apps screen with Navigation and Video, database version 6
 - Apps are sorted by a short list of well-known apps, then by the category an app declares. Each profile can
@@ -142,6 +143,37 @@ address. Addresses are set in the editor, so only while parked, and stay on the 
   Preview. The launcher cannot grant that, so it is a hardware test.
 - Google Maps' floating window during directions is the way to see directions over the launcher. It
   worked on the emulator; the XTRONS is not yet tested.
+
+## 2026-12-22: internet radio stations
+Twelve stations, chosen with Rune: NRK P1 Trøndelag, P2, P3, mP3, Nyheter, Klassisk and Jazz, P4, P5 Hits,
+NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
+- NRK's addresses come from NRK's own list at lyd.nrk.no. NRK allows its streams for private listening;
+  a public or shared service would need NRK's approval. This launcher is for Rune's own car.
+- The others come from a community list (github.com/nilz76/norske-radiokanaler) and point to the
+  broadcasters' own servers (P4-gruppen, Bauer). The same question about public use would apply.
+- Each address answered with audio on 2026-12-22. That list calls the NRJ stream "P12 Hitmix", while
+  DAB in another car still showed NRJ Norge, so the name is to be checked by listening.
+- P1 is the Trøndelag edition. Other districts can be added if wanted.
+- The list lives in `StationCatalog.kt`. Station ids are stored with favourites and must not change;
+  a unit test pins them. Only these stations can be played, also by other apps through the media session.
+
+## 2026-12-22: radio playback with Media3 1.11.2
+- `RadioService` (a `MediaSessionService`) plays, so the radio carries on behind other apps and is
+  reachable from the notification, steering wheel buttons and other media controls.
+- Pause stops the stream, and Play connects again. Resuming a paused live stream would play old audio.
+- After a network failure it tries again after 1, 2, 5, 10, 20 and then every 30 seconds, for as long as
+  the user has not pressed Stop. After a call or other interruption of more than 5 seconds it reconnects,
+  so it does not resume where it left off.
+- Audio focus is handled by Media3: lower volume for navigation prompts, pause for calls, provided those
+  apps ask for focus. Whether the XTRONS phone app does is a hardware test.
+- Next and Previous step through the profile's favourites when a favourite is playing, otherwise through all
+  stations, and wrap around. Next on a silent radio starts playing.
+- The radio never starts by itself. Auto-resume after ignition on is a later choice.
+
+## 2026-12-22: radio favourites and last station, database version 7
+- Per profile, Guest included. Copying a profile copies them; deleting it deletes them.
+- The last station is whatever was last playing in that profile, also when changed with the steering wheel.
+- The upgrade turns the sample radio widget into the real one and keeps everything else.
 
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than

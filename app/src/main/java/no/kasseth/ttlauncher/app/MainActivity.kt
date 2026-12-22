@@ -30,6 +30,7 @@ import no.kasseth.ttlauncher.feature.apps.LocalAppIcons
 import no.kasseth.ttlauncher.feature.apps.appIntent
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
 import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
+import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -51,9 +52,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val radioViewModel: RadioViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                RadioViewModel(
+                    launcher.radioPlayer,
+                    launcher.profileRepository,
+                    profileViewModel.profiles,
+                    profileViewModel.activeId,
+                )
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Early, so the radio widget shows what is already playing.
+        launcher.radioPlayer.connect()
         val homePressFlow = homePresses.receiveAsFlow()
         setContent {
             // A home screen has nothing behind it, so Back must not close it.
@@ -62,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 LauncherApp(
                     viewModel = viewModel,
                     profileViewModel = profileViewModel,
+                    radioViewModel = radioViewModel,
                     homePresses = homePressFlow,
                     onOpenApp = ::openApp,
                     onNavigate = ::navigate,

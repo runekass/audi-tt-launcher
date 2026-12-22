@@ -69,5 +69,18 @@ val Migration5To6 = object : Migration(5, 6) {
     }
 }
 
+/** Adds radio favourites and the last station per profile, and turns the sample radio into the real one. */
+val Migration6To7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE profiles ADD COLUMN lastStationId TEXT")
+        db.execSQL(
+            "CREATE TABLE radio_favorites (profileId TEXT NOT NULL, stationId TEXT NOT NULL, position INTEGER NOT NULL, " +
+                "PRIMARY KEY(profileId, stationId), " +
+                "FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("UPDATE widgets SET type = 'RADIO' WHERE type = 'SAMPLE_RADIO'")
+    }
+}
+
 val AllMigrations =
-    arrayOf<Migration>(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
+    arrayOf<Migration>(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6, Migration6To7)

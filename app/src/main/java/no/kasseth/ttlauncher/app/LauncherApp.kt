@@ -10,6 +10,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -49,12 +50,16 @@ import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
 import no.kasseth.ttlauncher.feature.profiles.SimulatedPhones
 import no.kasseth.ttlauncher.feature.profiles.StartupPhase
 import no.kasseth.ttlauncher.feature.profiles.StartupScreen
+import no.kasseth.ttlauncher.feature.radio.LocalRadio
+import no.kasseth.ttlauncher.feature.radio.RadioHandle
+import no.kasseth.ttlauncher.feature.radio.RadioScreen
+import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private enum class Destination {
-    HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS, SETTINGS
+    HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS, SETTINGS, RADIO
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -62,6 +67,7 @@ private enum class Destination {
 fun LauncherApp(
     viewModel: HomeViewModel,
     profileViewModel: ProfileViewModel,
+    radioViewModel: RadioViewModel,
     homePresses: Flow<Unit>,
     onOpenApp: (InstalledApp?, AppShortcutConfig) -> Unit,
     onNavigate: (DestinationConfig) -> Unit,
@@ -69,8 +75,8 @@ fun LauncherApp(
     onChooseHomeApp: () -> Unit,
 ) {
     val context = LocalContext.current
-    LaunchedEffect(viewModel, profileViewModel) {
-        merge(viewModel.saveFailures, profileViewModel.saveFailures).collect {
+    LaunchedEffect(viewModel, profileViewModel, radioViewModel) {
+        merge(viewModel.saveFailures, profileViewModel.saveFailures, radioViewModel.saveFailures).collect {
             Toast.makeText(context, R.string.pages_save_failed, Toast.LENGTH_LONG).show()
         }
     }
@@ -121,6 +127,14 @@ fun LauncherApp(
             val apps by viewModel.apps.collectAsStateWithLifecycle()
             val now = rememberCurrentTime()
             val editing = editor
+            val radioState by radioViewModel.uiState.collectAsStateWithLifecycle()
+            val radio = RadioHandle(
+                state = radioState,
+                onPlayOrStop = radioViewModel::playOrStop,
+                onNext = radioViewModel::next,
+                onPrevious = radioViewModel::previous,
+                onOpen = { destination = Destination.RADIO },
+            )
 
             when {
                 session.phase == StartupPhase.LOADING -> Unit
@@ -197,9 +211,16 @@ fun LauncherApp(
                     onClose = goHome,
                 )
                 destination == Destination.SETTINGS -> SettingsScreen(onOpenSettings, onChooseHomeApp, onClose = goHome)
+                destination == Destination.RADIO -> RadioScreen(
+                    radio = radio,
+                    onPlay = radioViewModel::play,
+                    onSetFavorite = radioViewModel::setFavorite,
+                    onClose = goHome,
+                )
                 pages == null -> Unit
                 loadFailed || destination == Destination.HOME -> {
                     val offer by profileViewModel.offer.collectAsStateWithLifecycle()
+                    CompositionLocalProvider(LocalRadio provides radio) {
                     HomeScreen(
                         profileName = activeProfile?.name.orEmpty(),
                         pages = pages,
@@ -234,6 +255,7 @@ fun LauncherApp(
                             }
                         },
                     )
+                    }
                 }
                 destination == Destination.PAGES -> ManagePagesScreen(
                     pages = pages,

@@ -9,10 +9,11 @@ import androidx.room.RoomDatabase
         ProfileEntity::class,
         ProfilePhoneEntity::class,
         ProfileHubAppEntity::class,
+        RadioFavoriteEntity::class,
         PageEntity::class,
         WidgetEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class LauncherDatabase : RoomDatabase() {

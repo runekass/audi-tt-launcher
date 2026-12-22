@@ -6,8 +6,10 @@ Acceptance criteria are in [PROJECT_SPEC.md](PROJECT_SPEC.md), section 7.
 Milestone 2 works on the emulator with simulated phones; not yet tried on the XTRONS.
 Milestone 3 works on the emulator; not yet tried on the XTRONS. The live map, with the owner's key, and
 the destination buttons work on the emulator (2026-12-22), including Google Maps' floating window.
-**Next:** try the current version on the XTRONS, especially section 6 of HARDWARE_TESTS.md, then
-Milestone 4, internet radio.
+Milestone 4 has started: internet radio plays on the emulator (2026-12-22), confirmed by the owner.
+**Next:** programme, song and logo for each station, and a full radio screen modelled on MBUX. Then the
+Audio widget with sources (internet radio, DAB, Bluetooth, Spotify). Try the current version on the XTRONS,
+especially sections 6 and 7 of HARDWARE_TESTS.md.
 **Still to confirm on the XTRONS:** screen size, Android version and home app selection, see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
 
 ## Milestone 0: environment and baseline
@@ -34,7 +36,7 @@ Milestone 4, internet radio.
 - [x] Phone and Music buttons for every phone, saved only
 - [ ] Apply Phone and Music: capability test in Milestone 5
 - [x] Theme per profile
-- [ ] Radio favorites per profile: with radio in Milestone 4
+- [x] Radio favorites and last station per profile (done in Milestone 4)
 - [ ] Real phone detection: feasibility test in Milestone 5
 
 ## Milestone 3: themes, templates, apps
@@ -50,6 +52,28 @@ Milestone 4, internet radio.
 - [ ] Destination names are cut off on a one-cell button; consider a shorter text size or a 2x1 default
 - [ ] Later: app search, favorites, opening Android's app details, one preferred navigation app
 
-## Milestones 4-7
+## Milestone 4: internet radio and media
+- [x] Twelve Norwegian stations, each address checked to answer with audio (2026-12-22)
+- [x] Media3 playback in the background, with audio focus and notification and media button controls
+- [x] Reconnects after network loss; Pause stops, so Play always starts at the live point
+- [x] Favourites and last station per profile; Next and Previous step through favourites
+- [x] Radio widget in every size, replacing the sample; station list screen
+- [ ] Show the station's own title. Bug: the station name set on each stream hides it. NRK P3, P1, mP3,
+  P4, P5 Hits and NRJ send one; NRK Nyheter, Radio Norge and Radio Rock send none (checked 2026-12-22)
+- [ ] Programme, song and picture for NRK channels from NRK's undocumented `psapi.nrk.no`
+- [ ] Station logos
+- [ ] Full radio screen modelled on MBUX (photo IMG_1821, kept outside the repository)
+- [ ] On the XTRONS: playback, steering wheel buttons, calls and navigation prompts (HARDWARE_TESTS.md section 7)
+- [ ] Audio widget with sources: internet radio, DAB, Bluetooth, Spotify. DAB, Bluetooth and Spotify
+  through their apps' media sessions: show what is playing and offer Previous and Next, or open the app
+- [ ] Later: auto-resume after ignition on, editing the station list, a source for Radio Norge and Radio Rock
+
+## Milestones 5-7
 Not started. One check is brought forward from Milestone 7: whether the XTRONS firmware
 allows a third-party home app.
+
+## Known test problems
+- `MainActivityTest.mapWidgetLeavesTouchesToTheLauncher` fails on `TT_Headunit_API_34` (2026-12-22): it looks
+  for "Finding position…", which the emulator's fixed location probably skips. Not caused by the radio.
+- Instrumented tests uninstall the app afterwards, which erases its data on that device. Never run them
+  on the XTRONS.

@@ -44,6 +44,8 @@ class ProfileViewModelTest {
         val unlinked = mutableListOf<String>()
         override suspend fun linkPhone(profileId: String, phone: LinkedPhone) { linked += phone }
         override suspend fun unlinkPhone(profileId: String, phoneId: String) { unlinked += phoneId }
+        override suspend fun setRadioFavorite(profileId: String, stationId: String, favorite: Boolean) = Unit
+        override suspend fun setLastStation(profileId: String, stationId: String) = Unit
     }
 
     private class FakeSettings(mode: StartupMode, last: String?) : SettingsRepository {

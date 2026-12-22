@@ -38,6 +38,7 @@ import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
+import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
 import no.kasseth.ttlauncher.feature.widgets.formatTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
@@ -180,8 +181,10 @@ private fun PageContent(
             )
         }
     } else {
+        val radio = LocalRadio.current
         WidgetGridView(page.layout, Modifier.fillMaxSize()) { instance, modifier ->
             val open: (() -> Unit)? = when (instance.type) {
+                WidgetType.RADIO -> radio?.onOpen
                 WidgetType.MAP -> { { onOpenApp(GoogleMapsApp) } }
                 WidgetType.APP_SHORTCUT -> (instance.config as? AppShortcutConfig)?.let { { onOpenApp(it) } } ?: { onEdit?.invoke() }
                 WidgetType.DESTINATION -> (instance.config as? DestinationConfig)?.let { { onNavigate(it) } } ?: { onEdit?.invoke() }

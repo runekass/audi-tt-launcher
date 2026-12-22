@@ -21,6 +21,7 @@ import no.kasseth.ttlauncher.core.data.SettingsRepository
 import no.kasseth.ttlauncher.feature.apps.AndroidAppCatalog
 import no.kasseth.ttlauncher.feature.apps.AppCatalog
 import no.kasseth.ttlauncher.feature.profiles.PhoneSource
+import no.kasseth.ttlauncher.feature.radio.RadioPlayer
 import no.kasseth.ttlauncher.feature.profiles.SimulatedPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.UnavailablePhoneSource
 
@@ -57,6 +58,9 @@ class LauncherApplication : Application() {
     }
 
     val appCatalog: AppCatalog by lazy { AndroidAppCatalog(this) }
+
+    /** Lives as long as the app, so the radio keeps playing while screens come and go. */
+    val radioPlayer: RadioPlayer by lazy { RadioPlayer(this) }
 
     val pageRepository: PageRepository by lazy {
         RoomPageRepository(database.pageDao(), firstPageName = { getString(R.string.page_home) })

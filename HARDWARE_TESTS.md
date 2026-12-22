@@ -98,3 +98,23 @@ offers only **Preview**.
 | Destination button starts directions with **Start**, not only **Preview** | |
 | During directions, Home shows the launcher with Google Maps in a small window | |
 | The small window can be moved off the dock buttons | |
+
+## 7. Internet radio and the unit's own audio
+Works on the emulator (2026-12-22). Needs mobile data or Wi-Fi in the car. Install over the old version, as in
+section 4, so favourites and pages are kept.
+
+| Check | Result |
+|---|---|
+| A station plays from the radio widget and from the station list | |
+| Sound comes through the car's speakers at a normal volume | |
+| Playing goes on when another app, such as Google Maps, is in front | |
+| Steering wheel Next and Previous change station | |
+| A navigation prompt lowers the radio and it comes back | |
+| A phone call silences the radio, and it plays live again afterwards | |
+| Starting the XTRONS DAB app or Bluetooth music stops the internet radio | |
+| Driving through a dead zone: **No connection, trying again…**, then playing again by itself | |
+| After ignition off and on, the radio is silent and the widget shows the last station | |
+
+For the coming Audio widget: with DAB playing, and then Bluetooth music, check whether a media
+notification appears, and whether the steering wheel buttons work in those apps. A notification suggests
+that the app has a media session the launcher can show and control.

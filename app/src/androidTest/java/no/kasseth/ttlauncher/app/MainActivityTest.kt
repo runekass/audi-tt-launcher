@@ -82,9 +82,9 @@ class MainActivityTest {
     private fun widget(description: String) = compose.onNodeWithContentDescription(description)
 
     @Test
-    fun showsLandscapeHomeWithLabelledSamplesAndDock() {
+    fun showsLandscapeHomeWithRadioAndDock() {
         assertEquals(Configuration.ORIENTATION_LANDSCAPE, compose.activity.resources.configuration.orientation)
-        compose.onAllNodesWithText("SAMPLE").assertCountEquals(1)
+        compose.onAllNodesWithText("Choose a station").assertCountEquals(1)
         compose.onNodeWithText("Settings").assertIsDisplayed().assertHasClickAction()
         click("Settings")
         compose.onNodeWithText("Android settings").assertIsDisplayed().assertHasClickAction()
@@ -175,7 +175,7 @@ class MainActivityTest {
     @Test
     fun droppingOnAnotherWidgetPutsItBack() {
         openWhenParked("Edit")
-        val radio = "Radio (sample), column 3, row 1, size 2 by 2"
+        val radio = "Internet radio, column 3, row 1, size 2 by 2"
         widget(radio).performTouchInput { drag(Offset(0f, height.toFloat())) }
         widget(radio).assertIsDisplayed()
         compose.onNodeWithText("Undo").assertIsNotEnabled()
@@ -184,19 +184,19 @@ class MainActivityTest {
     @Test
     fun cancellingAsksBeforeDiscardingChanges() {
         openWhenParked("Edit")
-        widget("Radio (sample), column 3, row 1, size 2 by 2").performClick()
+        widget("Internet radio, column 3, row 1, size 2 by 2").performClick()
         compose.onNodeWithText("Remove").performClick()
         Espresso.pressBack()
         compose.onNodeWithText("Keep editing").performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Discard").performClick()
         waitForText("Edit")
-        compose.onAllNodesWithText("SAMPLE").assertCountEquals(1)
+        compose.onAllNodesWithText("Choose a station").assertCountEquals(1)
     }
 
     @Test
     fun longPressStillAsksWhetherParked() {
-        compose.onAllNodesWithText("SAMPLE")[0].performTouchInput { longClick() }
+        compose.onAllNodesWithText("Choose a station")[0].performTouchInput { longClick() }
         compose.onNodeWithText("I am parked").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         waitForText("Edit")
@@ -395,7 +395,7 @@ class MainActivityTest {
         waitForText("Edit")
         openWhenParked("Edit")
         widget("Clock, column 1, row 1, size 4 by 2").assertIsDisplayed()
-        widget("Radio (sample), column 1, row 3, size 2 by 2").assertIsDisplayed()
+        widget("Internet radio, column 1, row 3, size 2 by 2").assertIsDisplayed()
     }
 
     /** Uses the emulator's Settings app as a stand-in for a video app. */

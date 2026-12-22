@@ -17,12 +17,10 @@
     <string name="action_cancel">Cancel</string>
     <string name="pages_load_failed">Saved pages could not be loaded</string>
     <string name="pages_save_failed">The change could not be saved</string>
-    <string name="sample_label">SAMPLE</string>
-    <string name="sample_radio_title">Radio</string>
-    <string name="sample_radio_body">Station name appears here</string>
+    <string name="radio_short">Radio</string>
     <string name="dock_home">Home</string>
     <string name="widget_clock">Clock</string>
-    <string name="widget_sample_radio">Radio (sample)</string>
+    <string name="widget_radio">Internet radio</string>
     <string name="widget_map">Live map</string>
     <string name="map_no_play_services">The map needs Google Play services, which this unit does not have.</string>
     <string name="map_no_key">The map needs a Google Maps key. See README.</string>
@@ -141,4 +139,18 @@
     <string name="dock_settings">Settings</string>
     <string name="dock_home_app">Home app</string>
     <string name="settings_unavailable">This device does not offer that settings screen</string>
+    <string name="radio_title">Internet radio</string>
+    <string name="radio_choose">Choose a station</string>
+    <string name="radio_connecting">Connecting…</string>
+    <string name="radio_reconnecting">No connection, trying again…</string>
+    <string name="radio_interrupted">Paused for another app</string>
+    <string name="radio_play">Play</string>
+    <string name="radio_stop">Stop</string>
+    <string name="radio_next">Next station</string>
+    <string name="radio_previous">Previous station</string>
+    <string name="radio_favorite_add">Add %1$s to favourites</string>
+    <string name="radio_favorite_remove">Remove %1$s from favourites</string>
+    <string name="radio_favorites_hint">When a favourite is playing, Next and Previous move between favourites.</string>
+    <string name="radio_favorites">Favourites</string>
+    <string name="radio_all_stations">All stations</string>
 </resources>

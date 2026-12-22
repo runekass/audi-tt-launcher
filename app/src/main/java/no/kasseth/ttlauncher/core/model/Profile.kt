@@ -26,6 +26,9 @@ data class Profile(
     val theme: ThemeId = ThemeId.NEUTRAL,
     /** Per hub, the packages the user added (true) or removed (false). Other apps follow their own category. */
     val hubChoices: Map<AppHub, Map<String, Boolean>> = emptyMap(),
+    /** Station ids, in the order they were added. */
+    val radioFavorites: List<String> = emptyList(),
+    val lastStationId: String? = null,
 )
 
 /** Names are stored in the settings: renaming one loses the user's choice. */

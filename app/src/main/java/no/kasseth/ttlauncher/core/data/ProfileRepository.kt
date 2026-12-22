@@ -18,7 +18,10 @@ interface ProfileRepository {
     /** Profiles in display order. Always includes the guest profile. */
     val profiles: Flow<List<Profile>>
 
-    /** The new profile gets copies of the pages, theme and hub apps of [copyFrom], or the standard ones if null. */
+    /**
+     * The new profile gets copies of the pages, theme, hub apps and radio choices of [copyFrom], or the standard
+     * ones if null.
+     */
     suspend fun add(name: String, copyFrom: String? = null)
 
     /** Has no effect on the guest profile; neither has [delete]. */
@@ -32,6 +35,10 @@ interface ProfileRepository {
     /** Links the phone, or updates what it is used for. */
     suspend fun linkPhone(profileId: String, phone: LinkedPhone)
     suspend fun unlinkPhone(profileId: String, phoneId: String)
+
+    /** A new favourite comes after the others. */
+    suspend fun setRadioFavorite(profileId: String, stationId: String, favorite: Boolean)
+    suspend fun setLastStation(profileId: String, stationId: String)
 }
 
 class RoomProfileRepository(
@@ -62,4 +69,9 @@ class RoomProfileRepository(
         dao.linkPhone(ProfilePhoneEntity(profileId, phone.id, phone.phone.name, phone.calls, phone.music))
 
     override suspend fun unlinkPhone(profileId: String, phoneId: String) = dao.unlinkPhone(profileId, phoneId)
+
+    override suspend fun setRadioFavorite(profileId: String, stationId: String, favorite: Boolean) =
+        if (favorite) dao.addFavorite(profileId, stationId) else dao.removeFavorite(profileId, stationId)
+
+    override suspend fun setLastStation(profileId: String, stationId: String) = dao.setLastStation(profileId, stationId)
 }

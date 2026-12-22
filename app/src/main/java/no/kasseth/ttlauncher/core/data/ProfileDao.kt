@@ -36,7 +36,30 @@ abstract class ProfileDao {
     @Query("SELECT theme FROM profiles WHERE id = :id")
     protected abstract suspend fun themeOf(id: String): String?
 
-    /** Also deletes the profile's pages, widgets and phone links. */
+    @Query("UPDATE profiles SET lastStationId = :stationId WHERE id = :id")
+    abstract suspend fun setLastStation(id: String, stationId: String)
+
+    @Query("SELECT lastStationId FROM profiles WHERE id = :id")
+    protected abstract suspend fun lastStationOf(id: String): String?
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM radio_favorites WHERE profileId = :profileId")
+    protected abstract suspend fun nextFavoritePosition(profileId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun insertFavorites(favorites: List<RadioFavoriteEntity>)
+
+    /** Adds [stationId] after the profile's other favourites. Has no effect if it already is one. */
+    @Transaction
+    open suspend fun addFavorite(profileId: String, stationId: String) =
+        insertFavorites(listOf(RadioFavoriteEntity(profileId, stationId, nextFavoritePosition(profileId))))
+
+    @Query("DELETE FROM radio_favorites WHERE profileId = :profileId AND stationId = :stationId")
+    abstract suspend fun removeFavorite(profileId: String, stationId: String)
+
+    @Query("SELECT * FROM radio_favorites WHERE profileId = :profileId")
+    protected abstract suspend fun favoritesOf(profileId: String): List<RadioFavoriteEntity>
+
+    /** Also deletes the profile's pages, widgets, phone links and favourites. */
     @Query("DELETE FROM profiles WHERE id = :id AND isGuest = 0")
     abstract suspend fun delete(id: String)
 
@@ -70,18 +93,25 @@ abstract class ProfileDao {
         insertIfMissing(guest)
     }
 
-    /** Adds [profile] after the existing ones. Pages, theme and hub apps are copied from [copyFrom] if given; phones are not. */
+    /**
+     * Adds [profile] after the existing ones. Pages, theme, hub apps and radio choices are copied from [copyFrom]
+     * if given; phones are not.
+     */
     @Transaction
     open suspend fun append(profile: ProfileEntity, copyFrom: String?) {
         val theme = copyFrom?.let { themeOf(it) } ?: profile.theme
-        insert(profile.copy(position = nextPosition(), theme = theme))
+        val lastStation = copyFrom?.let { lastStationOf(it) }
+        insert(profile.copy(position = nextPosition(), theme = theme, lastStationId = lastStation))
         val copies = copyFrom?.let { pagesOf(it) }.orEmpty().map { source ->
             val page = source.page.copy(id = newId(), profileId = profile.id)
             PageWithWidgets(page, source.widgets.map { it.copy(id = newId(), pageId = page.id) })
         }
         insertPages(copies.map { it.page })
         insertWidgets(copies.flatMap { it.widgets })
-        if (copyFrom != null) setHubApps(hubAppsOf(copyFrom).map { it.copy(profileId = profile.id) })
+        if (copyFrom != null) {
+            setHubApps(hubAppsOf(copyFrom).map { it.copy(profileId = profile.id) })
+            insertFavorites(favoritesOf(copyFrom).map { it.copy(profileId = profile.id) })
+        }
     }
 
     private fun newId() = UUID.randomUUID().toString()

@@ -19,6 +19,8 @@ data class ProfileEntity(
     val position: Int,
     val isGuest: Boolean,
     @ColumnInfo(defaultValue = "NEUTRAL") val theme: String = ThemeId.NEUTRAL.name,
+    /** The station last started in this profile, offered again when the radio is off. */
+    val lastStationId: String? = null,
 )
 
 /** A phone can belong to several profiles, and a profile can have several phones. */
@@ -57,10 +59,26 @@ data class ProfilePhoneEntity(
 )
 data class ProfileHubAppEntity(val profileId: String, val hub: String, val packageName: String, val shown: Boolean)
 
+/** A favourite radio station of a profile. [stationId] may name a station that a later version removed. */
+@Entity(
+    tableName = "radio_favorites",
+    primaryKeys = ["profileId", "stationId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class RadioFavoriteEntity(val profileId: String, val stationId: String, val position: Int)
+
 data class ProfileWithDetails(
     @Embedded val profile: ProfileEntity,
     @Relation(parentColumn = "id", entityColumn = "profileId") val phones: List<ProfilePhoneEntity>,
     @Relation(parentColumn = "id", entityColumn = "profileId") val hubApps: List<ProfileHubAppEntity>,
+    @Relation(parentColumn = "id", entityColumn = "profileId") val radioFavorites: List<RadioFavoriteEntity>,
 )
 
 fun ProfileWithDetails.toProfile() = Profile(
@@ -73,4 +91,6 @@ fun ProfileWithDetails.toProfile() = Profile(
     hubChoices = AppHub.entries.associateWith { hub ->
         hubApps.filter { it.hub == hub.name }.associate { it.packageName to it.shown }
     }.filterValues { it.isNotEmpty() },
+    radioFavorites = radioFavorites.sortedBy { it.position }.map { it.stationId },
+    lastStationId = profile.lastStationId,
 )

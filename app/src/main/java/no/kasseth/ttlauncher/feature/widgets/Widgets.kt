@@ -30,6 +30,7 @@ import no.kasseth.ttlauncher.feature.apps.AppShortcutWidget
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.maps.DestinationWidget
 import no.kasseth.ttlauncher.feature.maps.MapWidget
+import no.kasseth.ttlauncher.feature.radio.RadioWidget
 import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.Tile
@@ -45,8 +46,7 @@ fun LauncherWidget(
     Tile(modifier = modifier) {
         when (widget.type) {
             WidgetType.CLOCK -> ClockWidget(now)
-            WidgetType.SAMPLE_RADIO ->
-                SampleWidget(stringResource(R.string.sample_radio_title), stringResource(R.string.sample_radio_body))
+            WidgetType.RADIO -> RadioWidget()
             WidgetType.APP_SHORTCUT -> AppShortcutWidget(widget.config as? AppShortcutConfig, apps)
             WidgetType.MAP -> MapWidget()
             WidgetType.DESTINATION -> DestinationWidget(widget.config as? DestinationConfig)
@@ -65,7 +65,7 @@ fun formatTime(now: ZonedDateTime): String {
 fun widgetName(type: WidgetType): String = stringResource(
     when (type) {
         WidgetType.CLOCK -> R.string.widget_clock
-        WidgetType.SAMPLE_RADIO -> R.string.widget_sample_radio
+        WidgetType.RADIO -> R.string.widget_radio
         WidgetType.APP_SHORTCUT -> R.string.widget_app_shortcut
         WidgetType.MAP -> R.string.widget_map
         WidgetType.DESTINATION -> R.string.widget_destination
@@ -115,30 +115,3 @@ private fun ClockWidget(now: ZonedDateTime) {
     }
 }
 
-/** Placeholder that is always marked as a sample, so it cannot be mistaken for live data. */
-@Composable
-private fun SampleWidget(title: String, body: String) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < CompactHeight
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 20.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                stringResource(R.string.sample_label),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!compact) {
-                Text(
-                    body,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}

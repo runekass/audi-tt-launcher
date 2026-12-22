@@ -3,7 +3,6 @@ package no.kasseth.ttlauncher.core.model
 import no.kasseth.ttlauncher.core.model.WidgetType.APP_SHORTCUT
 import no.kasseth.ttlauncher.core.model.WidgetType.CLOCK
 import no.kasseth.ttlauncher.core.model.WidgetType.MAP
-import no.kasseth.ttlauncher.core.model.WidgetType.SAMPLE_RADIO
 
 /** [suggestedApps] are package names for an app shortcut, best first. */
 data class TemplateSlot(val type: WidgetType, val rect: GridRect, val suggestedApps: List<String> = emptyList())
@@ -17,7 +16,7 @@ enum class LayoutTemplate(val slots: List<TemplateSlot>) {
     CLASSIC(
         listOf(
             TemplateSlot(CLOCK, GridRect(0, 0, 2, 3)),
-            TemplateSlot(SAMPLE_RADIO, GridRect(2, 0, 2, 3)),
+            TemplateSlot(WidgetType.RADIO, GridRect(2, 0, 2, 3)),
         ) + (0..3).map { TemplateSlot(APP_SHORTCUT, GridRect(it, 3, 1, 1)) },
     ),
 
@@ -25,14 +24,14 @@ enum class LayoutTemplate(val slots: List<TemplateSlot>) {
     WIDE(
         listOf(
             TemplateSlot(CLOCK, GridRect(0, 0, 4, 2)),
-            TemplateSlot(SAMPLE_RADIO, GridRect(0, 2, 2, 2)),
+            TemplateSlot(WidgetType.RADIO, GridRect(0, 2, 2, 2)),
             TemplateSlot(APP_SHORTCUT, GridRect(2, 2, 1, 2)),
             TemplateSlot(APP_SHORTCUT, GridRect(3, 2, 1, 2)),
         ),
     ),
     RADIO(
         listOf(
-            TemplateSlot(SAMPLE_RADIO, GridRect(0, 0, 3, 4)),
+            TemplateSlot(WidgetType.RADIO, GridRect(0, 0, 3, 4)),
             TemplateSlot(CLOCK, GridRect(3, 0, 1, 2)),
             TemplateSlot(APP_SHORTCUT, GridRect(3, 2, 1, 1), listOf(NRK_RADIO)),
             TemplateSlot(APP_SHORTCUT, GridRect(3, 3, 1, 1), listOf(SPOTIFY, YOUTUBE_MUSIC)),
@@ -50,7 +49,7 @@ enum class LayoutTemplate(val slots: List<TemplateSlot>) {
     /** Suggests audio apps only: video apps wait for the driving restrictions of the video hub. */
     ENTERTAINMENT(
         listOf(
-            TemplateSlot(SAMPLE_RADIO, GridRect(0, 0, 2, 2)),
+            TemplateSlot(WidgetType.RADIO, GridRect(0, 0, 2, 2)),
             TemplateSlot(APP_SHORTCUT, GridRect(2, 0, 2, 2), listOf(SPOTIFY, YOUTUBE_MUSIC)),
             TemplateSlot(APP_SHORTCUT, GridRect(0, 2, 1, 2), listOf(NRK_RADIO)),
             TemplateSlot(APP_SHORTCUT, GridRect(1, 2, 1, 2), listOf(YOUTUBE_MUSIC)),
