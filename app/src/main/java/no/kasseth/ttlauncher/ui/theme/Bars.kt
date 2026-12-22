@@ -18,7 +18,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,6 +44,25 @@ import androidx.compose.ui.unit.dp
 /** Bars are at least this tall, so each part is easy to hit while driving. */
 val BarHeight = 56.dp
 
+/** The home screen's dock is this tall; the skin's corners are made for it. */
+private val DockReference = 72.dp
+
+/**
+ * The skin's corners, made smaller in proportion on bars lower than the dock, so every bar has the dock's
+ * look instead of turning into a pill.
+ */
+private class BarShape(private val skin: RoundedCornerShape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val corner = skin.topStart.toPx(size, density)
+        val scale = (size.height / with(density) { DockReference.toPx() }).coerceAtMost(1f)
+        return Outline.Rounded(RoundRect(size.toRect(), CornerRadius(corner * scale)))
+    }
+
+    override fun equals(other: Any?) = other is BarShape && other.skin == skin
+
+    override fun hashCode() = skin.hashCode()
+}
+
 /** Disabled parts of a bar are this faint. */
 private const val DisabledAlpha = 0.38f
 
@@ -44,11 +73,12 @@ private const val DisabledAlpha = 0.38f
 @Composable
 fun Bar(modifier: Modifier = Modifier, height: Dp = BarHeight, content: @Composable RowScope.() -> Unit) {
     val skin = LocalSkin.current
+    val shape = remember(skin.shape) { BarShape(skin.shape) }
     Row(
         modifier.height(height)
-            .clip(skin.shape)
-            .background(skin.tile, skin.shape)
-            .border(skin.barBorder, skin.shape),
+            .clip(shape)
+            .background(skin.tile, shape)
+            .border(skin.barBorder, shape),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

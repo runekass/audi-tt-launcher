@@ -580,6 +580,8 @@ private fun Shows(podcast: PodcastHandle) {
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    // The last show is closed off too, so it does not run into the empty bar.
+                    if (i == state.shows.lastIndex) BarDivider()
                 }
             }
         }

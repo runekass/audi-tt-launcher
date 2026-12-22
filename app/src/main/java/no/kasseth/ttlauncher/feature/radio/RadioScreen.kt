@@ -443,6 +443,8 @@ private fun Favourites(state: RadioUiState, onPlay: (RadioStation) -> Unit) {
                             )
                         }
                     }
+                    // The last favourite is closed off too, so it does not run into the empty bar.
+                    if (i == favorites.lastIndex) BarDivider()
                 }
             }
         }
