@@ -32,7 +32,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO widgets VALUES ('c', 'p', 'CLOCK', 0, 0, 2, 2)")
             db.execSQL("INSERT INTO widgets VALUES ('s', 'p', 'SAMPLE_SHORTCUT', 2, 0, 1, 1)")
         }
-        helper.runMigrationsAndValidate(fileName, 9, true, *AllMigrations).close()
+        helper.runMigrationsAndValidate(fileName, 10, true, *AllMigrations).close()
         assertUpgraded()
     }
 
@@ -44,7 +44,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO widgets VALUES ('c', 'p', 'CLOCK', 0, 0, 2, 2, NULL)")
             db.execSQL("INSERT INTO widgets VALUES ('s', 'p', 'APP_SHORTCUT', 2, 0, 1, 1, NULL)")
         }
-        helper.runMigrationsAndValidate(fileName, 9, true, *AllMigrations).close()
+        helper.runMigrationsAndValidate(fileName, 10, true, *AllMigrations).close()
         assertUpgraded()
     }
 
@@ -54,7 +54,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO profiles VALUES ('driver', 'Driver', 0, 0)")
             db.execSQL("INSERT INTO profile_phones VALUES ('driver', 'x', 'Phone X')")
         }
-        helper.runMigrationsAndValidate(fileName, 9, true, *AllMigrations).use { db ->
+        helper.runMigrationsAndValidate(fileName, 10, true, *AllMigrations).use { db ->
             db.query("SELECT phoneId, calls, music FROM profile_phones").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(listOf("x", "1", "1"), (0..2).map(it::getString))
@@ -74,7 +74,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO pages VALUES ('p', 'driver', 'My page', 0, 4, 4)")
             db.execSQL("INSERT INTO widgets VALUES ('r', 'p', 'SAMPLE_RADIO', 2, 0, 2, 2, NULL)")
         }
-        helper.runMigrationsAndValidate(fileName, 9, true, *AllMigrations).use { db ->
+        helper.runMigrationsAndValidate(fileName, 10, true, *AllMigrations).use { db ->
             db.query("SELECT type FROM widgets").use {
                 assertTrue(it.moveToFirst())
                 assertEquals("RADIO", it.getString(0))
@@ -98,7 +98,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO profiles VALUES ('driver', 'Driver', 0, 0, 'SPORT', 'p3')")
             db.execSQL("INSERT INTO radio_favorites VALUES ('driver', 'p3', 0)")
         }
-        helper.runMigrationsAndValidate(fileName, 9, true, *AllMigrations).use { db ->
+        helper.runMigrationsAndValidate(fileName, 10, true, *AllMigrations).use { db ->
             db.query("SELECT lastStationId, radioFavoritesOnly FROM profiles").use {
                 assertTrue(it.moveToFirst())
                 assertEquals("p3", it.getString(0))
@@ -117,7 +117,7 @@ class MigrationTest {
         helper.createDatabase(fileName, 8).use { db ->
             db.execSQL("INSERT INTO profiles VALUES ('driver', 'Driver', 0, 0, 'SPORT', 'p3', 1)")
         }
-        helper.runMigrationsAndValidate(fileName, 9, true, *AllMigrations).use { db ->
+        helper.runMigrationsAndValidate(fileName, 10, true, *AllMigrations).use { db ->
             db.query("SELECT radioFavoritesOnly FROM profiles").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(1, it.getInt(0))
@@ -133,6 +133,24 @@ class MigrationTest {
             db.query("SELECT COUNT(*) FROM podcast_follows").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(0, it.getInt(0))
+            }
+        }
+    }
+
+    /** Version 9 saved followed shows without their titles; they keep their order with an empty title. */
+    @Test
+    fun version9FollowedShowsKeepTheirOrderWithoutATitle() {
+        helper.createDatabase(fileName, 9).use { db ->
+            db.execSQL("INSERT INTO profiles VALUES ('driver', 'Driver', 0, 0, 'SPORT', 'p3', 0)")
+            db.execSQL("INSERT INTO podcast_follows VALUES ('driver', 'krimrommet', 0)")
+            db.execSQL("INSERT INTO podcast_follows VALUES ('driver', 'drivkraft', 1)")
+        }
+        helper.runMigrationsAndValidate(fileName, 10, true, *AllMigrations).use { db ->
+            db.query("SELECT showId, title FROM podcast_follows ORDER BY position").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(listOf("krimrommet", ""), (0..1).map(it::getString))
+                assertTrue(it.moveToNext())
+                assertEquals("drivkraft", it.getString(0))
             }
         }
     }

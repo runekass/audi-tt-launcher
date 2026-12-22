@@ -9,6 +9,7 @@ import androidx.room.Relation
 import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
+import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.ThemeId
 
@@ -76,7 +77,10 @@ data class ProfileHubAppEntity(val profileId: String, val hub: String, val packa
 )
 data class RadioFavoriteEntity(val profileId: String, val stationId: String, val position: Int)
 
-/** A podcast show a profile follows. [showId] may name a show that a later version removed. */
+/**
+ * A podcast show a profile follows. [showId] may name a show that NRK has since removed. [title] is NRK's,
+ * kept so shows found by searching can be listed without asking NRK; empty for rows from version 9.
+ */
 @Entity(
     tableName = "podcast_follows",
     primaryKeys = ["profileId", "showId"],
@@ -89,7 +93,12 @@ data class RadioFavoriteEntity(val profileId: String, val stationId: String, val
         ),
     ],
 )
-data class PodcastFollowEntity(val profileId: String, val showId: String, val position: Int)
+data class PodcastFollowEntity(
+    val profileId: String,
+    val showId: String,
+    val position: Int,
+    @ColumnInfo(defaultValue = "") val title: String = "",
+)
 
 data class ProfileWithDetails(
     @Embedded val profile: ProfileEntity,
@@ -112,5 +121,5 @@ fun ProfileWithDetails.toProfile() = Profile(
     radioFavorites = radioFavorites.sortedBy { it.position }.map { it.stationId },
     lastStationId = profile.lastStationId,
     radioFavoritesOnly = profile.radioFavoritesOnly,
-    podcastShows = podcastFollows.sortedBy { it.position }.map { it.showId },
+    podcastShows = podcastFollows.sortedBy { it.position }.map { PodcastShow(it.showId, it.title) },
 )

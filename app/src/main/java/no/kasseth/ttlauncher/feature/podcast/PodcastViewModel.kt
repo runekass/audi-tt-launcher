@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -36,14 +37,23 @@ sealed interface EpisodeList {
     data class Ready(val episodes: List<PodcastEpisode>) : EpisodeList
 }
 
+/** Searching NRK for shows. Every state but [Idle] carries what was searched for. */
+sealed interface PodcastSearch {
+    data object Idle : PodcastSearch
+    data class Searching(val query: String) : PodcastSearch
+    data class Failed(val query: String) : PodcastSearch
+    data class Done(val query: String, val shows: List<PodcastShow>) : PodcastSearch
+}
+
 /**
  * [shows] are the ones the active profile follows, in order, or every show in the catalog while it follows
  * none ([followsNone]). [show] is the one whose [episodes] are listed: the one chosen, or else the one
- * playing, or else the first.
+ * playing, or else the first. The one chosen may be a show found by [search] and not followed.
  */
 data class PodcastUiState(
     val catalog: List<PodcastShow> = emptyList(),
-    val followed: List<String> = emptyList(),
+    val followed: List<PodcastShow> = emptyList(),
+    val search: PodcastSearch = PodcastSearch.Idle,
     val shows: List<PodcastShow> = emptyList(),
     val show: PodcastShow? = null,
     val episodes: EpisodeList = EpisodeList.Loading,
@@ -53,7 +63,9 @@ data class PodcastUiState(
     val positionMs: Long = 0,
     val durationMs: Long = 0,
 ) {
-    val followsNone: Boolean get() = followed.none { id -> catalog.any { it.id == id } }
+    val followsNone: Boolean get() = followed.isEmpty()
+
+    fun follows(show: PodcastShow): Boolean = followed.any { it.id == show.id }
 }
 
 /** How often the place in a playing episode is saved; also saved at once on pause. */
@@ -70,20 +82,23 @@ class PodcastViewModel(
     private val catalog: List<PodcastShow> = PodcastCatalog.shows,
 ) : ViewModel() {
 
-    private val chosenShow = MutableStateFlow<String?>(null)
+    private val chosenShow = MutableStateFlow<PodcastShow?>(null)
+    private val search = MutableStateFlow<PodcastSearch>(PodcastSearch.Idle)
+    private var searching: Job? = null
 
     /** Bumped by [retry], so a failed list is asked for again. */
     private val attempt = MutableStateFlow(0)
 
+    /** Shows saved without a title, from database version 9, take the catalog's, or else their id. */
     private val followed = combine(allProfiles, activeId) { all, id ->
-        all?.find { it.id == id }?.podcastShows.orEmpty()
+        all?.find { it.id == id }?.podcastShows.orEmpty().map { show ->
+            if (show.title.isNotBlank()) show else catalog.find { it.id == show.id } ?: PodcastShow(show.id, show.id)
+        }
     }.distinctUntilChanged()
 
     private val shownShow = combine(followed, chosenShow, controls.state) { followed, chosen, radio ->
         val shows = showsFor(followed)
-        (shows.find { it.id == chosen } ?: catalog.find { it.id == chosen })
-            ?: shows.find { it.id == radio.episode?.showId }
-            ?: shows.firstOrNull()
+        chosen ?: shows.find { it.id == radio.episode?.showId } ?: shows.firstOrNull()
     }.distinctUntilChanged()
 
     private val episodes = combine(shownShow, attempt) { show, _ -> show }
@@ -109,8 +124,9 @@ class PodcastViewModel(
         )
     }
 
-    val uiState: StateFlow<PodcastUiState> = combine(parts, controls.state) { state, radio ->
+    val uiState: StateFlow<PodcastUiState> = combine(parts, controls.state, search) { state, radio, search ->
         state.copy(
+            search = search,
             playing = radio.episode,
             status = if (radio.episode != null) radio.status else RadioStatus.STOPPED,
             positionMs = radio.positionMs,
@@ -127,11 +143,30 @@ class PodcastViewModel(
         viewModelScope.launch { savePlaces() }
     }
 
-    private fun showsFor(followed: List<String>): List<PodcastShow> =
-        followed.mapNotNull { id -> catalog.find { it.id == id } }.ifEmpty { catalog }
+    private fun showsFor(followed: List<PodcastShow>): List<PodcastShow> = followed.ifEmpty { catalog }
 
+    /** Lists the episodes of [show], which need not be followed. */
     fun choose(show: PodcastShow) {
-        chosenShow.value = show.id
+        chosenShow.value = show
+    }
+
+    /** Searches NRK for podcast shows; a new search replaces one still running. */
+    fun search(query: String) {
+        val words = query.trim()
+        searching?.cancel()
+        if (words.isEmpty()) {
+            search.value = PodcastSearch.Idle
+            return
+        }
+        search.value = PodcastSearch.Searching(words)
+        searching = viewModelScope.launch {
+            search.value = source.search(words)?.let { PodcastSearch.Done(words, it) } ?: PodcastSearch.Failed(words)
+        }
+    }
+
+    fun clearSearch() {
+        searching?.cancel()
+        search.value = PodcastSearch.Idle
     }
 
     fun retry() {
@@ -172,7 +207,7 @@ class PodcastViewModel(
         val profileId = activeId.value ?: return
         viewModelScope.launch {
             try {
-                profiles.setPodcastFollowed(profileId, show.id, followed)
+                profiles.setPodcastFollowed(profileId, show, followed)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

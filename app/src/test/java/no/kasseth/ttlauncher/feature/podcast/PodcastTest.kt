@@ -1,6 +1,7 @@
 package no.kasseth.ttlauncher.feature.podcast
 
 import no.kasseth.ttlauncher.core.model.EpisodeProgress
+import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.episodeMediaId
 import no.kasseth.ttlauncher.core.model.formatDuration
 import no.kasseth.ttlauncher.core.model.parseEpisodeMediaId
@@ -95,6 +96,27 @@ class PodcastTest {
         assertNull(parseEpisodeMediaId("nrk_p3"))
         assertNull(parseEpisodeMediaId(null))
         assertNull(parseEpisodeMediaId("nrkpodcast/only"))
+    }
+
+    @Test
+    fun searchKeepsPodcastsOnlyAndEachOnce() {
+        val search = """
+            {"count":5,"results":{"channels":{"results":[]},
+             "categories":{"results":[{"id":"dokumentar","type":"category","title":"Dokumentar"}]},
+             "series":{"links":{"next":"/radio/search/search?q=historie&skip=10"},"results":[
+              {"seriesId":"verdiboersen","type":"customSeason","title":"Norges historie"},
+              {"seriesId":"hele_historien","type":"podcast","title":"Hele historien","description":"x"},
+              {"seriesId":"afrikas-historie","type":"series","title":"Afrikas historie"},
+              {"seriesId":"hele_historien","type":"podcast","title":"Hele historien"},
+              {"seriesId":"verdiboersen","type":"podcast","title":" Verdibørsen "},
+              {"type":"podcast","title":"No id"}]}}}
+        """.trimIndent()
+        assertEquals(
+            listOf(PodcastShow("hele_historien", "Hele historien"), PodcastShow("verdiboersen", "Verdibørsen")),
+            parseNrkSearch(search),
+        )
+        assertEquals(emptyList<PodcastShow>(), parseNrkSearch("{}"))
+        assertNull(parseNrkSearch("not json"))
     }
 
     @Test

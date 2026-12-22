@@ -31,8 +31,8 @@ data class Profile(
     val lastStationId: String? = null,
     /** Next and Previous step through [radioFavorites] only, rather than every station. */
     val radioFavoritesOnly: Boolean = false,
-    /** Ids of the podcast shows followed, in the order they were followed. */
-    val podcastShows: List<String> = emptyList(),
+    /** The podcast shows followed, in the order they were followed. A title may be empty if unknown. */
+    val podcastShows: List<PodcastShow> = emptyList(),
 )
 
 /** Names are stored in the settings: renaming one loses the user's choice. */

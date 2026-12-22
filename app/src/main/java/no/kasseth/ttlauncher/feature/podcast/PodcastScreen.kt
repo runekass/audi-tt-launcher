@@ -23,6 +23,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import no.kasseth.ttlauncher.feature.home.ConfirmPanel
+import no.kasseth.ttlauncher.ui.theme.BarLabelButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +74,8 @@ class PodcastHandle(
     val onSkipForward: () -> Unit,
     val onRetry: () -> Unit,
     val onSetFollowed: (PodcastShow, Boolean) -> Unit,
+    val onSearch: (String) -> Unit,
+    val onClearSearch: () -> Unit,
 )
 
 private val Gap = 12.dp
@@ -289,40 +305,161 @@ private fun Shows(podcast: PodcastHandle) {
     }
 }
 
-/** Every show in the catalog, each with a star that follows it or stops following it. */
+/** What Podcast settings shows. Names are saved while the screen is open. */
+private enum class SettingsStep { SHOWS, CONFIRM_PARKED, SEARCH }
+
+/**
+ * The shows followed that are not in the catalog, then every show in the catalog, each with a star that
+ * follows it or stops following it. A press on a name lists its episodes ([onOpen]). Search NRK asks first
+ * whether the car is parked, since it means typing.
+ */
 @Composable
-fun PodcastSettings(podcast: PodcastHandle, onToggle: (PodcastShow) -> Unit, modifier: Modifier = Modifier) {
-    val followed = podcast.state.followed
+fun PodcastSettings(
+    podcast: PodcastHandle,
+    onToggle: (PodcastShow) -> Unit,
+    onOpen: (PodcastShow) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var step by rememberSaveable { mutableStateOf(SettingsStep.SHOWS) }
+    when (step) {
+        SettingsStep.SHOWS -> FollowList(podcast, onToggle, onOpen, onSearch = { step = SettingsStep.CONFIRM_PARKED }, modifier)
+        SettingsStep.CONFIRM_PARKED -> ConfirmPanel(
+            question = stringResource(R.string.podcast_search_question),
+            confirmLabel = stringResource(R.string.parked_confirm),
+            onConfirm = { step = SettingsStep.SEARCH },
+            onCancel = { step = SettingsStep.SHOWS },
+            modifier = modifier,
+        )
+        SettingsStep.SEARCH -> Search(
+            podcast,
+            onToggle,
+            onOpen,
+            onClose = {
+                podcast.onClearSearch()
+                step = SettingsStep.SHOWS
+            },
+            modifier,
+        )
+    }
+}
+
+@Composable
+private fun FollowList(
+    podcast: PodcastHandle,
+    onToggle: (PodcastShow) -> Unit,
+    onOpen: (PodcastShow) -> Unit,
+    onSearch: () -> Unit,
+    modifier: Modifier,
+) {
+    val state = podcast.state
+    val found = state.followed.filter { show -> state.catalog.none { it.id == show.id } }
     LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
         item {
-            Column {
-                Text(stringResource(R.string.podcast_shows), style = MaterialTheme.typography.titleLarge)
-                Text(
-                    stringResource(R.string.podcast_shows_hint),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.podcast_shows), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        stringResource(R.string.podcast_shows_hint),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Bar {
+                    BarLabelButton(R.drawable.ic_search, stringResource(R.string.podcast_search), onSearch)
+                }
             }
         }
-        items(podcast.state.catalog, key = { it.id }) { show ->
-            val following = show.id in followed
-            Bar(Modifier.fillMaxWidth()) {
-                Text(
-                    show.title,
-                    modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        items(found + state.catalog, key = { it.id }) { show ->
+            ShowRow(show, state.follows(show), onToggle, onOpen)
+        }
+    }
+}
+
+@Composable
+private fun Search(
+    podcast: PodcastHandle,
+    onToggle: (PodcastShow) -> Unit,
+    onOpen: (PodcastShow) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
+    val state = podcast.state
+    val search = state.search
+    var query by rememberSaveable { mutableStateOf(searchedFor(search).orEmpty()) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun submit() {
+        keyboard?.hide()
+        podcast.onSearch(query)
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.weight(1f).focusRequester(focus),
+                label = { Text(stringResource(R.string.podcast_search_field)) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.titleLarge,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
+            )
+            Bar {
+                BarIconButton(R.drawable.ic_search, stringResource(R.string.podcast_search), ::submit, width = ToolWidth)
                 BarDivider()
-                BarIconButton(
-                    if (following) R.drawable.ic_star else R.drawable.ic_star_outline,
-                    stringResource(if (following) R.string.podcast_unfollow else R.string.podcast_follow, show.title),
-                    onClick = { onToggle(show) },
-                    width = ToolWidth,
-                )
+                BarIconButton(R.drawable.ic_close, stringResource(R.string.podcast_search_close), onClose, width = ToolWidth)
             }
         }
+        when (search) {
+            PodcastSearch.Idle -> Unit
+            is PodcastSearch.Searching -> Notice(stringResource(R.string.podcast_searching), Modifier)
+            is PodcastSearch.Failed -> Notice(stringResource(R.string.podcast_search_failed), Modifier)
+            is PodcastSearch.Done -> if (search.shows.isEmpty()) {
+                Notice(stringResource(R.string.podcast_search_none, search.query), Modifier)
+            } else {
+                Notice(stringResource(R.string.podcast_search_results, search.query), Modifier)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Gap)) {
+                    items(search.shows, key = { it.id }) { show ->
+                        ShowRow(show, state.follows(show), onToggle, onOpen)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun searchedFor(search: PodcastSearch): String? = when (search) {
+    PodcastSearch.Idle -> null
+    is PodcastSearch.Searching -> search.query
+    is PodcastSearch.Failed -> search.query
+    is PodcastSearch.Done -> search.query
+}
+
+/** The show's name, which lists its episodes, and a star that follows it or stops following it. */
+@Composable
+private fun ShowRow(show: PodcastShow, following: Boolean, onToggle: (PodcastShow) -> Unit, onOpen: (PodcastShow) -> Unit) {
+    val openLabel = stringResource(R.string.podcast_open_show, show.title)
+    Bar(Modifier.fillMaxWidth()) {
+        BarSegment(
+            onClick = { onOpen(show) },
+            modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = openLabel },
+        ) {
+            Text(
+                show.title,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        BarDivider()
+        BarIconButton(
+            if (following) R.drawable.ic_star else R.drawable.ic_star_outline,
+            stringResource(if (following) R.string.podcast_unfollow else R.string.podcast_follow, show.title),
+            onClick = { onToggle(show) },
+            width = ToolWidth,
+        )
     }
 }
 

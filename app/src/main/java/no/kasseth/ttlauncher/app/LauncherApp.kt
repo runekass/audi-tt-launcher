@@ -231,6 +231,8 @@ fun LauncherApp(
                         onSkipForward = podcastViewModel::skipForward,
                         onRetry = podcastViewModel::retry,
                         onSetFollowed = podcastViewModel::setFollowed,
+                        onSearch = podcastViewModel::search,
+                        onClearSearch = podcastViewModel::clearSearch,
                     ),
                     onPlay = radioViewModel::play,
                     onPlayOrStopStation = radioViewModel::playOrStopStation,

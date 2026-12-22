@@ -251,9 +251,14 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   pages and app use. It is not documented, so it may change without notice. Nothing about the user is
   sent: no account, no listening history. NRK's terms for private use apply.
 - 14 starter shows, each checked on 2026-12-22 to give playable episodes (`PodcastCatalog`). A profile
-  follows any of them in Podcast settings; while it follows none, every show is listed. Searching NRK's
-  whole catalogue is left for later: typing is not something to offer while driving.
-- Followed shows are saved per profile and copied with it (database version 9). How far each episode
+  follows any of them in Podcast settings; while it follows none, every show is listed.
+- Search NRK (Rune, 2026-12-22), in Podcast settings, asks "I am parked" first, since it means typing.
+  It uses NRK's own search (`/radio/search/search`) and lists only podcasts: seasons of a podcast are
+  in the podcast already, and radio programmes are played another way by NRK. Only the words typed are
+  sent. A show found can be opened without following it, or followed with its star.
+- Followed shows keep NRK's title (database version 10), so shows found by searching are listed without
+  asking NRK again. Shows followed in version 9 take the starter list's title.
+- Followed shows are saved per profile and copied with it (database versions 9 and 10). How far each episode
   has been heard is shared by all profiles: it describes the episode, and the car usually has one
   listener at a time. The newest 500 are kept.
 - The place is saved every 10 seconds while playing and at once on pause. An episode starts again

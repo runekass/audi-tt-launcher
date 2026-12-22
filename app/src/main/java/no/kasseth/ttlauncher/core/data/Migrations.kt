@@ -104,6 +104,13 @@ val Migration8To9 = object : Migration(8, 9) {
     }
 }
 
+/** Keeps the title of each followed show, so shows found by searching can be listed. Empty for existing rows. */
+val Migration9To10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE podcast_follows ADD COLUMN title TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 val AllMigrations = arrayOf<Migration>(
     Migration1To2,
     Migration2To3,
@@ -113,4 +120,5 @@ val AllMigrations = arrayOf<Migration>(
     Migration6To7,
     Migration7To8,
     Migration8To9,
+    Migration9To10,
 )

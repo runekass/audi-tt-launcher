@@ -1,10 +1,12 @@
 package no.kasseth.ttlauncher.feature.podcast
 
 import java.net.URI
+import java.net.URLEncoder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import no.kasseth.ttlauncher.core.model.PodcastEpisode
+import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.feature.radio.fetchText
 
 /** Where podcast shows, episodes and their audio come from. Every answer is null when it cannot be had. */
@@ -14,6 +16,9 @@ interface PodcastSource {
 
     /** The address of the episode's audio file. */
     suspend fun audioUrl(episodeId: String): String?
+
+    /** Podcast shows matching [query], best match first. */
+    suspend fun search(query: String): List<PodcastShow>?
 
     companion object {
         const val EpisodePage = 30
@@ -32,7 +37,19 @@ class NrkPodcastSource : PodcastSource {
     override suspend fun audioUrl(episodeId: String): String? =
         fetchText("$Base/playback/manifest/podcast/${safe(episodeId)}")?.let(::parseNrkManifest)
 
+    /** Only the words typed are sent. */
+    override suspend fun search(query: String): List<PodcastShow>? {
+        val words = query.trim().take(MaxQuery)
+        if (words.isEmpty()) return emptyList()
+        val encoded = URLEncoder.encode(words, "UTF-8")
+        return fetchText("$Base/radio/search/search?q=$encoded&take=$SearchTake")?.let(::parseNrkSearch)
+    }
+
     private companion object {
+        const val MaxQuery = 100
+
+        /** Shows of every kind are counted before the podcasts are picked out, so ask for plenty. */
+        const val SearchTake = 30
         const val Base = "https://psapi.nrk.no"
 
         /** Ids come from NRK or the catalog, but are kept to the characters NRK uses all the same. */
@@ -41,6 +58,33 @@ class NrkPodcastSource : PodcastSource {
 }
 
 private val PodcastJson = Json { ignoreUnknownKeys = true }
+
+@Serializable
+private data class Found(val seriesId: String? = null, val type: String? = null, val title: String? = null)
+
+@Serializable
+private data class FoundList(val results: List<Found> = emptyList())
+
+@Serializable
+private data class SearchResults(val series: FoundList? = null)
+
+@Serializable
+private data class SearchAnswer(val results: SearchResults? = null)
+
+/**
+ * The podcasts among the search results, each once. Seasons of a podcast ("customSeason") and radio
+ * programmes ("series") are left out: the first are in their podcast, the second NRK plays another way.
+ */
+internal fun parseNrkSearch(json: String): List<PodcastShow>? {
+    val answer = decode<SearchAnswer>(json) ?: return null
+    return answer.results?.series?.results.orEmpty()
+        .filter { it.type == "podcast" }
+        .mapNotNull { found ->
+            val id = found.seriesId.clean() ?: return@mapNotNull null
+            PodcastShow(id, found.title.clean() ?: return@mapNotNull null)
+        }
+        .distinctBy { it.id }
+}
 
 @Serializable
 private data class Titles(val title: String? = null, val subtitle: String? = null)

@@ -86,8 +86,8 @@ abstract class ProfileDao {
 
     /** Adds [showId] after the profile's other shows. Has no effect if it is already followed. */
     @Transaction
-    open suspend fun followShow(profileId: String, showId: String) =
-        insertFollows(listOf(PodcastFollowEntity(profileId, showId, nextFollowPosition(profileId))))
+    open suspend fun followShow(profileId: String, showId: String, title: String) =
+        insertFollows(listOf(PodcastFollowEntity(profileId, showId, nextFollowPosition(profileId), title)))
 
     @Query("DELETE FROM podcast_follows WHERE profileId = :profileId AND showId = :showId")
     abstract suspend fun unfollowShow(profileId: String, showId: String)

@@ -96,9 +96,12 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
   - [x] 14 starter shows; followed shows per profile, in the order followed; newest episodes first
   - [x] Pause and resume, back 15 s and forward 30 s (also the steering wheel), the place in each episode
     remembered
-  - [ ] Migration test for database version 9 written but not run (instrumented tests erase the emulator's data)
+  - [x] Search NRK's podcasts while parked; follow or open a show found (Rune, 2026-12-22). Checked on the
+    emulator: "historie" found Hele historien, which was followed, listed and played
+  - [ ] Migration tests for database versions 9 and 10 written but not run (instrumented tests erase the
+    emulator's data)
   - [ ] Optional download over Wi-Fi at home, for listening without coverage
-  - [ ] Later: reorder followed shows; search NRK's whole catalogue while parked; the show's picture while
+  - [ ] Later: reorder followed shows; the show's picture while
     nothing is loaded (the picture is blank until an episode starts)
 - [ ] Later: auto-resume after ignition on, editing the station list, a source for Radio Norge and Radio Rock
 

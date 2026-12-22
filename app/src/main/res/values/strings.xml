@@ -185,4 +185,13 @@
     <string name="podcast_minutes_left">%1$d min left</string>
     <string name="podcast_position">%1$s of %2$s</string>
     <string name="podcast_source">From NRK</string>
+    <string name="podcast_search">Search NRK</string>
+    <string name="podcast_search_question">Only search while parked.</string>
+    <string name="podcast_search_field">Name of a show or a subject</string>
+    <string name="podcast_searching">Searching NRK…</string>
+    <string name="podcast_search_failed">Could not search NRK. Check the connection.</string>
+    <string name="podcast_search_none">No NRK podcasts found for “%1$s”.</string>
+    <string name="podcast_search_results">NRK podcasts for “%1$s”. Tap a name to hear its episodes, or the star to follow it.</string>
+    <string name="podcast_search_close">Close search</string>
+    <string name="podcast_open_show">Episodes of %1$s</string>
 </resources>

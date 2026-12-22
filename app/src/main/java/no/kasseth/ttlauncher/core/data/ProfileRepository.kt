@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.LinkedPhone
+import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.ThemeId
 
@@ -47,7 +48,7 @@ interface ProfileRepository {
     suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean)
 
     /** A newly followed show comes after the others. */
-    suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean)
+    suspend fun setPodcastFollowed(profileId: String, show: PodcastShow, followed: Boolean)
 }
 
 class RoomProfileRepository(
@@ -90,6 +91,6 @@ class RoomProfileRepository(
     override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) =
         dao.setRadioFavoritesOnly(profileId, favoritesOnly)
 
-    override suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean) =
-        if (followed) dao.followShow(profileId, showId) else dao.unfollowShow(profileId, showId)
+    override suspend fun setPodcastFollowed(profileId: String, show: PodcastShow, followed: Boolean) =
+        if (followed) dao.followShow(profileId, show.id, show.title) else dao.unfollowShow(profileId, show.id)
 }

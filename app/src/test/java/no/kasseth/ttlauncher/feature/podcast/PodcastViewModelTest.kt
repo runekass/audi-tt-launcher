@@ -68,6 +68,12 @@ class PodcastViewModelTest {
             return episodes[showId]
         }
         override suspend fun audioUrl(episodeId: String) = audio
+        var found: List<PodcastShow>? = emptyList()
+        val searches = mutableListOf<String>()
+        override suspend fun search(query: String): List<PodcastShow>? {
+            searches += query
+            return found
+        }
     }
 
     private class FakeProgress : PodcastProgressRepository {
@@ -81,7 +87,7 @@ class PodcastViewModelTest {
 
     private class FakeProfiles : ProfileRepository {
         override val profiles: Flow<List<Profile>> = emptyFlow()
-        val follows = mutableListOf<Triple<String, String, Boolean>>()
+        val follows = mutableListOf<Triple<String, PodcastShow, Boolean>>()
         override suspend fun add(name: String, copyFrom: String?) = Unit
         override suspend fun rename(id: String, name: String) = Unit
         override suspend fun delete(id: String) = Unit
@@ -93,8 +99,8 @@ class PodcastViewModelTest {
         override suspend fun orderRadioFavorites(profileId: String, stationIds: List<String>) = Unit
         override suspend fun setLastStation(profileId: String, stationId: String) = Unit
         override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) = Unit
-        override suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean) {
-            follows += Triple(profileId, showId, followed)
+        override suspend fun setPodcastFollowed(profileId: String, show: PodcastShow, followed: Boolean) {
+            follows += Triple(profileId, show, followed)
         }
     }
 
@@ -125,9 +131,12 @@ class PodcastViewModelTest {
 
     @Test
     fun followedShowsAreListedInTheirOrderAndChoosingOneListsItsEpisodes() = runTest {
-        profiles.value = listOf(Profile("anna", "Anna", podcastShows = listOf("krimrommet", "gone", "drivkraft")))
+        val found = PodcastShow("hele_historien", "Hele historien")
+        // Version 9 saved no titles: the catalog's is used, or else the id.
+        val follows = listOf(PodcastShow("krimrommet", ""), found, PodcastShow("gone", ""), drivkraft)
+        profiles.value = listOf(Profile("anna", "Anna", podcastShows = follows))
         val model = viewModel()
-        assertEquals(listOf(krim, drivkraft), model.uiState.value.shows)
+        assertEquals(listOf(krim, found, PodcastShow("gone", "gone"), drivkraft), model.uiState.value.shows)
         assertEquals(krim, model.uiState.value.show)
         model.choose(drivkraft)
         assertEquals(EpisodeList.Ready(listOf(e1)), model.uiState.value.episodes)
@@ -179,8 +188,40 @@ class PodcastViewModelTest {
     }
 
     @Test
-    fun followingIsSavedForTheActiveProfile() = runTest {
+    fun followingIsSavedForTheActiveProfileWithTheShowsTitle() = runTest {
         viewModel().setFollowed(krim, true)
-        assertEquals(listOf(Triple("anna", "krimrommet", true)), repository.follows)
+        assertEquals(listOf(Triple("anna", krim, true)), repository.follows)
+    }
+
+    @Test
+    fun searchingListsWhatNrkFindsAndAShowFoundCanBeOpenedWithoutFollowingIt() = runTest {
+        val found = PodcastShow("hele_historien", "Hele historien")
+        val e3 = PodcastEpisode("e3", "hele_historien", "Hele historien", "Del 1")
+        source.found = listOf(found)
+        source.episodes = source.episodes + ("hele_historien" to listOf(e3))
+        val model = viewModel()
+        model.search("  historie ")
+        assertEquals(listOf("historie"), source.searches)
+        assertEquals(PodcastSearch.Done("historie", listOf(found)), model.uiState.value.search)
+        model.choose(found)
+        assertEquals(found, model.uiState.value.show)
+        assertEquals(EpisodeList.Ready(listOf(e3)), model.uiState.value.episodes)
+        assertTrue(model.uiState.value.followsNone)
+        model.clearSearch()
+        assertEquals(PodcastSearch.Idle, model.uiState.value.search)
+    }
+
+    @Test
+    fun aFailedOrEmptySearchSaysSoAndBlankSearchesAreNotSent() = runTest {
+        val model = viewModel()
+        model.search("   ")
+        assertEquals(PodcastSearch.Idle, model.uiState.value.search)
+        assertEquals(emptyList<String>(), source.searches)
+        source.found = null
+        model.search("krim")
+        assertEquals(PodcastSearch.Failed("krim"), model.uiState.value.search)
+        source.found = emptyList()
+        model.search("zzz")
+        assertEquals(PodcastSearch.Done("zzz", emptyList()), model.uiState.value.search)
     }
 }

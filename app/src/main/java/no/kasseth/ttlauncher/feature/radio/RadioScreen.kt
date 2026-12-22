@@ -117,7 +117,7 @@ fun RadioScreen(
     }
 
     fun toggleFollow(show: PodcastShow) {
-        val following = show.id in podcast.state.followed
+        val following = podcast.state.follows(show)
         podcast.onSetFollowed(show, !following)
         message = resources.getString(
             if (following) R.string.podcast_unfollowed else R.string.podcast_followed,
@@ -154,7 +154,16 @@ fun RadioScreen(
         }
         if (showSettings && source == Source.PODCASTS) {
             Box(Modifier.weight(1f)) {
-                PodcastSettings(podcast, onToggle = ::toggleFollow, modifier = Modifier.fillMaxSize())
+                PodcastSettings(
+                    podcast,
+                    onToggle = ::toggleFollow,
+                    onOpen = { show ->
+                        podcast.onChoose(show)
+                        podcast.onClearSearch()
+                        showSettings = false
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
                 message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

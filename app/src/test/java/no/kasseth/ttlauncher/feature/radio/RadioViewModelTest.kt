@@ -21,6 +21,7 @@ import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.PlayingEpisode
 import no.kasseth.ttlauncher.core.model.PodcastEpisode
+import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.ThemeId
@@ -98,7 +99,7 @@ class RadioViewModelTest {
         override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) {
             this.favoritesOnly += profileId to favoritesOnly
         }
-        override suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean) = Unit
+        override suspend fun setPodcastFollowed(profileId: String, show: PodcastShow, followed: Boolean) = Unit
     }
 
     private val controls = FakeControls()
