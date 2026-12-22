@@ -24,10 +24,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.LayoutTemplate
+import no.kasseth.ttlauncher.core.model.hasMap
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.feature.editor.TemplatePicker
 import no.kasseth.ttlauncher.feature.editor.namesPage
 import no.kasseth.ttlauncher.feature.editor.title
+import no.kasseth.ttlauncher.feature.maps.rememberLocationRequest
 
 @Composable
 fun ManagePagesScreen(
@@ -61,8 +63,10 @@ fun ManagePagesScreen(
             adding -> {
                 val numberedName = stringResource(R.string.page_default_name, pages.size + 1)
                 val resources = LocalResources.current
+                val askForLocation = rememberLocationRequest()
                 TemplatePicker(
                     onPick = {
+                        if (it.hasMap) askForLocation()
                         onAdd(if (it.namesPage) resources.getString(it.title) else numberedName, it)
                         adding = false
                     },

@@ -50,9 +50,19 @@ before making it the home app; it includes the way back to the original launcher
 | Themes per profile: Neutral, Sport, Elegance | Working |
 | Starter layouts for new and existing pages | Working |
 | Apps screen: all apps, navigation, video, Play Store | Working; video asks whether you are parked |
+| Map widget: Google map that follows the car; tap opens Google Maps | Built; needs your own Google Maps key |
 | Radio, phone, vehicle, TPMS | Not started |
 
+## Google Maps key for the map widget
+The key is yours and stays out of git. Put it in `local.properties` (already ignored by git):
+```
+MAPS_API_KEY=your-key-here
+```
+Then build again. Without it the map widget says that a key is needed. Never commit the key or paste it into chats or issues.
+
 ## Troubleshooting
+- **Map widget stays blank or beige:** the key is wrong, Maps SDK for Android is not enabled for it, or
+  its Android restriction does not match this app. See the key's page in Google Cloud.
 - **`JAVA_HOME` not set / no Java:** run the `export` line above.
 - **SDK location not found:** open the project once in Android Studio; it writes `local.properties`.
 - **Home always returns to the original launcher:** open Settings > Apps > Default apps > Home app.

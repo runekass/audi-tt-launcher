@@ -41,6 +41,7 @@ Milestone 3 works on the emulator; not yet tried on the XTRONS.
 - [x] Installed-app discovery and launcher shortcuts (done in Milestone 1)
 - [x] Play Store shortcut with fallback
 - [x] Navigation and video app hubs, chosen per profile
+- [x] Map widget (Google Maps SDK), needs the owner's key
 - [ ] Later: app search, favorites, opening Android's app details, one preferred navigation app
 
 ## Milestones 4-7

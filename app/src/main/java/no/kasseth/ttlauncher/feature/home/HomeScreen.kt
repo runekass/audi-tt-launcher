@@ -33,6 +33,7 @@ import java.time.ZonedDateTime
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
+import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
@@ -42,6 +43,9 @@ import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private val ScreenMargin = 16.dp
+
+/** Opened by the map widget. Another start screen of the same app is used if this one has been renamed. */
+private val GoogleMapsApp = AppShortcutConfig(GOOGLE_MAPS, "com.google.android.maps.MapsActivity", "Google Maps")
 
 /**
  * [onEdit], [onManagePages] and [onProfiles] are null when saved data cannot be used.
@@ -174,8 +178,9 @@ private fun PageContent(
         }
     } else {
         WidgetGridView(page.layout, Modifier.fillMaxSize()) { instance, modifier ->
-            val click = if (instance.type == WidgetType.APP_SHORTCUT) {
-                val config = instance.config as? AppShortcutConfig
+            val tappable = instance.type == WidgetType.APP_SHORTCUT || instance.type == WidgetType.MAP
+            val click = if (tappable) {
+                val config = if (instance.type == WidgetType.MAP) GoogleMapsApp else instance.config as? AppShortcutConfig
                 // Handles long press itself, because a clickable widget hides it from the page.
                 Modifier.clip(LocalSkin.current.shape).combinedClickable(
                     onClick = { if (config != null) onOpenApp(config) else onEdit?.invoke() },

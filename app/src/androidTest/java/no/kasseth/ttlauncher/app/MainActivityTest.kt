@@ -28,12 +28,16 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
+import android.Manifest
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import no.kasseth.ttlauncher.feature.maps.MapAvailability
+import no.kasseth.ttlauncher.feature.maps.mapAvailability
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -398,6 +402,39 @@ class MainActivityTest {
         Espresso.pressBack()
         click("Close")
         waitForText("Edit")
+    }
+
+    /** Taps, long presses and swipes on the map must reach the launcher, not the map. */
+    @Test
+    fun mapWidgetLeavesTouchesToTheLauncher() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).forEach {
+            instrumentation.uiAutomation.grantRuntimePermission(compose.activity.packageName, it)
+        }
+        openWhenParked("Pages")
+        addEmptyPage()
+        waitForText("Page 2")
+        click("Done")
+        openWhenParked("Edit")
+        click("Layouts")
+        click("Navigation")
+        click("Save")
+        waitForText("Edit")
+
+        val map = compose.onNodeWithText(
+            when (mapAvailability(compose.activity)) {
+                MapAvailability.READY -> "Finding position…"
+                MapAvailability.NO_KEY -> "The map needs a Google Maps key. See README."
+                MapAvailability.NO_PLAY_SERVICES -> "The map needs Google Play services, which this unit does not have."
+            },
+            useUnmergedTree = true,
+        )
+        map.performTouchInput { longClick() }
+        compose.onNodeWithText("I am parked").assertIsDisplayed()
+        click("Cancel")
+        waitForText("1 of 2")
+        map.performTouchInput { swipeLeft() }
+        waitForText("2 of 2")
     }
 
     @OptIn(ExperimentalTestApi::class)

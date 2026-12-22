@@ -103,6 +103,7 @@ private val WidgetType.shortName
         WidgetType.CLOCK -> R.string.widget_clock
         WidgetType.SAMPLE_RADIO -> R.string.sample_radio_title
         WidgetType.APP_SHORTCUT -> R.string.template_app
+        WidgetType.MAP -> R.string.widget_map
     }
 
 val LayoutTemplate.title: Int

@@ -1,0 +1,221 @@
+package no.kasseth.ttlauncher.feature.maps
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationListenerCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.MapsInitializer
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.ComposeMapColorScheme
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.rememberCameraPositionState
+import kotlinx.coroutines.delay
+import no.kasseth.ttlauncher.R
+
+/** Above this, or when older than [STALE_AFTER_MILLIS], the position is shown as uncertain. */
+const val UNCERTAIN_METERS = 50f
+const val STALE_AFTER_MILLIS = 10_000L
+private const val FollowZoom = 15f
+
+/** Norway, until a position is known. */
+private val Overview = CameraPosition.fromLatLngZoom(LatLng(64.5, 12.0), 4f)
+
+enum class MapAvailability { READY, NO_PLAY_SERVICES, NO_KEY }
+
+fun mapAvailability(context: Context): MapAvailability {
+    val services = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+    if (services != ConnectionResult.SUCCESS) return MapAvailability.NO_PLAY_SERVICES
+    val key = context.packageManager
+        .getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+        .metaData?.getString("com.google.android.geo.API_KEY")
+    return if (key.isNullOrBlank()) MapAvailability.NO_KEY else MapAvailability.READY
+}
+
+enum class PositionStatus { OFF, SEARCHING, UNCERTAIN, GOOD }
+
+/** Google requires an uncertain position to be shown as such, never as precise. */
+fun positionStatus(permitted: Boolean, accuracyMeters: Float?, ageMillis: Long?): PositionStatus = when {
+    !permitted -> PositionStatus.OFF
+    accuracyMeters == null || ageMillis == null -> PositionStatus.SEARCHING
+    accuracyMeters > UNCERTAIN_METERS || ageMillis > STALE_AFTER_MILLIS -> PositionStatus.UNCERTAIN
+    else -> PositionStatus.GOOD
+}
+
+/** Asks for the position if it has not been allowed. Call only while parked, since Android shows a dialog. */
+@Composable
+fun rememberLocationRequest(): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    return {
+        if (!hasLocationPermission(context)) {
+            launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+}
+
+fun hasLocationPermission(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+/**
+ * A map that follows the car, following Google's safety requirements for use while driving: it cannot be
+ * touched, shows no traffic or other live data, and says when the position may be wrong. Taps go to the
+ * widget around it, which opens Google Maps.
+ */
+@Composable
+fun MapWidget() {
+    val context = LocalContext.current
+    val preview = LocalInspectionMode.current
+    val availability = remember { if (preview) null else mapAvailability(context) }
+    when (availability) {
+        MapAvailability.READY -> {
+            // The newer renderer where Play services has it; the older one needs the library in the manifest.
+            remember { MapsInitializer.initialize(context.applicationContext, MapsInitializer.Renderer.LATEST, null) }
+            LiveMap()
+        }
+        MapAvailability.NO_PLAY_SERVICES -> MapMessage(stringResource(R.string.map_no_play_services))
+        MapAvailability.NO_KEY -> MapMessage(stringResource(R.string.map_no_key))
+        null -> MapMessage(stringResource(R.string.widget_map))
+    }
+}
+
+@Composable
+private fun LiveMap() {
+    val context = LocalContext.current
+    val permitted = remember { hasLocationPermission(context) }
+    val location = if (permitted) rememberLocation() else null
+    val now by produceState(SystemClock.elapsedRealtime()) {
+        while (true) {
+            delay(1_000)
+            value = SystemClock.elapsedRealtime()
+        }
+    }
+    val camera = rememberCameraPositionState { position = Overview }
+    LaunchedEffect(location?.latitude, location?.longitude) {
+        if (location != null) {
+            val zoom = if (camera.position.zoom < FollowZoom - 1) FollowZoom else camera.position.zoom
+            camera.animate(CameraUpdateFactory.newLatLngZoom(LatLng(location.latitude, location.longitude), zoom), 800)
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        GoogleMap(
+            modifier = Modifier.matchParentSize(),
+            cameraPositionState = camera,
+            properties = MapProperties(isMyLocationEnabled = permitted, isTrafficEnabled = false),
+            uiSettings = MapUiSettings(
+                compassEnabled = false,
+                indoorLevelPickerEnabled = false,
+                mapToolbarEnabled = false,
+                myLocationButtonEnabled = false,
+                rotationGesturesEnabled = false,
+                scrollGesturesEnabled = false,
+                tiltGesturesEnabled = false,
+                zoomControlsEnabled = false,
+                zoomGesturesEnabled = false,
+            ),
+            mapColorScheme = ComposeMapColorScheme.DARK,
+        )
+        // Keeps every touch from the map, so taps, long presses and page swipes reach the launcher.
+        Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+        val status = when (positionStatus(permitted, location?.accuracy, location?.let { now - it.elapsedRealtimeMillis() })) {
+            PositionStatus.OFF -> stringResource(R.string.map_position_off)
+            PositionStatus.SEARCHING -> stringResource(R.string.map_position_searching)
+            PositionStatus.UNCERTAIN -> stringResource(R.string.map_position_uncertain)
+            PositionStatus.GOOD -> null
+        }
+        if (status != null) {
+            Text(
+                status,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp)
+                    .background(Color.Black.copy(alpha = 0.75f), MaterialTheme.shapes.small)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
+        }
+    }
+}
+
+private fun Location.elapsedRealtimeMillis() = elapsedRealtimeNanos / 1_000_000
+
+/** The newest position while shown. Needs the location permission. */
+@SuppressLint("MissingPermission") // Lint cannot see the check through hasLocationPermission.
+@Composable
+private fun rememberLocation(): Location? {
+    val context = LocalContext.current
+    var location by remember { mutableStateOf<Location?>(null) }
+    DisposableEffect(context) {
+        val manager = context.getSystemService(LocationManager::class.java)
+        val listener = LocationListenerCompat { location = it }
+        val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { LocationManagerCompat.hasProvider(manager, it) }
+        // Checked again here, because the permission can be taken back at any time.
+        if (!hasLocationPermission(context)) return@DisposableEffect onDispose {}
+        try {
+            location = providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.elapsedRealtimeNanos }
+            val request = LocationRequestCompat.Builder(1_000).setMinUpdateDistanceMeters(5f).build()
+            providers.forEach {
+                LocationManagerCompat.requestLocationUpdates(manager, it, request, ContextCompat.getMainExecutor(context), listener)
+            }
+        } catch (_: SecurityException) {
+            // Permission taken back in the meantime: the map stays, without a position.
+        }
+        onDispose { LocationManagerCompat.removeUpdates(manager, listener) }
+    }
+    return location
+}
+
+@Composable
+private fun MapMessage(text: String) {
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}

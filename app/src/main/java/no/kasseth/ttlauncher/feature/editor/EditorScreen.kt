@@ -23,12 +23,14 @@ import java.time.ZonedDateTime
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.GridRect
 import no.kasseth.ttlauncher.core.model.LayoutTemplate
+import no.kasseth.ttlauncher.core.model.hasMap
 import no.kasseth.ttlauncher.core.model.WidgetConfig
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.apps.AppPicker
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.LauncherButton
+import no.kasseth.ttlauncher.feature.maps.rememberLocationRequest
 import no.kasseth.ttlauncher.feature.widgets.widgetName
 
 private enum class Panel { GRID, ADD, APP_FOR_NEW, APP_FOR_SELECTED, TEMPLATE, DISCARD }
@@ -49,6 +51,7 @@ fun EditorScreen(
     onClose: () -> Unit,
 ) {
     var panel by remember { mutableStateOf(Panel.GRID) }
+    val askForLocation = rememberLocationRequest()
     val selected = editor.layout.widgets.find { it.id == editor.selectedId }
     val cancel = { if (editor.hasChanges) panel = Panel.DISCARD else onClose() }
 
@@ -107,6 +110,7 @@ fun EditorScreen(
                     if (it == WidgetType.APP_SHORTCUT) {
                         panel = Panel.APP_FOR_NEW
                     } else {
+                        if (it == WidgetType.MAP) askForLocation()
                         onAdd(it, null)
                         panel = Panel.GRID
                     }
@@ -131,6 +135,7 @@ fun EditorScreen(
             )
             Panel.TEMPLATE -> TemplatePicker(
                 onPick = {
+                    if (it.hasMap) askForLocation()
                     onTemplate(it)
                     panel = Panel.GRID
                 },

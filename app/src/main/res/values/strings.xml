@@ -23,6 +23,12 @@
     <string name="dock_home">Home</string>
     <string name="widget_clock">Clock</string>
     <string name="widget_sample_radio">Radio (sample)</string>
+    <string name="widget_map">Live map</string>
+    <string name="map_no_play_services">The map needs Google Play services, which this unit does not have.</string>
+    <string name="map_no_key">The map needs a Google Maps key. See README.</string>
+    <string name="map_position_off">Position off</string>
+    <string name="map_position_searching">Finding position…</string>
+    <string name="map_position_uncertain">Position uncertain</string>
     <string name="widget_app_shortcut">App shortcut</string>
     <string name="dock_apps">Apps</string>
     <string name="apps_all">All apps</string>

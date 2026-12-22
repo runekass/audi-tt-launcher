@@ -28,6 +28,7 @@ import no.kasseth.ttlauncher.core.model.WidgetInstance
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.apps.AppShortcutWidget
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
+import no.kasseth.ttlauncher.feature.maps.MapWidget
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.Tile
 
@@ -45,6 +46,7 @@ fun LauncherWidget(
             WidgetType.SAMPLE_RADIO ->
                 SampleWidget(stringResource(R.string.sample_radio_title), stringResource(R.string.sample_radio_body))
             WidgetType.APP_SHORTCUT -> AppShortcutWidget(widget.config as? AppShortcutConfig, apps)
+            WidgetType.MAP -> MapWidget()
         }
     }
 }
@@ -62,6 +64,7 @@ fun widgetName(type: WidgetType): String = stringResource(
         WidgetType.CLOCK -> R.string.widget_clock
         WidgetType.SAMPLE_RADIO -> R.string.widget_sample_radio
         WidgetType.APP_SHORTCUT -> R.string.widget_app_shortcut
+        WidgetType.MAP -> R.string.widget_map
     },
 )
 

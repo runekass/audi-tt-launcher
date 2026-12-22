@@ -38,6 +38,8 @@ Android may show a one-time "Viewing full screen" tip. Tap **Got it**.
 | XTRONS radio, Bluetooth and settings apps appear in **Choose app** and open | |
 | **Apps > Play Store** opens the store, or explains that it is missing | |
 | **Apps > Video** lists the video apps, and each one asks before opening | |
+| Map widget shows the map and follows the car; label appears in tunnels | |
+| Google Maps: start directions, press Home. Does a small map stay on screen? | |
 
 ## 3. Home app selection
 First write down the original launcher package from step 1.

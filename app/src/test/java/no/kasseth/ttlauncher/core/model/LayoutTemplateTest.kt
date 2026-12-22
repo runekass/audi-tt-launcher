@@ -30,6 +30,7 @@ class LayoutTemplateTest {
     fun `installed suggestions are filled in without repeating an app`() {
         assertEquals(listOf(maps, waze), LayoutTemplate.NAVIGATION.build(setOf(maps, waze)).apps())
         assertEquals(listOf(waze, null), LayoutTemplate.NAVIGATION.build(setOf(waze)).apps())
+        assertEquals(WidgetType.MAP, LayoutTemplate.NAVIGATION.build().first().type)
         assertEquals(listOf(null, null), LayoutTemplate.NAVIGATION.build().apps())
     }
 

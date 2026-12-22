@@ -116,6 +116,18 @@ Agreed with Rune. Applies to video apps opened from the Apps screen, on every ta
 stop video while driving. App shortcuts on home pages open directly, without the question.
 Replace it if Milestone 6 finds a reliable parked signal. The unit's own video restriction must stay on.
 
+## 2026-12-21: map widget with Google's Maps SDK
+Chosen by Rune over OpenStreetMap and over relying on Google Maps' floating window. The Google Maps app itself
+cannot be shown inside the launcher: Android allows that only for apps that opt in, and it does not.
+- Google's terms allow the Maps SDK for Android in a car if its safety requirements are followed. So the map
+  cannot be touched, shows no traffic or other live data, and labels the position as uncertain when it is
+  over 50 m inaccurate or over 10 s old. A tap opens Google Maps, which handles directions.
+- The key is the owner's, stored only in `local.properties`. Without it, or without Google Play services,
+  the widget explains what is missing.
+- Location permission is asked for when a map is added in the editor or with a layout, which happens parked.
+- The map uses Google's dark style in every theme.
+- Java 17 bytecode, because the map library requires it.
+
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
 restarts when the ignition is off, the launcher may keep running and not ask or look for phones again.

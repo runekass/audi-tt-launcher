@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -21,6 +23,11 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
+        // Kept out of git in local.properties; the map widget explains what to do when it is missing.
+        // A Gradle property of the same name overrides it, for testing.
+        manifestPlaceholders["mapsApiKey"] =
+            providers.gradleProperty("MAPS_API_KEY").orNull ?: localProperty("MAPS_API_KEY").orEmpty()
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,8 +40,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
         compose = true
@@ -43,6 +50,12 @@ android {
         // Lets unit tests run code that calls android.util.Log.
         unitTests.isReturnDefaultValues = true
     }
+}
+
+fun localProperty(name: String): String? {
+    val file = rootProject.file("local.properties")
+    if (!file.exists()) return null
+    return Properties().apply { file.inputStream().use { load(it) } }.getProperty(name)?.trim()
 }
 
 room {
@@ -61,6 +74,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.google.maps.compose)
     implementation(libs.androidx.room.runtime)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

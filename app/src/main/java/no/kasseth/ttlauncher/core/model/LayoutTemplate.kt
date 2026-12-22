@@ -2,6 +2,7 @@ package no.kasseth.ttlauncher.core.model
 
 import no.kasseth.ttlauncher.core.model.WidgetType.APP_SHORTCUT
 import no.kasseth.ttlauncher.core.model.WidgetType.CLOCK
+import no.kasseth.ttlauncher.core.model.WidgetType.MAP
 import no.kasseth.ttlauncher.core.model.WidgetType.SAMPLE_RADIO
 
 /** [suggestedApps] are package names for an app shortcut, best first. */
@@ -39,9 +40,9 @@ enum class LayoutTemplate(val slots: List<TemplateSlot>) {
     ),
     NAVIGATION(
         listOf(
-            TemplateSlot(APP_SHORTCUT, GridRect(0, 0, 3, 4), listOf(GOOGLE_MAPS, WAZE)),
+            TemplateSlot(MAP, GridRect(0, 0, 3, 4)),
             TemplateSlot(CLOCK, GridRect(3, 0, 1, 1)),
-            TemplateSlot(SAMPLE_RADIO, GridRect(3, 1, 1, 2)),
+            TemplateSlot(APP_SHORTCUT, GridRect(3, 1, 1, 2), listOf(GOOGLE_MAPS, WAZE)),
             TemplateSlot(APP_SHORTCUT, GridRect(3, 3, 1, 1), listOf(WAZE)),
         ),
     ),
@@ -79,7 +80,10 @@ enum class LayoutTemplate(val slots: List<TemplateSlot>) {
     }
 }
 
-private const val GOOGLE_MAPS = "com.google.android.apps.maps"
+/** Opened by tapping the map widget. */
+const val GOOGLE_MAPS = "com.google.android.apps.maps"
+val LayoutTemplate.hasMap: Boolean get() = slots.any { it.type == MAP }
+
 private const val WAZE = "com.waze"
 private const val SPOTIFY = "com.spotify.music"
 private const val YOUTUBE_MUSIC = "com.google.android.apps.youtube.music"

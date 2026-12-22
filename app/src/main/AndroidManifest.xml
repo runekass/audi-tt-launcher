@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- For the map widget. Asked for when a map is added, and never needed for anything else. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <!-- Lets the app see which other apps can be opened. No permission is needed. -->
     <queries>
         <intent>
@@ -19,6 +23,15 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.TTLauncher">
+
+        <!-- Older Google Play services draw maps with this library and crash without it. -->
+        <uses-library
+            android:name="org.apache.http.legacy"
+            android:required="false" />
+
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${mapsApiKey}" />
 
         <!-- HOME makes the app selectable as the home app; it never replaces the original by itself.
              LAUNCHER also lists it as an ordinary app, so it can be tried without changing home app. -->
