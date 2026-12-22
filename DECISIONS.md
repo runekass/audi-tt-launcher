@@ -203,6 +203,9 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   other people's names): sources at the top, Previous and Next on the left, the station large between its
   neighbours in the queue, what is on beside it, numbered favourites, and a bottom bar.
 - Sources has only Internet radio until DAB, Bluetooth and Spotify are added.
+- The carousel is a curved row of logos on a lit floor with faint reflections, the playing one large and
+  lit, about nine in view, sliding when the station changes. What is on sits above its right side, where
+  the logos are dimmed most. Favourites are numbered and show logo and name (Rune, 2026-12-22).
 - The carousel always runs through every station, in catalog order; the favourites have their own row
   (Rune, 2026-12-22). The arrows beside it play the neighbour it shows. The widget, notification and
   steering wheel buttons still step through the favourites when a favourite is playing.

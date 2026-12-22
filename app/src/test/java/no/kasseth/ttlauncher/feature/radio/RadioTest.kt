@@ -58,6 +58,15 @@ class RadioTest {
     }
 
     @Test
+    fun carouselHasNoEnds() {
+        assertEquals(0f, wrap(0f, 12), 0f)
+        assertEquals(1f, wrap(-11f, 12), 0f)
+        assertEquals(-1f, wrap(11f, 12), 0f)
+        assertEquals(-6f, wrap(6f, 12), 0f)
+        assertEquals(0.5f, wrap(12.5f, 12), 0f)
+    }
+
+    @Test
     fun everyLogoIsSecureAndEveryBundledLogoExists() {
         val stations = StationCatalog.stations
         assertTrue(stations.mapNotNull { it.logoUrl }.all { it.startsWith("https://") })

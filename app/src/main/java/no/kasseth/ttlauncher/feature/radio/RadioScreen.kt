@@ -1,11 +1,11 @@
 package no.kasseth.ttlauncher.feature.radio
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -49,11 +51,10 @@ import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.Tile
 
 private val Gap = 12.dp
-private val StepButton = 80.dp
-private val CurrentLogo = 200.dp
-private val NeighbourLogo = 96.dp
-private val Picture = 112.dp
-private val FavouriteHeight = 96.dp
+private val StepButton = 72.dp
+private val Picture = 96.dp
+private val FavouriteHeight = 80.dp
+private val FavouriteWidth = 232.dp
 
 /**
  * The radio, laid out like the MBUX radio: sources at the top, the station with its neighbours and what is on,
@@ -96,8 +97,20 @@ fun RadioScreen(
 /** Only internet radio for now; DAB, Bluetooth and Spotify are to come. */
 @Composable
 private fun Sources() {
-    Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        LauncherButton(stringResource(R.string.radio_title), onClick = {}, chosen = true)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        Column(
+            Modifier.semantics { selected = true },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(R.string.radio_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontFamily = LocalSkin.current.font,
+            )
+            Box(Modifier.width(48.dp).height(3.dp).background(MaterialTheme.colorScheme.primary))
+        }
     }
 }
 
@@ -129,86 +142,76 @@ private fun NowOn(radio: RadioHandle, onPlay: (RadioStation) -> Unit, modifier: 
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
+        Column(Modifier.padding(top = 64.dp), verticalArrangement = Arrangement.spacedBy(Gap)) {
             RoundButton(R.drawable.ic_radio_previous, stringResource(R.string.radio_previous), StepButton) { step(-1) }
             RoundButton(R.drawable.ic_radio_next, stringResource(R.string.radio_next), StepButton) { step(1) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
-            Neighbour(neighbour(-1), onPlay)
-            Tile(Modifier.size(CurrentLogo)) {
-                if (station != null) StationLogo(station, Modifier.fillMaxSize().padding(20.dp))
+        RadioCarousel(all, station, onPlay, Modifier.weight(1f).fillMaxHeight()) {
+            // Above the logos on the right, which are dimmed behind it, like the MBUX radio.
+            Row(
+                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.6f)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+                            0.75f to MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                            1f to Color.Transparent,
+                        ),
+                    )
+                    .padding(start = 16.dp, end = 8.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(Gap),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    statusText(state.status)?.let {
+                        Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    }
+                    Text(
+                        station?.name ?: stringResource(R.string.radio_choose),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontFamily = LocalSkin.current.font,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    state.nowPlaying?.let { Programme(it) }
+                }
+                state.nowPlaying?.imageUrl?.let {
+                    AsyncImage(
+                        model = it,
+                        contentDescription = stringResource(R.string.radio_programme_picture),
+                        modifier = Modifier.size(Picture).clip(LocalSkin.current.shape),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
             }
-            Neighbour(neighbour(1), onPlay)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            statusText(state.status)?.let {
-                Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-            }
-            Text(
-                station?.name ?: stringResource(R.string.radio_choose),
-                style = MaterialTheme.typography.headlineMedium,
-                fontFamily = LocalSkin.current.font,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            state.nowPlaying?.let { Programme(it) }
         }
     }
 }
 
-/** A dimmed logo beside the current station; a tap plays it. Keeps its space when there is none. */
-@Composable
-private fun Neighbour(station: RadioStation?, onPlay: (RadioStation) -> Unit) {
-    if (station == null) {
-        Spacer(Modifier.width(NeighbourLogo))
-        return
-    }
-    Tile(
-        onClick = { onPlay(station) },
-        modifier = Modifier.size(NeighbourLogo).alpha(0.6f)
-            .clearAndSetSemantics { contentDescription = station.name },
-    ) {
-        StationLogo(station, Modifier.fillMaxSize().padding(12.dp))
-    }
-}
-
+/** Programme, then song and artist, one line each so the logos below stay in view. */
 @Composable
 private fun Programme(now: NowPlaying) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            now.programme?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            now.title?.let {
-                Text(it, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            now.artist?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        now.imageUrl?.let {
-            AsyncImage(
-                model = it,
-                contentDescription = stringResource(R.string.radio_programme_picture),
-                modifier = Modifier.size(Picture).clip(LocalSkin.current.shape),
-                contentScale = ContentScale.Crop,
-            )
-        }
+    now.programme?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    now.title?.let {
+        Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    now.artist?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -232,7 +235,7 @@ private fun Favourites(state: RadioUiState, onPlay: (RadioStation) -> Unit) {
             val description = stringResource(R.string.radio_favorite_number, i + 1, station.name)
             Tile(
                 onClick = { onPlay(station) },
-                modifier = Modifier.width(176.dp).fillMaxHeight()
+                modifier = Modifier.width(FavouriteWidth).fillMaxHeight()
                     .clearAndSetSemantics {
                         contentDescription = description
                         selected = station.id == playingId
@@ -241,11 +244,21 @@ private fun Favourites(state: RadioUiState, onPlay: (RadioStation) -> Unit) {
             ) {
                 Row(
                     Modifier.padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(Gap),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${i + 1}", style = MaterialTheme.typography.headlineMedium)
-                    StationLogo(station, Modifier.size(72.dp))
+                    Text(
+                        "${i + 1}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    StationLogo(station, Modifier.size(56.dp))
+                    Text(
+                        station.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
