@@ -38,9 +38,6 @@ Android may show a one-time "Viewing full screen" tip. Tap **Got it**.
 | XTRONS radio, Bluetooth and settings apps appear in **Choose app** and open | |
 | **Apps > Play Store** opens the store, or explains that it is missing | |
 | **Apps > Video** lists the video apps, and each one asks before opening | |
-| Map widget shows the map and follows the car; label appears in tunnels | |
-| Google Maps: start directions, press Home. Does a small map stay on screen? | |
-| Destination button starts directions in Google Maps (Start, not only Preview) | |
 
 ## 3. Home app selection
 First write down the original launcher package from step 1.
@@ -78,3 +75,26 @@ Use the original XTRONS Bluetooth app. Photograph its screens, with phone names 
 | A connected phone has separate options for calls and music | |
 | Two phones stay connected at the same time | |
 | One phone plays music while the other takes a call | |
+
+## 6. Map and directions
+Needs a build from the Mac whose SHA-1 is on the Maps key; other builds show a blank map.
+Check Google Play services first:
+```sh
+$ADB shell dumpsys package com.google.android.gms | grep -m1 versionName
+```
+On the emulator (2026-12-22) all of these worked, after Google Maps had been opened once and allowed
+precise location. Without that, or with a position that has no road to the destination, Google Maps
+offers only **Preview**.
+
+| Check | Result |
+|---|---|
+| Google Play services installed (version) | |
+| **Add widget > Live map** asks for location; **Precise** and **While using the app** | |
+| Map appears and follows the car | |
+| **Position uncertain** appears in a tunnel or garage, and goes away outside | |
+| Map is readable at night (it is light on older Play services) | |
+| Tap on the map opens Google Maps | |
+| Google Maps has its own location permission (Settings > Apps > Maps) | |
+| Destination button starts directions with **Start**, not only **Preview** | |
+| During directions, Home shows the launcher with Google Maps in a small window | |
+| The small window can be moved off the dock buttons | |

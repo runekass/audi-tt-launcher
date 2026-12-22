@@ -125,14 +125,23 @@ cannot be shown inside the launcher: Android allows that only for apps that opt 
 - The key is the owner's, stored only in `local.properties`. Without it, or without Google Play services,
   the widget explains what is missing.
 - Location permission is asked for when a map is added in the editor or with a layout, which happens parked.
-- The map uses Google's dark style in every theme.
+- The map asks for Google's dark style in every theme. Older Google Play services ignore it, so the map is
+  light on the emulator; a custom style is a task.
 - Java 17 bytecode, because the map library requires it.
+- 2026-12-22: the app declares the optional `org.apache.http.legacy` library and asks for Google's newer
+  map renderer. Older Play services draw maps with the old renderer, which crashed the launcher without
+  that library. The test with a fake key missed it, because no map was drawn.
+- 2026-12-22: called **Live map** in the editor, since "Map" was mixed up with an app shortcut to Maps.
 
 ## 2026-12-22: destination buttons hand directions to Google Maps
 Directions inside the launcher would need Google's Navigation SDK, which requires a contract with Google, or
 a billed route service. A button instead opens Google Maps' own driving directions (`google.navigation:`),
 which costs nothing and keeps one navigation app. Without Google Maps, any map app is asked to show the
 address. Addresses are set in the editor, so only while parked, and stay on the unit.
+- Google Maps needs its own location permission and a reachable start position, or it offers only
+  Preview. The launcher cannot grant that, so it is a hardware test.
+- Google Maps' floating window during directions is the way to see directions over the launcher. It
+  worked on the emulator; the XTRONS is not yet tested.
 
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than
