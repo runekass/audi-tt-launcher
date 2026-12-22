@@ -129,7 +129,9 @@ Do not write down the camera's Wi-Fi name, password or serial number here.
 | Reverse gear with the radio screen, Google Maps and the app list in front | |
 | Out of reverse: back where you were, and the radio kept playing | |
 | The XTRONS has a camera app or a setting to view the reversing camera without reversing (name it) | |
-| How the head unit gets online in the car: phone hotspot over Wi-Fi, or a SIM card | |
-| FitCamX model and app name, as shown on the box or in the app | |
+| How the head unit gets online in the car: phone hotspot over Wi-Fi, or a SIM card | Data SIM (Rune, 2026-12-22) |
+| FitCamX model and app name, as shown on the box or in the app | FitCamX for Audi GD2-7708 (Model A); the phone joins the camera's Wi-Fi to use the app (Rune, 2026-12-22). App name: |
 | The FitCamX app on the phone: live view, clip list and downloads work | |
-| The head unit can join the FitCamX Wi-Fi in Android settings, and what happens to the internet | |
+| The head unit can join the FitCamX Wi-Fi in Android settings | |
+| Joined to the FitCamX Wi-Fi: the internet radio keeps playing and the map keeps loading over the SIM | |
+| The FitCamX app installs on the head unit from Play, and live view works there | |

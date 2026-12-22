@@ -116,11 +116,16 @@ Reversing camera, wired to the head unit:
   launcher never hides or delays it, and that the radio and directions carry on (HARDWARE_TESTS.md section 8)
 - [ ] Only if the firmware offers a camera app or intent: a button for viewing the camera without reversing
 
-Dash camera, FitCamX (model to be confirmed by Rune):
+Dash camera, FitCamX for Audi, GD2-7708 (Model A). The phone app reaches it by joining the camera's Wi-Fi:
 - [ ] Find out how its Wi-Fi app talks to it. Nothing is published; many such cameras offer RTSP live
   video and HTTP commands on their own Wi-Fi network. Check with Rune's camera before building
-- [ ] The head unit has one Wi-Fi radio: joining the camera's network may cut the internet from a phone
-  hotspot (radio, map). Check how the XTRONS gets online first
+- [x] How the XTRONS gets online: a data SIM (Rune, 2026-12-22), so the camera's Wi-Fi does not take
+  the internet away from a phone hotspot
+- [ ] Check that Android keeps mobile data for the radio and map while joined to the camera's Wi-Fi
+  (it should, as the camera's network has no internet). The launcher would ask for the camera's network
+  itself (WifiNetworkSpecifier) and send only camera traffic over it
+- [ ] Check whether the FitCamX app installs and works on the head unit; if so, a launcher button that
+  opens it may be enough for a start
 - [ ] Dash camera widget: recording status, and a button that saves the last clip (if the camera allows)
 - [ ] Live view and the list of clips on a full screen, only while parked
 - [ ] Copying clips to the head unit or phone, also only while parked
