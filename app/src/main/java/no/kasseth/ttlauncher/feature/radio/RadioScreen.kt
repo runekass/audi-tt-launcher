@@ -343,9 +343,10 @@ private fun NowOn(
             Column(
                 Modifier.align(Alignment.TopEnd).fillMaxWidth(0.62f)
                     .background(
+                        // The screen's own top colour, so the box dims the logos without darkening the screen.
                         Brush.verticalGradient(
-                            0f to MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
-                            0.75f to MaterialTheme.colorScheme.background.copy(alpha = 0.35f),
+                            0f to LocalSkin.current.screenColors.first().copy(alpha = 0.55f),
+                            0.75f to LocalSkin.current.screenColors.first().copy(alpha = 0.35f),
                             1f to Color.Transparent,
                         ),
                     )
