@@ -14,7 +14,8 @@ $ADB shell 'wm size; wm density; getprop ro.build.version.release; getprop ro.bu
 $ADB shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME
 $ADB shell pm list packages
 ```
-If debugging is unavailable, photograph the head unit's About screen.
+If debugging is unavailable, photograph the head unit's About screen. The launcher's own Settings screen
+shows the resolution, density and text size on its last line.
 Do not commit serial numbers, Bluetooth addresses or phone names.
 
 | Item | Result |

@@ -309,3 +309,11 @@ emulator (a higher density or a larger font). The dock now measures its labels: 
 beside its icon at the normal size, they stay side by side; otherwise all six go under their icons in
 a smaller size, so the parts stay alike. A label that still does not fit shrinks rather than being
 cut. Checked on the emulator at 160, 213, 240 and 280 dpi.
+
+## 2026-12-23: the radio widget at higher densities
+The same denser screen showed the home screen's radio widget with only its play button. The widget now
+has a middle layout, the name beside the star above all three buttons, for tiles too low for the large
+layout and too narrow for one row. Narrow tiles have less padding, and the buttons may go down to 44 dp:
+a tile is that small only on a denser screen, where 44 dp is still more pixels than 56 dp at 160 dpi.
+Checked on the emulator at 160, 180, 200 and 213 dpi; at 240 dpi the default tile still has only play.
+Settings shows the screen's size, density and text size, since the XTRONS has no shell.

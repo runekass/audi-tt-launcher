@@ -12,8 +12,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import no.kasseth.ttlauncher.R
 
 @Composable
@@ -38,5 +41,27 @@ fun SettingsScreen(onAndroidSettings: () -> Unit, onChooseHomeApp: () -> Unit, o
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        ScreenInfo()
     }
+}
+
+/** The screen's size and density, for HARDWARE_TESTS.md on a head unit without a shell. */
+@Composable
+private fun ScreenInfo() {
+    // The launcher's window, which on the head unit is the whole screen less any system bars.
+    val size = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    Text(
+        stringResource(
+            R.string.settings_screen_info,
+            size.width,
+            size.height,
+            (density.density * 160).roundToInt(),
+            (size.width / density.density).roundToInt(),
+            (size.height / density.density).roundToInt(),
+            (density.fontScale * 100).roundToInt(),
+        ),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

@@ -58,9 +58,21 @@ val LocalRadio = compositionLocalOf<RadioHandle?> { null }
 /** Below this height the widget shows one line and its buttons side by side. */
 private val CompactHeight = 150.dp
 
+/** Below this height there is no room for a line above the buttons, so the widget is one row however narrow. */
+private val OneRowHeight = 104.dp
+
 private val ButtonGap = 12.dp
-private val MinButton = 56.dp
+private val TightGap = 8.dp
+
+/**
+ * Used only when larger buttons would leave out Previous and Next. Widgets are this small only on denser
+ * screens, where 44 dp is still more pixels, and so a larger button, than 56 dp at the emulator's 160 dpi.
+ */
+private val MinButton = 44.dp
 private val MaxButton = 72.dp
+
+/** Widgets narrower than this have less padding, so their buttons keep their size. */
+private val TightWidth = 220.dp
 
 /** Room the station name needs beside the buttons in a one-row widget. */
 private val NameWidth = 120.dp
@@ -74,18 +86,30 @@ private val StarSize = 48.dp
 /** Room above and below the station in a large widget: the top line with the star, and the gaps. */
 private val LargeChrome = StarSize + 24.dp
 
+/** The large widget needs this much height for the station, or it puts the name beside the star. */
+private val LargeMiddle = 56.dp
+
 @Composable
 fun RadioWidget() {
     val radio = LocalRadio.current
     val state = radio?.state ?: RadioUiState()
-    BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
-        val compact = maxHeight < CompactHeight
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val tight = maxWidth < TightWidth
+        RadioWidgetContent(radio, state, padding = if (tight) 10.dp else 16.dp, gap = if (tight) TightGap else ButtonGap)
+    }
+}
+
+@Composable
+private fun RadioWidgetContent(radio: RadioHandle?, state: RadioUiState, padding: Dp, gap: Dp) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val episode = state.episode
         // The star chooses stations; it has nothing to do while an episode is loaded.
         val showStar = radio != null && episode == null
-        val star = if (showStar) StarSize + ButtonGap else 0.dp
-        val rowWidth = if (compact) maxWidth - NameWidth - ButtonGap - star else maxWidth
-        val fitted = (rowWidth - ButtonGap * 2) / 3
+        val star = if (showStar) StarSize + gap else 0.dp
+        val besideName = ((maxWidth - NameWidth - gap - star) - gap * 2) / 3
+        // One row when it is low, and when it is wide enough for the name and all three buttons side by side.
+        val compact = maxHeight < OneRowHeight || (maxHeight < CompactHeight && besideName >= MinButton)
+        val fitted = if (compact) besideName else (maxWidth - gap * 2) / 3
         val allButtons = fitted >= MinButton
         val buttonSize = if (compact) {
             minOf(maxHeight, if (allButtons) fitted else MaxButton).coerceIn(MinButton, MaxButton)
@@ -93,52 +117,77 @@ fun RadioWidget() {
             fitted.coerceIn(MinButton, MaxButton)
         }
         val station = state.station
-        if (compact) {
-            // The logo only when it leaves room for all three buttons.
-            val logo = minOf(maxHeight, MaxLogo)
-            val showLogo = (station != null || episode != null) && (fitted - (logo + ButtonGap) / 3) >= MinButton
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showLogo) Picture(state, Modifier.size(logo))
-                Column(Modifier.weight(1f)) {
-                    StatusLine(state)
-                    StationName(state, maxFontSize = 28.sp)
-                }
-                if (radio != null) Controls(radio, allButtons, buttonSize)
-                if (showStar) FavoritesOnlyStar(radio)
-            }
-        } else {
-            val logo = minOf(maxHeight - buttonSize - LargeChrome, maxWidth / 3, MaxLogo)
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth().height(StarSize), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { StatusLine(state) }
-                    if (showStar) FavoritesOnlyStar(radio)
-                }
+        val hasPicture = station != null || episode != null
+        val largeMiddle = maxHeight - buttonSize - LargeChrome
+        when {
+            compact -> {
+                // The logo only when it leaves room for all three buttons.
+                val logo = minOf(maxHeight, MaxLogo)
+                val showLogo = hasPicture && (fitted - (logo + gap) / 3) >= MinButton
                 Row(
-                    Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if ((station != null || episode != null) && logo >= MinLogo) Picture(state, Modifier.size(logo))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                        StationName(state, maxFontSize = 48.sp)
-                        (episode?.title ?: state.nowPlaying?.oneLine)?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                    if (showLogo) Picture(state, Modifier.size(logo))
+                    Column(Modifier.weight(1f)) {
+                        StatusLine(state)
+                        StationName(state, maxFontSize = 28.sp)
+                    }
+                    if (radio != null) Controls(radio, allButtons, buttonSize, gap)
+                    if (showStar) FavoritesOnlyStar(radio)
+                }
+            }
+            largeMiddle < LargeMiddle -> {
+                // Too low for a line of its own above the station: the name goes beside the star.
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                            StatusLine(state)
+                            StationName(state, maxFontSize = 32.sp)
+                        }
+                        if (showStar) FavoritesOnlyStar(radio)
+                    }
+                    if (radio != null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            Controls(radio, allButtons, buttonSize, gap)
                         }
                     }
                 }
-                if (radio != null) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Controls(radio, allButtons, buttonSize)
+            }
+            else -> {
+                val logo = minOf(largeMiddle, maxWidth / 3, MaxLogo)
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().height(StarSize), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { StatusLine(state) }
+                        if (showStar) FavoritesOnlyStar(radio)
+                    }
+                    Row(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (hasPicture && logo >= MinLogo) Picture(state, Modifier.size(logo))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                            StationName(state, maxFontSize = 48.sp)
+                            // What is on only where it has room under the name.
+                            if (largeMiddle >= LargeMiddle + 32.dp) {
+                                (episode?.title ?: state.nowPlaying?.oneLine)?.let {
+                                    Text(
+                                        it,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (radio != null) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            Controls(radio, allButtons, buttonSize, gap)
+                        }
                     }
                 }
             }
@@ -223,10 +272,10 @@ private fun StationName(state: RadioUiState, maxFontSize: TextUnit) {
 
 /** Previous, Play or Stop, Next; for an episode, Back 15 seconds, Play or Pause, Forward 30 seconds. */
 @Composable
-fun Controls(radio: RadioHandle, allButtons: Boolean, size: Dp) {
+fun Controls(radio: RadioHandle, allButtons: Boolean, size: Dp, gap: Dp = ButtonGap) {
     val playing = radio.state.status != RadioStatus.STOPPED
     val episode = radio.state.episode != null
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGap), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
         if (allButtons) {
             if (episode) {
                 RoundButton(R.drawable.ic_skip_back, stringResource(R.string.podcast_skip_back), size, radio.onPrevious)
