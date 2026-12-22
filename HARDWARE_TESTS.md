@@ -118,3 +118,18 @@ section 4, so favourites and pages are kept.
 For the coming Audio widget: with DAB playing, and then Bluetooth music, check whether a media
 notification appears, and whether the steering wheel buttons work in those apps. A notification suggests
 that the app has a media session the launcher can show and control.
+
+## 8. Cameras
+The reversing camera is wired to the head unit. The dash camera is a FitCamX with its own Wi-Fi.
+Do not write down the camera's Wi-Fi name, password or serial number here.
+
+| Check | Result |
+|---|---|
+| Reverse gear with the launcher in front: the camera picture appears at once | |
+| Reverse gear with the radio screen, Google Maps and the app list in front | |
+| Out of reverse: back where you were, and the radio kept playing | |
+| The XTRONS has a camera app or a setting to view the reversing camera without reversing (name it) | |
+| How the head unit gets online in the car: phone hotspot over Wi-Fi, or a SIM card | |
+| FitCamX model and app name, as shown on the box or in the app | |
+| The FitCamX app on the phone: live view, clip list and downloads work | |
+| The head unit can join the FitCamX Wi-Fi in Android settings, and what happens to the internet | |

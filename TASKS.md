@@ -110,6 +110,21 @@ Guidance only: the driver's own reading of the signs always comes first.
   new signs missing from NVDB, GPS lag
 - [ ] Hardware test: GPS quality for apps on the XTRONS (new section in HARDWARE_TESTS.md)
 
+## Proposed: cameras (from Rune 2026-12-22, not scheduled)
+Reversing camera, wired to the head unit:
+- [ ] Nothing to build if the XTRONS shows it by itself on reverse gear, over any app. Check that the
+  launcher never hides or delays it, and that the radio and directions carry on (HARDWARE_TESTS.md section 8)
+- [ ] Only if the firmware offers a camera app or intent: a button for viewing the camera without reversing
+
+Dash camera, FitCamX (model to be confirmed by Rune):
+- [ ] Find out how its Wi-Fi app talks to it. Nothing is published; many such cameras offer RTSP live
+  video and HTTP commands on their own Wi-Fi network. Check with Rune's camera before building
+- [ ] The head unit has one Wi-Fi radio: joining the camera's network may cut the internet from a phone
+  hotspot (radio, map). Check how the XTRONS gets online first
+- [ ] Dash camera widget: recording status, and a button that saves the last clip (if the camera allows)
+- [ ] Live view and the list of clips on a full screen, only while parked
+- [ ] Copying clips to the head unit or phone, also only while parked
+
 ## Milestones 5-7
 Not started. One check is brought forward from Milestone 7: whether the XTRONS firmware
 allows a third-party home app.
