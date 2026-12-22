@@ -215,6 +215,7 @@ fun LauncherApp(
                     radio = radio,
                     onPlay = radioViewModel::play,
                     onSetFavorite = radioViewModel::setFavorite,
+                    onMoveFavorite = radioViewModel::moveFavorite,
                     onClose = goHome,
                 )
                 pages == null -> Unit

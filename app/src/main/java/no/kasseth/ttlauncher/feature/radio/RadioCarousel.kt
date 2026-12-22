@@ -16,8 +16,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,16 +92,47 @@ fun RadioCarousel(
         position.animateTo((from + delta).toFloat(), spring(stiffness = Spring.StiffnessMediumLow))
     }
     val glow = MaterialTheme.colorScheme.primary
+    // How far a swipe has moved the row, in steps, until the finger lifts.
+    val swipe = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val stepPx = with(LocalDensity.current) { Step.toPx() }
+    val latestStations by rememberUpdatedState(stations)
+    val latestCurrent by rememberUpdatedState(current)
+    val latestOnPlay by rememberUpdatedState(onPlay)
 
-    BoxWithConstraints(modifier.clipToBounds()) {
+    BoxWithConstraints(
+        modifier.clipToBounds().pointerInput(count) {
+            if (count == 0) return@pointerInput
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { change, dx ->
+                    change.consume()
+                    scope.launch { swipe.snapTo(swipe.value - dx / stepPx) }
+                },
+                onDragEnd = {
+                    // Settle on the nearest station and play it; the row then stays there.
+                    scope.launch {
+                        val landed = position.value + swipe.value
+                        position.snapTo(landed)
+                        swipe.snapTo(0f)
+                        val target = landed.roundToInt()
+                        val station = latestStations[Math.floorMod(target, count)]
+                        if (station.id != latestCurrent?.id) latestOnPlay(station)
+                        position.animateTo(target.toFloat(), spring(stiffness = Spring.StiffnessMediumLow))
+                    }
+                },
+                onDragCancel = { scope.launch { swipe.animateTo(0f) } },
+            )
+        },
+    ) {
         val centreX = maxWidth * CentreAt
         val centreY = maxHeight * 0.64f
         Floor(centreX, centreY + CurrentSize / 2, glow)
+        val shown = position.value + swipe.value
 
         for (i in stations.indices) {
             val station = stations[i]
             // Distance from the middle in steps, wrapped so the row has no ends.
-            val d = wrap(i - position.value, count)
+            val d = wrap(i - shown, count)
             val a = abs(d)
             if (a > count / 2f || a > 7f) continue
             val size = sizeAt(a)

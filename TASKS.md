@@ -71,7 +71,10 @@ especially sections 6 and 7 of HARDWARE_TESTS.md.
   station between its neighbours, what is on, numbered favourites, All stations, Play/Stop and Close
 - [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next
 - [x] MBUX-style bars, Home tab, long press to add or remove a favourite, Settings to remove favourites
-- [ ] Later: reorder favourites in Settings; swipe the carousel
+- [x] Reorder favourites in Settings with up and down buttons; swipe the carousel (2026-12-22)
+- [ ] Once seen on the emulator: P4 was a favourite again after being removed. Not reproduced: removing it
+  again survived a restart. Watch for it
+- [ ] Instrumented test for `ProfileDao.orderFavorites` (written code only checked on the emulator)
 - [x] Programme pictures from NRK: seen on the emulator for mP3 (2026-12-22)
 - [ ] Instrumented tests not run for the radio screen: they erase the emulator's data. Run them when that
   is acceptable

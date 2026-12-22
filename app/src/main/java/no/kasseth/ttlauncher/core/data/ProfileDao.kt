@@ -59,6 +59,19 @@ abstract class ProfileDao {
     @Query("SELECT * FROM radio_favorites WHERE profileId = :profileId")
     protected abstract suspend fun favoritesOf(profileId: String): List<RadioFavoriteEntity>
 
+    @Query("UPDATE radio_favorites SET position = :position WHERE profileId = :profileId AND stationId = :stationId")
+    protected abstract suspend fun setFavoritePosition(profileId: String, stationId: String, position: Int)
+
+    /**
+     * Puts the profile's favourites in the order of [stationIds]. Ids that are not favourites are ignored;
+     * favourites missing from the list keep their order after the others.
+     */
+    @Transaction
+    open suspend fun orderFavorites(profileId: String, stationIds: List<String>) {
+        val rest = favoritesOf(profileId).sortedBy { it.position }.map { it.stationId }.filterNot { it in stationIds }
+        (stationIds.distinct() + rest).forEachIndexed { i, id -> setFavoritePosition(profileId, id, i) }
+    }
+
     /** Also deletes the profile's pages, widgets, phone links and favourites. */
     @Query("DELETE FROM profiles WHERE id = :id AND isGuest = 0")
     abstract suspend fun delete(id: String)

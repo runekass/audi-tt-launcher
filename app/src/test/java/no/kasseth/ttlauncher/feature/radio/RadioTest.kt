@@ -4,6 +4,7 @@ import androidx.media3.common.MediaMetadata
 import java.io.File
 import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.core.model.moved
 import no.kasseth.ttlauncher.core.model.parseStreamTitle
 import no.kasseth.ttlauncher.core.model.radioQueue
 import org.junit.Assert.assertEquals
@@ -55,6 +56,16 @@ class RadioTest {
         assertNull(nowPlaying(title("b"), b))
         assertNull(nowPlaying(title("  "), b))
         assertNull(nowPlaying(title(null), b))
+    }
+
+    @Test
+    fun movingStopsAtTheEnds() {
+        val ids = listOf("a", "b", "c")
+        assertEquals(listOf("b", "a", "c"), moved(ids, "b", -1))
+        assertEquals(listOf("a", "c", "b"), moved(ids, "b", 1))
+        assertEquals(ids, moved(ids, "a", -1))
+        assertEquals(ids, moved(ids, "c", 5))
+        assertEquals(ids, moved(ids, "gone", 1))
     }
 
     @Test

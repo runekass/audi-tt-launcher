@@ -213,7 +213,10 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   name only, the tool bar as icons (Play or Stop, Settings). There is no All stations button (Rune,
   2026-12-22).
 - A long press on the station in the middle adds it to the favourites, or removes it if it is one; a short
-  message says which. Settings lists the favourites, each with a Remove button.
+  message says which. Settings lists the favourites, each with Up, Down and Remove buttons. Buttons rather
+  than dragging, which is hard to hit in a moving car.
+- The carousel can be swiped. It follows the finger and, when let go, settles on the nearest station and
+  plays it, so a swipe past several stations does not start each of them.
 - The home widget is the short version: logo, station, one line of what is on, and the three buttons.
   A tap elsewhere on it opens the radio screen.
 

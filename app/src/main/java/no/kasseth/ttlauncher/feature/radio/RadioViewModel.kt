@@ -26,6 +26,7 @@ import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.core.model.moved
 import no.kasseth.ttlauncher.core.model.parseStreamTitle
 import no.kasseth.ttlauncher.core.model.radioQueue
 
@@ -140,6 +141,13 @@ class RadioViewModel(
 
     fun setFavorite(station: RadioStation, favorite: Boolean) =
         save { profileId -> repository.setRadioFavorite(profileId, station.id, favorite) }
+
+    /** Moves the favourite [offset] places: -1 is one up, towards number 1. */
+    fun moveFavorite(station: RadioStation, offset: Int) {
+        val current = uiState.value.favorites
+        val order = moved(current, station.id, offset)
+        if (order != current) save { profileId -> repository.orderRadioFavorites(profileId, order) }
+    }
 
     private fun save(change: suspend (profileId: String) -> Unit) {
         val profileId = activeId.value ?: return

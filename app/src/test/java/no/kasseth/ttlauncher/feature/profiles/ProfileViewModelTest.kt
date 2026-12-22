@@ -46,6 +46,7 @@ class ProfileViewModelTest {
         override suspend fun unlinkPhone(profileId: String, phoneId: String) { unlinked += phoneId }
         override suspend fun setRadioFavorite(profileId: String, stationId: String, favorite: Boolean) = Unit
         override suspend fun setLastStation(profileId: String, stationId: String) = Unit
+        override suspend fun orderRadioFavorites(profileId: String, stationIds: List<String>) = Unit
     }
 
     private class FakeSettings(mode: StartupMode, last: String?) : SettingsRepository {

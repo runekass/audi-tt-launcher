@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -74,6 +75,7 @@ fun RadioScreen(
     radio: RadioHandle,
     onPlay: (RadioStation) -> Unit,
     onSetFavorite: (RadioStation, Boolean) -> Unit,
+    onMoveFavorite: (RadioStation, Int) -> Unit,
     onClose: () -> Unit,
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -109,7 +111,7 @@ fun RadioScreen(
             )
         }
         if (showSettings) {
-            FavouriteSettings(state, onRemove = ::toggleFavorite, modifier = Modifier.weight(1f))
+            FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Bar {
                     Segment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
@@ -185,9 +187,15 @@ private fun Divider() {
 }
 
 @Composable
-private fun Segment(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+private fun Segment(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
+) {
     Box(
-        modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+        modifier.fillMaxHeight().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -199,8 +207,9 @@ private fun ToolButton(
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier.width(ToolWidth),
+    enabled: Boolean = true,
 ) {
-    Segment(onClick, modifier) {
+    Segment(onClick, modifier, enabled) {
         Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(32.dp))
     }
 }
@@ -366,9 +375,17 @@ private fun Favourites(state: RadioUiState, onPlay: (RadioStation) -> Unit) {
     }
 }
 
-/** The favourites in order, each with a button that removes it. */
+/**
+ * The favourites in order, each with buttons that move it up or down and one that removes it. Buttons
+ * rather than dragging, which is hard to hit in a moving car.
+ */
 @Composable
-private fun FavouriteSettings(state: RadioUiState, onRemove: (RadioStation) -> Unit, modifier: Modifier) {
+private fun FavouriteSettings(
+    state: RadioUiState,
+    onRemove: (RadioStation) -> Unit,
+    onMove: (RadioStation, Int) -> Unit,
+    modifier: Modifier,
+) {
     val favorites = state.favorites.mapNotNull { id -> state.stations.find { it.id == id } }
     LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
         item {
@@ -391,6 +408,22 @@ private fun FavouriteSettings(state: RadioUiState, onRemove: (RadioStation) -> U
                     Text("${i + 1}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(station.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                Divider()
+                ToolButton(
+                    R.drawable.ic_arrow_up,
+                    stringResource(R.string.radio_favorite_up, station.name),
+                    onClick = { onMove(station, -1) },
+                    modifier = Modifier.width(ToolWidth).alpha(if (i > 0) 1f else 0.3f),
+                    enabled = i > 0,
+                )
+                Divider()
+                ToolButton(
+                    R.drawable.ic_arrow_down,
+                    stringResource(R.string.radio_favorite_down, station.name),
+                    onClick = { onMove(station, 1) },
+                    modifier = Modifier.width(ToolWidth).alpha(if (i < favorites.lastIndex) 1f else 0.3f),
+                    enabled = i < favorites.lastIndex,
+                )
                 Divider()
                 ToolButton(
                     R.drawable.ic_close,

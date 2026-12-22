@@ -66,6 +66,10 @@ class RadioViewModelTest {
         override suspend fun setLastStation(profileId: String, stationId: String) {
             lastStations += profileId to stationId
         }
+        val orders = mutableListOf<Pair<String, List<String>>>()
+        override suspend fun orderRadioFavorites(profileId: String, stationIds: List<String>) {
+            orders += profileId to stationIds
+        }
     }
 
     private val controls = FakeControls()
@@ -171,6 +175,16 @@ class RadioViewModelTest {
         advanceTimeBy(60_000)
         assertEquals(listOf("p3", "p3"), asked)
         assertNull(model.uiState.value.nowPlaying)
+    }
+
+    @Test
+    fun movingAFavouriteSavesTheNewOrderButNotAMoveOffTheEnd() = runTest {
+        profiles.value = listOf(Profile("anna", "Anna", radioFavorites = listOf("c", "a", "b")))
+        val repository = FakeProfiles()
+        val model = viewModel(repository)
+        model.moveFavorite(b, -1)
+        model.moveFavorite(c, -1)
+        assertEquals(listOf("anna" to listOf("c", "b", "a")), repository.orders)
     }
 
     @Test
