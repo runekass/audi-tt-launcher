@@ -53,6 +53,9 @@ private val MaxButton = 72.dp
 /** Room the station name needs beside the buttons in a one-row widget. */
 private val NameWidth = 120.dp
 
+private val MinLogo = 56.dp
+private val MaxLogo = 140.dp
+
 @Composable
 fun RadioWidget() {
     val radio = LocalRadio.current
@@ -67,12 +70,17 @@ fun RadioWidget() {
         } else {
             fitted.coerceIn(MinButton, MaxButton)
         }
+        val station = state.station
         if (compact) {
+            // The logo only when it leaves room for all three buttons.
+            val logo = minOf(maxHeight, MaxLogo)
+            val showLogo = station != null && (fitted - (logo + ButtonGap) / 3) >= MinButton
             Row(
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (showLogo) StationLogo(station, Modifier.size(logo))
                 Column(Modifier.weight(1f)) {
                     StatusLine(state)
                     StationName(state, maxFontSize = 28.sp)
@@ -80,18 +88,26 @@ fun RadioWidget() {
                 if (radio != null) Controls(radio, allButtons, buttonSize)
             }
         } else {
+            val logo = minOf(maxHeight - buttonSize - 48.dp, maxWidth / 3, MaxLogo)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusLine(state)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    StationName(state, maxFontSize = 48.sp)
-                    state.nowPlaying?.let {
-                        Text(
-                            it.oneLine,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (station != null && logo >= MinLogo) StationLogo(station, Modifier.size(logo))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                        StationName(state, maxFontSize = 48.sp)
+                        state.nowPlaying?.let {
+                            Text(
+                                it.oneLine,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 if (radio != null) {

@@ -10,6 +10,7 @@
 | compileSdk / targetSdk / minSdk | 37.2 / 37 / 29 |
 | JDK | 25 (bundled with Android Studio) |
 | Media3 (added 2026-12-22) | 1.11.2 |
+| Coil (added 2026-12-22) | 3.7.0 |
 
 - compileSdk is 37.2 because the current Compose release requires at least 37.1.
 - Kotlin 2.4.21 was chosen over the brand-new 2.5.0 as the more settled release.
@@ -192,7 +193,18 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
 - Sources (2026-12-22): NRK's channel logos at static.nrk.no (P1 Trøndelag uses P1's), Bauer's brand pages
   for NRJ, Radio Norge and Radio Rock, and p4.no's site icon for P4. That icon is P4-gruppen's general
   mark rather than a P4 logo. No logo was found for P5 Hits, which shows its name.
+- NRK's file named for P3 showed "P13", a channel NRK closed in 2025, so P3 shows its name for now.
 - NRK's logos are the light variant, with white text, made for the dark themes.
+- Images are loaded with Coil 3.7.0 (with its OkHttp and SVG parts), which also caches them on disk.
+
+## 2026-12-22: radio screen modelled on MBUX
+- Laid out like the MBUX radio in the owner's photo IMG_1821 (kept outside the repository, because it shows
+  other people's names): sources at the top, Previous and Next on the left, the station large between its
+  neighbours in the queue, what is on beside it, numbered favourites, and a bottom bar.
+- Sources has only Internet radio until DAB, Bluetooth and Spotify are added.
+- All stations is the station list with stars, shown in the same screen; Back returns to the radio.
+- The home widget is the short version: logo, station, one line of what is on, and the three buttons.
+  A tap elsewhere on it opens the radio screen.
 
 ## Open: what counts as a startup
 A startup is currently each time the launcher itself starts. If the head unit sleeps rather than

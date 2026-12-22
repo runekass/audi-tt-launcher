@@ -62,10 +62,16 @@ especially sections 6 and 7 of HARDWARE_TESTS.md.
   and NRJ send one; NRK Nyheter, Radio Norge and Radio Rock send none (checked 2026-12-22). Unit tested;
   not yet seen in the app
 - [x] Programme, song and picture for NRK channels from NRK's undocumented `psapi.nrk.no`, asked every
-  30 seconds while an NRK station plays. Unit tested; not yet seen in the app. Nyheter and P1 Trøndelag's
-  own channel id answer with nothing, so P1 Trøndelag asks for `p1_trondelag`
-- [ ] Station logos
-- [ ] Full radio screen modelled on MBUX (photo IMG_1821, kept outside the repository)
+  30 seconds while an NRK station plays. Seen on the emulator for P3 and P1 Trøndelag (2026-12-22).
+  Nyheter and P1 Trøndelag's own channel id answer with nothing, so P1 Trøndelag asks for `p1_trondelag`
+- [x] Station logos: online, then the bundled copy, then the name. Seen on the emulator (2026-12-22)
+- [ ] Logos for NRK P3 (NRK's file shows the closed P13) and P5 Hits; both show their names for now
+- [x] Full radio screen modelled on MBUX (photo IMG_1821, kept outside the repository): sources, the
+  station between its neighbours, what is on, numbered favourites, All stations, Play/Stop and Close
+- [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next
+- [ ] Programme pictures from NRK are shown when NRK sends one; none was sent during the emulator check
+- [ ] Instrumented tests not run for the radio screen: they erase the emulator's data. Run them when that
+  is acceptable
 - [ ] On the XTRONS: playback, steering wheel buttons, calls and navigation prompts (HARDWARE_TESTS.md section 7)
 - [ ] Audio widget with sources: internet radio, DAB, Bluetooth, Spotify. DAB, Bluetooth and Spotify
   through their apps' media sessions: show what is playing and offer Previous and Next, or open the app

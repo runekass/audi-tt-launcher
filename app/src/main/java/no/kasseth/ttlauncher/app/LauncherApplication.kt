@@ -9,6 +9,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.svg.SvgDecoder
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.data.AllMigrations
 import no.kasseth.ttlauncher.core.data.DataStoreSettingsRepository
@@ -26,7 +30,13 @@ import no.kasseth.ttlauncher.feature.profiles.SimulatedPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.UnavailablePhoneSource
 
 /** Holds the objects that live as long as the app. */
-class LauncherApplication : Application() {
+class LauncherApplication : Application(), SingletonImageLoader.Factory {
+    /** Station logos and programme pictures. NRK's logos are SVG. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(SvgDecoder.Factory()) }
+            .build()
+
     val database: LauncherDatabase by lazy {
         Room.databaseBuilder(this, LauncherDatabase::class.java, LauncherDatabase.FILE_NAME)
             .addMigrations(*AllMigrations)

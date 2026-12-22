@@ -12,20 +12,21 @@ object StationCatalog {
     private const val NRK_LOGO = "https://static.nrk.no/radio/dist/images/channel-logos/nrk-logo-nrk-"
     private const val BAUER_LOGO = "https://media.bauerradio.com/image/upload/c_crop,g_custom/"
 
-    private fun nrk(id: String, name: String, stream: String, logo: String, channel: String) = RadioStation(
+    private fun nrk(id: String, name: String, stream: String, logo: String?, channel: String) = RadioStation(
         id = id,
         name = name,
         streamUrl = "$NRK/$stream",
-        logoUrl = "$NRK_LOGO$logo--stacked-color-light.svg",
-        logoAsset = "nrk-$logo.svg",
+        logoUrl = logo?.let { "$NRK_LOGO$it--stacked-color-light.svg" },
+        logoAsset = logo?.let { "nrk-$it.svg" },
         nrkChannel = channel,
     )
 
-    // NRK has no logo for P1 Trøndelag, so it uses P1's.
+    // NRK has no logo for P1 Trøndelag, so it uses P1's. NRK's file for P3 showed the closed P13 on
+    // 2026-12-22, so P3 shows its name until a right one is found.
     val stations: List<RadioStation> = listOf(
         nrk("nrk-p1-trondelag", "NRK P1 Trøndelag", "p1_dk5", "p1", "p1_trondelag"),
         nrk("nrk-p2", "NRK P2", "p2", "p2", "p2"),
-        nrk("nrk-p3", "NRK P3", "p3", "p3", "p3"),
+        nrk("nrk-p3", "NRK P3", "p3", null, "p3"),
         nrk("nrk-mp3", "NRK mP3", "mp3", "mp3", "mp3"),
         nrk("nrk-nyheter", "NRK Nyheter", "nyheter", "nyheter", "nyheter"),
         nrk("nrk-klassisk", "NRK Klassisk", "klassisk", "klassisk", "klassisk"),

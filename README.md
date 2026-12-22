@@ -43,6 +43,7 @@ before making it the home app; it includes the way back to the original launcher
 | Clock widget | Working |
 | App shortcut widget: choose any installed app and open it | Working |
 | Internet radio: 12 Norwegian stations, widget, station list, favourites per profile | Working on the emulator; not yet tried in the car |
+| Radio screen modelled on MBUX, station logos, programme and song (NRK's guide for NRK channels) | Working on the emulator; not yet tried in the car |
 | Selectable as home app | Working on the emulator; not confirmed on the head unit |
 | Widget editor: add, move, resize, remove, undo, save, cancel | Working; asks whether you are parked |
 | Profiles with their own pages; startup modes Always ask and Last active | Working |

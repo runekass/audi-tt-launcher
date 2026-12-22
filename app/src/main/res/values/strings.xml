@@ -153,4 +153,8 @@
     <string name="radio_favorites_hint">When a favourite is playing, Next and Previous move between favourites.</string>
     <string name="radio_favorites">Favourites</string>
     <string name="radio_all_stations">All stations</string>
+    <string name="radio_back">Back to radio</string>
+    <string name="radio_no_favorites">No favourites yet. Add them under All stations.</string>
+    <string name="radio_favorite_number">Favourite %1$d, %2$s</string>
+    <string name="radio_programme_picture">Picture for what is on</string>
 </resources>
