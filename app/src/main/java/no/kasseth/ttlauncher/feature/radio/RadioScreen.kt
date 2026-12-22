@@ -1,11 +1,16 @@
 package no.kasseth.ttlauncher.feature.radio
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,52 +19,55 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.RadioStation
-import no.kasseth.ttlauncher.feature.home.LauncherButton
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
-import no.kasseth.ttlauncher.ui.theme.Tile
 
 private val Gap = 12.dp
 private val StepButton = 72.dp
-private val Picture = 96.dp
-private val FavouriteHeight = 80.dp
-private val FavouriteWidth = 232.dp
+private val BarHeight = 56.dp
+private val FavouriteWidth = 200.dp
+private val ToolWidth = 120.dp
+
+/** How long a short message, such as "added to favourites", stays. */
+private val MessageTime = 2.5.seconds
 
 /**
- * The radio, laid out like the MBUX radio: sources at the top, the station with its neighbours and what is on,
- * numbered favourites, and All stations, Play or Stop, and Close at the bottom.
- * All stations shows every station, where favourites are chosen.
+ * The radio, laid out like the MBUX radio: Home and the sources at the top, Previous and Next beside a
+ * carousel of every station with what is on above it, a bar of numbered favourites, and a tool bar.
+ * A long press on the station in the middle adds it to the favourites or removes it. Settings lists the
+ * favourites, where they can be removed.
  */
 @Composable
 fun RadioScreen(
@@ -68,68 +76,158 @@ fun RadioScreen(
     onSetFavorite: (RadioStation, Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
-    var showAll by rememberSaveable { mutableStateOf(false) }
-    BackHandler { if (showAll) showAll = false else onClose() }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(message) {
+        if (message != null) {
+            delay(MessageTime)
+            message = null
+        }
+    }
+    BackHandler { if (showSettings) showSettings = false else onClose() }
+    val resources = LocalResources.current
+    val state = radio.state
+
+    fun toggleFavorite(station: RadioStation) {
+        val favorite = station.id in state.favorites
+        onSetFavorite(station, !favorite)
+        message = resources.getString(
+            if (favorite) R.string.radio_favorite_removed else R.string.radio_favorite_added,
+            station.name,
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(Gap),
     ) {
-        if (showAll) {
-            StationList(radio.state, onPlay, onSetFavorite, Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                LauncherButton(stringResource(R.string.radio_back), { showAll = false }, Modifier.weight(1f))
-                PlayOrStop(radio, Modifier.weight(1f))
-                LauncherButton(stringResource(R.string.apps_close), onClose, Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().height(BarHeight)) {
+            HomeButton(onClose, Modifier.align(Alignment.CenterStart))
+            Sources(
+                if (showSettings) stringResource(R.string.radio_settings) else stringResource(R.string.radio_title),
+                Modifier.align(Alignment.Center),
+            )
+        }
+        if (showSettings) {
+            FavouriteSettings(state, onRemove = ::toggleFavorite, modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Bar {
+                    Segment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
+                        Text(stringResource(R.string.radio_back), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
             }
         } else {
-            Sources()
-            NowOn(radio, onPlay, Modifier.weight(1f))
-            Favourites(radio.state, onPlay)
-            Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                LauncherButton(stringResource(R.string.radio_all_stations), { showAll = true }, Modifier.weight(1f))
-                PlayOrStop(radio, Modifier.weight(1f))
-                LauncherButton(stringResource(R.string.apps_close), onClose, Modifier.weight(1f))
+            Box(Modifier.weight(1f)) {
+                NowOn(radio, onPlay, ::toggleFavorite, Modifier.fillMaxSize())
+                message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
+            }
+            Favourites(state, onPlay)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Bar {
+                    val playing = state.status != RadioStatus.STOPPED
+                    ToolButton(
+                        if (playing) R.drawable.ic_radio_stop else R.drawable.ic_radio_play,
+                        stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
+                        radio.onPlayOrStop,
+                    )
+                    Divider()
+                    ToolButton(R.drawable.ic_settings, stringResource(R.string.radio_settings), { showSettings = true })
+                }
             }
         }
+    }
+}
+
+/** The tab in the top left corner, like MBUX's, that goes back to the home screen. */
+@Composable
+private fun HomeButton(onClick: () -> Unit, modifier: Modifier) {
+    Bar(modifier) {
+        ToolButton(R.drawable.ic_home, stringResource(R.string.radio_home), onClick, Modifier.width(88.dp))
     }
 }
 
 /** Only internet radio for now; DAB, Bluetooth and Spotify are to come. */
 @Composable
-private fun Sources() {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Column(
-            Modifier.semantics { selected = true },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                stringResource(R.string.radio_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontFamily = LocalSkin.current.font,
-            )
-            Box(Modifier.width(48.dp).height(3.dp).background(MaterialTheme.colorScheme.primary))
-        }
+private fun Sources(title: String, modifier: Modifier) {
+    Column(
+        modifier.semantics { selected = true },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontFamily = LocalSkin.current.font,
+        )
+        Box(Modifier.width(48.dp).height(3.dp).background(MaterialTheme.colorScheme.primary))
+    }
+}
+
+/** A row of buttons in one frame, divided by thin lines, like the bars in MBUX. */
+@Composable
+private fun Bar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val skin = LocalSkin.current
+    Row(
+        modifier.height(BarHeight)
+            .clip(skin.shape)
+            .background(skin.tile, skin.shape)
+            .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), skin.shape),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun Divider() {
+    Box(Modifier.width(1.dp).fillMaxHeight(0.6f).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)))
+}
+
+@Composable
+private fun Segment(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    Box(
+        modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+@Composable
+private fun ToolButton(
+    @DrawableRes icon: Int,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.width(ToolWidth),
+) {
+    Segment(onClick, modifier) {
+        Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(32.dp))
     }
 }
 
 @Composable
-private fun PlayOrStop(radio: RadioHandle, modifier: Modifier) {
-    val playing = radio.state.status != RadioStatus.STOPPED
-    LauncherButton(
-        stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
-        radio.onPlayOrStop,
-        modifier,
+private fun Message(text: String, modifier: Modifier) {
+    Text(
+        text,
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.inverseSurface, LocalSkin.current.shape)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.inverseOnSurface,
     )
 }
 
-/** Previous and Next, the station between its neighbours in the queue, and what is on. */
+/** Previous and Next, the carousel of every station, and what is on above it. */
 @Composable
-private fun NowOn(radio: RadioHandle, onPlay: (RadioStation) -> Unit, modifier: Modifier) {
+private fun NowOn(
+    radio: RadioHandle,
+    onPlay: (RadioStation) -> Unit,
+    onToggleFavorite: (RadioStation) -> Unit,
+    modifier: Modifier,
+) {
     val state = radio.state
     val station = state.station
-    // The carousel always runs through every station; the favourites have their own row below.
+    // The carousel always runs through every station; the favourites have their own bar below.
     val all = state.stations
     val index = all.indexOfFirst { it.id == station?.id }
     // With two stations, the other one is shown once, as the next.
@@ -139,20 +237,29 @@ private fun NowOn(radio: RadioHandle, onPlay: (RadioStation) -> Unit, modifier: 
     }
     // The arrows move the carousel, so they play the neighbour shown. With no station yet, they start one.
     fun step(offset: Int) = neighbour(offset)?.let(onPlay) ?: if (offset < 0) radio.onPrevious() else radio.onNext()
+    val addLabel = stringResource(R.string.radio_favorite_add, station?.name.orEmpty())
+    val removeLabel = stringResource(R.string.radio_favorite_remove, station?.name.orEmpty())
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(top = 64.dp), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        Column(Modifier.padding(top = 96.dp), verticalArrangement = Arrangement.spacedBy(Gap)) {
             RoundButton(R.drawable.ic_radio_previous, stringResource(R.string.radio_previous), StepButton) { step(-1) }
             RoundButton(R.drawable.ic_radio_next, stringResource(R.string.radio_next), StepButton) { step(1) }
         }
-        RadioCarousel(all, station, onPlay, Modifier.weight(1f).fillMaxHeight()) {
+        RadioCarousel(
+            stations = all,
+            current = station,
+            onPlay = onPlay,
+            onLongPress = onToggleFavorite,
+            longPressLabel = { if (it.id in state.favorites) removeLabel else addLabel },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        ) {
             // Above the logos on the right, which are dimmed behind it, like the MBUX radio.
-            Row(
-                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.6f)
+            Column(
+                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.62f)
                     .background(
                         Brush.verticalGradient(
                             0f to MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
@@ -161,35 +268,25 @@ private fun NowOn(radio: RadioHandle, onPlay: (RadioStation) -> Unit, modifier: 
                         ),
                     )
                     .padding(start = 16.dp, end = 8.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(Gap),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    statusText(state.status)?.let {
-                        Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                    }
-                    Text(
-                        station?.name ?: stringResource(R.string.radio_choose),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontFamily = LocalSkin.current.font,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    state.nowPlaying?.let { Programme(it) }
+                statusText(state.status)?.let {
+                    Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 }
-                state.nowPlaying?.imageUrl?.let {
-                    AsyncImage(
-                        model = it,
-                        contentDescription = stringResource(R.string.radio_programme_picture),
-                        modifier = Modifier.size(Picture).clip(LocalSkin.current.shape),
-                        contentScale = ContentScale.Crop,
-                    )
-                }
+                Text(
+                    station?.name ?: stringResource(R.string.radio_choose),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontFamily = LocalSkin.current.font,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                state.nowPlaying?.let { Programme(it) }
             }
         }
     }
 }
 
-/** Programme, then song and artist, one line each so the logos below stay in view. */
+/** Programme, then song and artist; the song may take two lines. */
 @Composable
 private fun Programme(now: NowPlaying) {
     now.programme?.let {
@@ -202,7 +299,7 @@ private fun Programme(now: NowPlaying) {
         )
     }
     now.title?.let {
-        Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     now.artist?.let {
         Text(
@@ -215,137 +312,92 @@ private fun Programme(now: NowPlaying) {
     }
 }
 
-/** The favourites, numbered like preset buttons. */
+/** The favourites in one bar, numbered like preset buttons. The one playing is in the accent colour. */
 @Composable
 private fun Favourites(state: RadioUiState, onPlay: (RadioStation) -> Unit) {
     val favorites = state.favorites.mapNotNull { id -> state.stations.find { it.id == id } }
     val playingId = state.station?.id.takeIf { state.status != RadioStatus.STOPPED }
-    if (favorites.isEmpty()) {
-        Box(Modifier.fillMaxWidth().height(FavouriteHeight), contentAlignment = Alignment.CenterStart) {
+    Bar(Modifier.fillMaxWidth()) {
+        if (favorites.isEmpty()) {
             Text(
                 stringResource(R.string.radio_no_favorites),
-                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            return@Bar
         }
-        return
-    }
-    LazyRow(Modifier.fillMaxWidth().height(FavouriteHeight), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        itemsIndexed(favorites, key = { _, it -> it.id }) { i, station ->
-            val description = stringResource(R.string.radio_favorite_number, i + 1, station.name)
-            Tile(
-                onClick = { onPlay(station) },
-                modifier = Modifier.width(FavouriteWidth).fillMaxHeight()
-                    .clearAndSetSemantics {
-                        contentDescription = description
-                        selected = station.id == playingId
-                    },
-                highlighted = station.id == playingId,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${i + 1}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    StationLogo(station, Modifier.size(56.dp))
-                    Text(
-                        station.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        LazyRow(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            itemsIndexed(favorites, key = { _, it -> it.id }) { i, station ->
+                val playing = station.id == playingId
+                val description = stringResource(R.string.radio_favorite_number, i + 1, station.name)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (i > 0) Divider()
+                    Segment(
+                        onClick = { onPlay(station) },
+                        modifier = Modifier.width(FavouriteWidth).semantics(mergeDescendants = true) {
+                            contentDescription = description
+                            selected = playing
+                        },
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${i + 1}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                station.name,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = if (playing) FontWeight.SemiBold else null,
+                                color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** Every station, favourites first. A tap plays a station; the star adds or removes a favourite. */
+/** The favourites in order, each with a button that removes it. */
 @Composable
-private fun StationList(
-    state: RadioUiState,
-    onPlay: (RadioStation) -> Unit,
-    onSetFavorite: (RadioStation, Boolean) -> Unit,
-    modifier: Modifier,
-) {
+private fun FavouriteSettings(state: RadioUiState, onRemove: (RadioStation) -> Unit, modifier: Modifier) {
     val favorites = state.favorites.mapNotNull { id -> state.stations.find { it.id == id } }
-    val others = state.stations - favorites.toSet()
-    val playingId = state.station?.id.takeIf { state.status != RadioStatus.STOPPED }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 300.dp),
-        modifier = modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(Gap),
-        verticalArrangement = Arrangement.spacedBy(Gap),
-    ) {
-        if (favorites.isNotEmpty()) {
-            header(R.string.radio_favorites, hint = R.string.radio_favorites_hint)
-            items(favorites, key = { "favorite-${it.id}" }) { station ->
-                StationTile(station, playing = station.id == playingId, favorite = true, onPlay, onSetFavorite)
-            }
-            header(R.string.radio_all_stations)
-        }
-        items(others, key = { it.id }) { station ->
-            StationTile(station, playing = station.id == playingId, favorite = false, onPlay, onSetFavorite)
-        }
-    }
-}
-
-private fun LazyGridScope.header(title: Int, hint: Int? = null) {
-    item(span = { GridItemSpan(maxLineSpan) }, key = "header-$title") {
-        Column {
-            Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
-            if (hint != null) {
+    LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        item {
+            Column {
+                Text(stringResource(R.string.radio_favorites), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    stringResource(hint),
+                    stringResource(if (favorites.isEmpty()) R.string.radio_no_favorites else R.string.radio_favorites_hint),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun StationTile(
-    station: RadioStation,
-    playing: Boolean,
-    favorite: Boolean,
-    onPlay: (RadioStation) -> Unit,
-    onSetFavorite: (RadioStation, Boolean) -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Tile(
-            onClick = { onPlay(station) },
-            modifier = Modifier.weight(1f).height(88.dp).semantics { selected = playing },
-            highlighted = playing,
-        ) {
-            Row(
-                Modifier.padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(Gap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StationLogo(station, Modifier.size(64.dp))
-                Text(
-                    station.name,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        itemsIndexed(favorites, key = { _, it -> it.id }) { i, station ->
+            Bar(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.weight(1f).padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${i + 1}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(station.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Divider()
+                ToolButton(
+                    R.drawable.ic_close,
+                    stringResource(R.string.radio_favorite_remove, station.name),
+                    onClick = { onRemove(station) },
                 )
             }
         }
-        RoundButton(
-            if (favorite) R.drawable.ic_star else R.drawable.ic_star_outline,
-            stringResource(
-                if (favorite) R.string.radio_favorite_remove else R.string.radio_favorite_add,
-                station.name,
-            ),
-            size = 88.dp,
-            onClick = { onSetFavorite(station, !favorite) },
-        )
     }
 }

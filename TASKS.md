@@ -70,6 +70,8 @@ especially sections 6 and 7 of HARDWARE_TESTS.md.
 - [x] Full radio screen modelled on MBUX (photo IMG_1821, kept outside the repository): sources, the
   station between its neighbours, what is on, numbered favourites, All stations, Play/Stop and Close
 - [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next
+- [x] MBUX-style bars, Home tab, long press to add or remove a favourite, Settings to remove favourites
+- [ ] Later: reorder favourites in Settings; swipe the carousel
 - [x] Programme pictures from NRK: seen on the emulator for mP3 (2026-12-22)
 - [ ] Instrumented tests not run for the radio screen: they erase the emulator's data. Run them when that
   is acceptable

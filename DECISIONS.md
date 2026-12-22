@@ -200,16 +200,20 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
 
 ## 2026-12-22: radio screen modelled on MBUX
 - Laid out like the MBUX radio in the owner's photo IMG_1821 (kept outside the repository, because it shows
-  other people's names): sources at the top, Previous and Next on the left, the station large between its
-  neighbours in the queue, what is on beside it, numbered favourites, and a bottom bar.
+  other people's names): a Home tab in the top left corner, sources at the top, Previous and Next on the
+  left, a carousel of logos with what is on above it, a bar of numbered favourites, and a tool bar.
 - Sources has only Internet radio until DAB, Bluetooth and Spotify are added.
 - The carousel is a curved row of logos on a lit floor with faint reflections, the playing one large and
-  lit, about nine in view, sliding when the station changes. What is on sits above its right side, where
-  the logos are dimmed most. Favourites are numbered and show logo and name (Rune, 2026-12-22).
-- The carousel always runs through every station, in catalog order; the favourites have their own row
-  (Rune, 2026-12-22). The arrows beside it play the neighbour it shows. The widget, notification and
-  steering wheel buttons still step through the favourites when a favourite is playing.
-- All stations is the station list with stars, shown in the same screen; Back returns to the radio.
+  lit, about nine in view, sliding when the station changes. What is on is text only, above its right
+  side, where the logos are dimmed most (Rune, 2026-12-22).
+- The carousel always runs through every station, in catalog order (Rune, 2026-12-22). The arrows beside
+  it play the neighbour it shows. The widget, notification and steering wheel buttons still step through
+  the favourites when a favourite is playing.
+- Favourites and the tool bar are framed bars divided by thin lines, like MBUX's: favourites as number and
+  name only, the tool bar as icons (Play or Stop, Settings). There is no All stations button (Rune,
+  2026-12-22).
+- A long press on the station in the middle adds it to the favourites, or removes it if it is one; a short
+  message says which. Settings lists the favourites, each with a Remove button.
 - The home widget is the short version: logo, station, one line of what is on, and the three buttons.
   A tap elsewhere on it opens the radio screen.
 

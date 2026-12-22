@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -18,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -31,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -38,6 +42,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.Tile
 
 private val CurrentSize = 168.dp
@@ -56,13 +61,16 @@ private const val CentreAt = 0.34f
  * Every station as a curved row of logos on a floor, like the MBUX radio: the playing one large and lit in
  * the middle, the others smaller, turned and dimmer the further away they are, each with a faint reflection.
  * Those on the right lie behind [info] and are dimmed most. The row slides when the station changes.
- * A tap on a logo plays that station.
+ * A tap on a logo plays that station; a long press on the one in the middle calls [onLongPress], described
+ * to TalkBack by [longPressLabel].
  */
 @Composable
 fun RadioCarousel(
     stations: List<RadioStation>,
     current: RadioStation?,
     onPlay: (RadioStation) -> Unit,
+    onLongPress: (RadioStation) -> Unit,
+    longPressLabel: (RadioStation) -> String,
     modifier: Modifier = Modifier,
     info: @Composable BoxWithConstraintsScope.() -> Unit,
 ) {
@@ -80,7 +88,7 @@ fun RadioCarousel(
 
     BoxWithConstraints(modifier.clipToBounds()) {
         val centreX = maxWidth * CentreAt
-        val centreY = maxHeight * 0.56f
+        val centreY = maxHeight * 0.64f
         Floor(centreX, centreY + CurrentSize / 2, glow)
 
         for (i in stations.indices) {
@@ -103,6 +111,8 @@ fun RadioCarousel(
                 lit = lit,
                 glow = glow,
                 onClick = { if (!lit) onPlay(station) },
+                onLongClick = if (lit) ({ onLongPress(station) }) else null,
+                longClickLabel = if (lit) longPressLabel(station) else null,
                 modifier = Modifier.zIndex(z).offset(x, y).size(size).graphicsLayer {
                     this.alpha = alpha
                     rotationY = turn
@@ -140,8 +150,18 @@ private fun Floor(centreX: Dp, floorY: Dp, glow: Color) {
     }
 }
 
+/** [onLongClick] is null where a long press does nothing; [longClickLabel] tells TalkBack what it does. */
 @Composable
-private fun Logo(station: RadioStation, lit: Boolean, glow: Color, onClick: () -> Unit, modifier: Modifier) {
+private fun Logo(
+    station: RadioStation,
+    lit: Boolean,
+    glow: Color,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    longClickLabel: String?,
+    modifier: Modifier,
+) {
+    val shape = LocalSkin.current.shape
     Box(
         modifier
             .drawBehind {
@@ -152,12 +172,14 @@ private fun Logo(station: RadioStation, lit: Boolean, glow: Color, onClick: () -
                     )
                 }
             }
-            .clearAndSetSemantics {
+            .semantics(mergeDescendants = true) {
                 contentDescription = station.name
                 selected = lit
-            },
+            }
+            .clip(shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = longClickLabel),
     ) {
-        Tile(onClick = onClick, modifier = Modifier.fillMaxSize(), highlighted = lit) {
+        Tile(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, glow, shape) else Modifier)) {
             StationLogo(station, Modifier.fillMaxSize().padding(if (lit) 16.dp else 10.dp))
         }
     }
