@@ -344,8 +344,8 @@ private fun NowOn(
                 Modifier.align(Alignment.TopEnd).fillMaxWidth(0.62f)
                     .background(
                         Brush.verticalGradient(
-                            0f to MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
-                            0.75f to MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                            0f to MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
+                            0.75f to MaterialTheme.colorScheme.background.copy(alpha = 0.35f),
                             1f to Color.Transparent,
                         ),
                     )
