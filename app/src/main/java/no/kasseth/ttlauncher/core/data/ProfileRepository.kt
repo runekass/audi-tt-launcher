@@ -19,7 +19,7 @@ interface ProfileRepository {
     val profiles: Flow<List<Profile>>
 
     /**
-     * The new profile gets copies of the pages, theme, hub apps and radio choices of [copyFrom], or the standard
+     * The new profile gets copies of the pages, theme, hub apps, radio choices and followed shows of [copyFrom], or the standard
      * ones if null.
      */
     suspend fun add(name: String, copyFrom: String? = null)
@@ -45,6 +45,9 @@ interface ProfileRepository {
 
     /** Whether Next and Previous step through the favourites only. */
     suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean)
+
+    /** A newly followed show comes after the others. */
+    suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean)
 }
 
 class RoomProfileRepository(
@@ -86,4 +89,7 @@ class RoomProfileRepository(
 
     override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) =
         dao.setRadioFavoritesOnly(profileId, favoritesOnly)
+
+    override suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean) =
+        if (followed) dao.followShow(profileId, showId) else dao.unfollowShow(profileId, showId)
 }

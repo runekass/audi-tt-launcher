@@ -89,6 +89,21 @@ val Migration7To8 = object : Migration(7, 8) {
     }
 }
 
+/** Adds the podcast shows each profile follows, and how far each episode has been heard. */
+val Migration8To9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE podcast_follows (profileId TEXT NOT NULL, showId TEXT NOT NULL, position INTEGER NOT NULL, " +
+                "PRIMARY KEY(profileId, showId), " +
+                "FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL(
+            "CREATE TABLE episode_progress (episodeId TEXT NOT NULL, showId TEXT NOT NULL, positionMs INTEGER NOT NULL, " +
+                "durationMs INTEGER NOT NULL, updatedAt INTEGER NOT NULL, PRIMARY KEY(episodeId))",
+        )
+    }
+}
+
 val AllMigrations = arrayOf<Migration>(
     Migration1To2,
     Migration2To3,
@@ -97,4 +112,5 @@ val AllMigrations = arrayOf<Migration>(
     Migration5To6,
     Migration6To7,
     Migration7To8,
+    Migration8To9,
 )

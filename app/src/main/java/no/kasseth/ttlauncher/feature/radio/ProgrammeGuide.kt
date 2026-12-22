@@ -1,10 +1,5 @@
 package no.kasseth.ttlauncher.feature.radio
 
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import no.kasseth.ttlauncher.core.model.NowPlaying
@@ -20,25 +15,8 @@ fun interface ProgrammeGuide {
  * without notice; the stream's own title is then shown instead. Nothing about the user is sent.
  */
 class NrkProgrammeGuide : ProgrammeGuide {
-    override suspend fun nowOn(nrkChannel: String): NowPlaying? = withContext(Dispatchers.IO) {
-        try {
-            val connection = URL("https://psapi.nrk.no/channels/$nrkChannel/liveelements/now")
-                .openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 5_000
-                connection.readTimeout = 5_000
-                connection.setRequestProperty("Accept", "application/json")
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
-                parseNrkLiveElements(connection.inputStream.bufferedReader().use { it.readText() })
-            } finally {
-                connection.disconnect()
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-    }
+    override suspend fun nowOn(nrkChannel: String): NowPlaying? =
+        fetchText("https://psapi.nrk.no/channels/$nrkChannel/liveelements/now")?.let(::parseNrkLiveElements)
 }
 
 @Serializable

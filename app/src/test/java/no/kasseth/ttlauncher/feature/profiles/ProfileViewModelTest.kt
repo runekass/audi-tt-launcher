@@ -48,6 +48,7 @@ class ProfileViewModelTest {
         override suspend fun setLastStation(profileId: String, stationId: String) = Unit
         override suspend fun orderRadioFavorites(profileId: String, stationIds: List<String>) = Unit
         override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) = Unit
+        override suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean) = Unit
     }
 
     private class FakeSettings(mode: StartupMode, last: String?) : SettingsRepository {

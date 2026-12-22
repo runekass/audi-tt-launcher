@@ -78,7 +78,24 @@ abstract class ProfileDao {
         (stationIds.distinct() + rest).forEachIndexed { i, id -> setFavoritePosition(profileId, id, i) }
     }
 
-    /** Also deletes the profile's pages, widgets, phone links and favourites. */
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM podcast_follows WHERE profileId = :profileId")
+    protected abstract suspend fun nextFollowPosition(profileId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun insertFollows(follows: List<PodcastFollowEntity>)
+
+    /** Adds [showId] after the profile's other shows. Has no effect if it is already followed. */
+    @Transaction
+    open suspend fun followShow(profileId: String, showId: String) =
+        insertFollows(listOf(PodcastFollowEntity(profileId, showId, nextFollowPosition(profileId))))
+
+    @Query("DELETE FROM podcast_follows WHERE profileId = :profileId AND showId = :showId")
+    abstract suspend fun unfollowShow(profileId: String, showId: String)
+
+    @Query("SELECT * FROM podcast_follows WHERE profileId = :profileId")
+    protected abstract suspend fun followsOf(profileId: String): List<PodcastFollowEntity>
+
+    /** Also deletes the profile's pages, widgets, phone links, favourites and followed shows. */
     @Query("DELETE FROM profiles WHERE id = :id AND isGuest = 0")
     abstract suspend fun delete(id: String)
 
@@ -113,7 +130,7 @@ abstract class ProfileDao {
     }
 
     /**
-     * Adds [profile] after the existing ones. Pages, theme, hub apps and radio choices are copied from [copyFrom]
+     * Adds [profile] after the existing ones. Pages, theme, hub apps, radio choices and followed shows are copied from [copyFrom]
      * if given; phones are not.
      */
     @Transaction
@@ -138,6 +155,7 @@ abstract class ProfileDao {
         if (copyFrom != null) {
             setHubApps(hubAppsOf(copyFrom).map { it.copy(profileId = profile.id) })
             insertFavorites(favoritesOf(copyFrom).map { it.copy(profileId = profile.id) })
+            insertFollows(followsOf(copyFrom).map { it.copy(profileId = profile.id) })
         }
     }
 

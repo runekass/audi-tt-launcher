@@ -76,11 +76,27 @@ data class ProfileHubAppEntity(val profileId: String, val hub: String, val packa
 )
 data class RadioFavoriteEntity(val profileId: String, val stationId: String, val position: Int)
 
+/** A podcast show a profile follows. [showId] may name a show that a later version removed. */
+@Entity(
+    tableName = "podcast_follows",
+    primaryKeys = ["profileId", "showId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = ProfileEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["profileId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class PodcastFollowEntity(val profileId: String, val showId: String, val position: Int)
+
 data class ProfileWithDetails(
     @Embedded val profile: ProfileEntity,
     @Relation(parentColumn = "id", entityColumn = "profileId") val phones: List<ProfilePhoneEntity>,
     @Relation(parentColumn = "id", entityColumn = "profileId") val hubApps: List<ProfileHubAppEntity>,
     @Relation(parentColumn = "id", entityColumn = "profileId") val radioFavorites: List<RadioFavoriteEntity>,
+    @Relation(parentColumn = "id", entityColumn = "profileId") val podcastFollows: List<PodcastFollowEntity>,
 )
 
 fun ProfileWithDetails.toProfile() = Profile(
@@ -96,4 +112,5 @@ fun ProfileWithDetails.toProfile() = Profile(
     radioFavorites = radioFavorites.sortedBy { it.position }.map { it.stationId },
     lastStationId = profile.lastStationId,
     radioFavoritesOnly = profile.radioFavoritesOnly,
+    podcastShows = podcastFollows.sortedBy { it.position }.map { it.showId },
 )

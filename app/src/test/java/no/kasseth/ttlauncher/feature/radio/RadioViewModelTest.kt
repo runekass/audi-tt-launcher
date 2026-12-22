@@ -79,6 +79,7 @@ class RadioViewModelTest {
         override suspend fun setRadioFavoritesOnly(profileId: String, favoritesOnly: Boolean) {
             this.favoritesOnly += profileId to favoritesOnly
         }
+        override suspend fun setPodcastFollowed(profileId: String, showId: String, followed: Boolean) = Unit
     }
 
     private val controls = FakeControls()
