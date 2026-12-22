@@ -7,9 +7,9 @@ Milestone 2 works on the emulator with simulated phones; not yet tried on the XT
 Milestone 3 works on the emulator; not yet tried on the XTRONS. The live map, with the owner's key, and
 the destination buttons work on the emulator (2026-12-22), including Google Maps' floating window.
 Milestone 4 has started: internet radio plays on the emulator (2026-12-22), confirmed by the owner.
-**Next:** programme, song and logo for each station, and a full radio screen modelled on MBUX. Then the
-Audio widget with sources (internet radio, DAB, Bluetooth, Spotify). Try the current version on the XTRONS,
-especially sections 6 and 7 of HARDWARE_TESTS.md.
+The radio screen modelled on MBUX, logos and what is on work on the emulator (2026-12-22).
+**Next:** the Audio widget with sources (internet radio, DAB, Bluetooth, Spotify). Try the current version
+on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed limits and traffic, below.
 **Still to confirm on the XTRONS:** screen size, Android version and home app selection, see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
 
 ## Milestone 0: environment and baseline
@@ -82,6 +82,20 @@ especially sections 6 and 7 of HARDWARE_TESTS.md.
 - [ ] Audio widget with sources: internet radio, DAB, Bluetooth, Spotify. DAB, Bluetooth and Spotify
   through their apps' media sessions: show what is playing and offer Previous and Next, or open the app
 - [ ] Later: auto-resume after ignition on, editing the station list, a source for Radio Norge and Radio Rock
+
+## Proposed: speed limits and traffic (agreed with Rune 2026-12-22, not scheduled)
+Guidance only: the driver's own reading of the signs always comes first.
+- [ ] Traffic layer on the map widget (Google Maps SDK setting). Quickest, so possibly first
+- [ ] Speed limit sign widget from NVDB (Statens vegvesen, NLOD, no key): object type 105, and 721 for
+  variable limits. Check the API version and how a GPS position is matched to a road before building
+- [ ] Store the limits for the road ahead, so the sign keeps working in tunnels and without coverage
+- [ ] Over-limit warning: the sign turns red and a gentle sound plays, with a small margin. No pop-ups
+- [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
+- [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user
+  name and password, kept in `local.properties` and never committed. Credit Statens vegvesen as source
+- [ ] Known limits to show in the UI: wrong road matched (parallel roads, ramps, bridges), road works and
+  new signs missing from NVDB, GPS lag
+- [ ] Hardware test: GPS quality for apps on the XTRONS (new section in HARDWARE_TESTS.md)
 
 ## Milestones 5-7
 Not started. One check is brought forward from Milestone 7: whether the XTRONS firmware
