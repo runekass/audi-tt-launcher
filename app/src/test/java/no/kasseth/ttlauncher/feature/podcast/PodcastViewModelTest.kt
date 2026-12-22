@@ -27,6 +27,7 @@ import no.kasseth.ttlauncher.feature.radio.RadioState
 import no.kasseth.ttlauncher.feature.radio.RadioStatus
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -65,11 +66,19 @@ class PodcastViewModelTest {
         var episodes: Map<String, List<PodcastEpisode>> = emptyMap()
         var pageSize = 30
         var failing = false
-        override suspend fun episodes(showId: String, page: Int, count: Int): EpisodePage? {
-            asked += showId to page
+        /** A season's episodes are kept under "show/season". */
+        override suspend fun episodes(showId: String, page: Int, count: Int, seasonId: String?): EpisodePage? {
+            val key = if (seasonId == null) showId else "$showId/$seasonId"
+            asked += key to page
             if (failing) return null
-            val all = episodes[showId] ?: return null
+            val all = episodes[key] ?: return null
             return EpisodePage(all.drop((page - 1) * pageSize).take(pageSize), hasOlder = all.size > page * pageSize)
+        }
+        var seasons: ShowSeasons? = null
+        val seasonsAsked = mutableListOf<String>()
+        override suspend fun seasons(showId: String): ShowSeasons? {
+            seasonsAsked += showId
+            return seasons
         }
         override suspend fun audioUrl(episodeId: String) = audio
         var found: SearchFound? = SearchFound(emptyList(), emptyList())
@@ -257,5 +266,66 @@ class PodcastViewModelTest {
         source.failing = false
         model.loadOlder()
         assertEquals(EpisodeList.Ready(many, hasOlder = false), model.uiState.value.episodes)
+    }
+
+    @Test
+    fun seasonsAreFetchedWhenAskedForAndOnceForEachShow() = runTest {
+        val months = ShowSeasons(byMonth = true, listOf(Season("201406", "Juni 2014")))
+        val model = viewModel()
+        assertNull(model.uiState.value.seasons)
+        assertEquals(emptyList<String>(), source.seasonsAsked)
+        model.loadSeasons()
+        assertEquals(SeasonList.Failed, model.uiState.value.seasons)
+        source.seasons = months
+        model.loadSeasons()
+        assertEquals(SeasonList.Ready(months), model.uiState.value.seasons)
+        model.choose(krim)
+        assertNull(model.uiState.value.seasons)
+        model.choose(drivkraft)
+        model.loadSeasons()
+        assertEquals(SeasonList.Ready(months), model.uiState.value.seasons)
+        assertEquals(listOf("drivkraft", "drivkraft"), source.seasonsAsked)
+    }
+
+    @Test
+    fun aChosenSeasonListsItsEpisodesUntilAnotherShowIsChosen() = runTest {
+        val june = Season("201406", "Juni 2014")
+        val old = PodcastEpisode("old", "drivkraft", "Drivkraft", "VM-start")
+        source.episodes = source.episodes + ("drivkraft/201406" to listOf(old))
+        val model = viewModel()
+        model.chooseSeason(june)
+        assertEquals(june, model.uiState.value.season)
+        assertEquals(EpisodeList.Ready(listOf(old)), model.uiState.value.episodes)
+        model.chooseSeason(null)
+        assertEquals(EpisodeList.Ready(listOf(e1)), model.uiState.value.episodes)
+        model.chooseSeason(june)
+        model.choose(krim)
+        model.choose(drivkraft)
+        assertNull(model.uiState.value.season)
+        assertEquals(EpisodeList.Ready(listOf(e1)), model.uiState.value.episodes)
+    }
+
+    @Test
+    fun searchingAShowSendsItsNameAndKeepsOnlyItsEpisodes() = runTest {
+        val other = PodcastEpisode("x1", "krimrommet", "Krimrommet", "Solskjær")
+        val hit = PodcastEpisode("d9", "drivkraft", "Drivkraft", "Solskjær og Molde")
+        source.found = SearchFound(listOf(krim), listOf(other, hit))
+        val model = viewModel()
+        model.searchShow(" solskjær ")
+        assertEquals(listOf("Drivkraft solskjær"), source.searches)
+        assertEquals(PodcastSearch.Done("solskjær", emptyList(), listOf(hit)), model.uiState.value.showSearch)
+        assertEquals(PodcastSearch.Idle, model.uiState.value.search)
+        model.choose(krim)
+        assertEquals(PodcastSearch.Idle, model.uiState.value.showSearch)
+    }
+
+    @Test
+    fun searchingAShowAlsoFindsTheEpisodesListedWhoseTitlesHoldTheWords() = runTest {
+        val model = viewModel()
+        model.searchShow("SODE 1")
+        assertEquals(listOf(e1), (model.uiState.value.showSearch as PodcastSearch.Done).episodes)
+        source.found = null
+        model.searchShow("noe")
+        assertEquals(PodcastSearch.Failed("noe"), model.uiState.value.showSearch)
     }
 }

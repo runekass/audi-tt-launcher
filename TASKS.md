@@ -101,7 +101,11 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
   - [x] Older episodes, 30 at a time, and single episodes in Search NRK (Rune, 2026-12-22). Checked on the
     emulator with Heia Fotball: "heia fotball solskjaer" found and played an episode from January 2025, and
     Older episodes added November 2024
-  - [ ] Later, if wanted: jump to a year or month in a long show (NRK groups episodes by month)
+  - [x] Jump to a month or season, and search inside the show listed (Rune, 2026-12-22). Checked on the
+    emulator: Lørdagsrådet's years 2012 to 2026, then June 2014 listed its four episodes; Abels tårn's
+    named seasons; "solbakken" in Lørdagsrådet found and played an episode from August 2024
+  - [ ] NRK's month list for Heia Fotball stops at April 2025, though newer episodes exist; those are only
+    under Newest episodes. Watch whether NRK fills it in
   - [ ] Migration tests for database versions 9 and 10 written but not run (instrumented tests erase the
     emulator's data)
   - [ ] Optional download over Wi-Fi at home, for listening without coverage

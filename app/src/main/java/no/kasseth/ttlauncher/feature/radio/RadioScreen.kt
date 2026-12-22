@@ -57,6 +57,8 @@ import no.kasseth.ttlauncher.feature.podcast.PodcastHandle
 import no.kasseth.ttlauncher.feature.podcast.PodcastPane
 import no.kasseth.ttlauncher.feature.podcast.PodcastSettings
 import no.kasseth.ttlauncher.feature.podcast.PodcastTools
+import no.kasseth.ttlauncher.feature.podcast.SeasonPicker
+import no.kasseth.ttlauncher.feature.podcast.ShowSearch
 import no.kasseth.ttlauncher.ui.theme.Bar
 import no.kasseth.ttlauncher.ui.theme.BarDivider
 import no.kasseth.ttlauncher.ui.theme.BarHeight
@@ -75,6 +77,9 @@ private val MessageTime = 2.5.seconds
 
 /** The sources at the top of the radio screen. Names are saved while the screen is open. */
 private enum class Source { RADIO, PODCASTS }
+
+/** What Podcasts shows in place of the episodes: the months or seasons, or a search of the show's episodes. */
+private enum class PodcastPanel { EPISODES, SEASONS, FIND }
 
 /**
  * The radio, laid out like the MBUX radio: Home and the sources at the top, Previous and Next beside a
@@ -96,6 +101,7 @@ fun RadioScreen(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     // Opens on what is loaded in the player.
     var source by rememberSaveable { mutableStateOf(if (radio.state.episode != null) Source.PODCASTS else Source.RADIO) }
+    var panel by rememberSaveable { mutableStateOf(PodcastPanel.EPISODES) }
     var message by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(message) {
         if (message != null) {
@@ -103,7 +109,17 @@ fun RadioScreen(
             message = null
         }
     }
-    BackHandler { if (showSettings) showSettings = false else onClose() }
+    fun closePanel() {
+        if (panel == PodcastPanel.FIND) podcast.onClearShowSearch()
+        panel = PodcastPanel.EPISODES
+    }
+    BackHandler {
+        when {
+            showSettings -> showSettings = false
+            panel != PodcastPanel.EPISODES -> closePanel()
+            else -> onClose()
+        }
+    }
     val resources = LocalResources.current
     val state = radio.state
 
@@ -131,7 +147,10 @@ fun RadioScreen(
     ) {
         Box(Modifier.fillMaxWidth().height(BarHeight)) {
             HomeButton(onClose, Modifier.align(Alignment.CenterStart))
-            if (showSettings) {
+            val inPanel = source == Source.PODCASTS && panel != PodcastPanel.EPISODES
+            if (inPanel && !showSettings) {
+                TabTitle(podcast.state.show?.title.orEmpty(), Modifier.align(Alignment.Center))
+            } else if (showSettings) {
                 TabTitle(
                     stringResource(if (source == Source.PODCASTS) R.string.podcast_settings else R.string.radio_settings),
                     Modifier.align(Alignment.Center),
@@ -180,11 +199,40 @@ fun RadioScreen(
                     }
                 }
             }
+        } else if (source == Source.PODCASTS && panel != PodcastPanel.EPISODES) {
+            if (panel == PodcastPanel.SEASONS) {
+                SeasonPicker(podcast, onDone = ::closePanel, modifier = Modifier.weight(1f).fillMaxWidth())
+            } else {
+                ShowSearch(
+                    podcast,
+                    onPlayFound = { episode ->
+                        podcast.onPlay(episode)
+                        closePanel()
+                    },
+                    onClose = ::closePanel,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Bar {
+                    BarSegment(onClick = ::closePanel, modifier = Modifier.width(ToolWidth * 2)) {
+                        Text(stringResource(R.string.podcast_back), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
         } else if (source == Source.PODCASTS) {
-            PodcastPane(podcast, Modifier.weight(1f))
+            PodcastPane(podcast, onOpenSeasons = { panel = PodcastPanel.SEASONS }, modifier = Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Bar {
                     PodcastTools(podcast)
+                    BarDivider()
+                    BarIconButton(
+                        R.drawable.ic_search,
+                        stringResource(R.string.podcast_find),
+                        { panel = PodcastPanel.FIND },
+                        enabled = podcast.state.show != null,
+                        width = ToolWidth,
+                    )
                     BarDivider()
                     BarIconButton(
                         R.drawable.ic_settings,

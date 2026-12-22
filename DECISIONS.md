@@ -259,7 +259,17 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
 - Long-running shows (Rune, 2026-12-22, about Heia Fotball's 688 episodes back to 2014): the list ends
   with Older episodes, which adds NRK's next 30 each time, until the oldest. Search NRK also lists
   single episodes, so adding words to a show's name finds one ("heia fotball solskjær"); a press plays
-  it and lists its show. Dates older than a year show the year. Browsing by month is left for later.
+  it and lists its show. Dates older than a year show the year.
+- Months and seasons (Rune, 2026-12-22): a button above the episodes says what is listed (Newest
+  episodes, or a month or season) and opens NRK's grouping from the show's `_links.seasons`. Shows NRK
+  groups by month offer the years first, then that year's months, four large buttons to a row; shows
+  with named seasons list them two to a row. A season's episodes come from `/seasons/{name}/episodes`,
+  30 at a time like the rest. Choosing another show goes back to its newest. Each show's seasons are
+  fetched once while the app runs.
+- Search episodes (Rune, 2026-12-22): a search button in the Podcasts tool bar searches the show listed,
+  after "I am parked". NRK has no search inside one show, so the show's name and the words are sent to
+  its search and only that show's episodes are kept, followed by any episodes already listed whose titles
+  hold the words.
 - Followed shows keep NRK's title (database version 10), so shows found by searching are listed without
   asking NRK again. Shows followed in version 9 take the starter list's title.
 - Followed shows are saved per profile and copied with it (database versions 9 and 10). How far each episode

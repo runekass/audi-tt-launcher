@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -77,24 +80,34 @@ class PodcastHandle(
     val onSearch: (String) -> Unit,
     val onClearSearch: () -> Unit,
     val onLoadOlder: () -> Unit,
+    val onLoadSeasons: () -> Unit,
+    val onChooseSeason: (Season?) -> Unit,
+    val onSearchShow: (String) -> Unit,
+    val onClearShowSearch: () -> Unit,
 )
 
 private val Gap = 12.dp
 private val ToolWidth = 120.dp
 private val ShowWidth = 220.dp
 private val EpisodeHeight = 72.dp
+private val SeasonHeight = 56.dp
+private const val ChoiceColumns = 4
+private const val NamedColumns = 2
 
 /**
  * The episode playing, or loaded, on the left with its picture and how far it has got; the chosen show's
  * newest episodes on the right; the shows in a bar below, like the radio's favourites.
  */
 @Composable
-fun PodcastPane(podcast: PodcastHandle, modifier: Modifier = Modifier) {
+fun PodcastPane(podcast: PodcastHandle, onOpenSeasons: () -> Unit, modifier: Modifier = Modifier) {
     val state = podcast.state
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Playing(state, Modifier.weight(0.4f).fillMaxHeight())
-            Episodes(podcast, Modifier.weight(0.6f).fillMaxHeight())
+            Column(Modifier.weight(0.6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.show != null) SeasonButton(state.season, onOpenSeasons)
+                Episodes(podcast, Modifier.weight(1f).fillMaxWidth())
+            }
         }
         Shows(podcast)
     }
@@ -206,8 +219,8 @@ private fun Episodes(podcast: PodcastHandle, modifier: Modifier) {
             Notice(stringResource(R.string.podcast_no_episodes), modifier)
         } else {
             val list = rememberLazyListState()
-            // A new show starts at its newest episode.
-            LaunchedEffect(state.show?.id) { list.scrollToItem(0) }
+            // A new show, or month, starts at its newest episode.
+            LaunchedEffect(state.show?.id, state.season?.id) { list.scrollToItem(0) }
             LazyColumn(modifier, state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(episodes.episodes, key = { it.id }) { episode ->
                     EpisodeRow(
@@ -221,6 +234,223 @@ private fun Episodes(podcast: PodcastHandle, modifier: Modifier) {
                     item(key = "older") { OlderButton(episodes, podcast.onLoadOlder) }
                 }
             }
+        }
+    }
+}
+
+/** Which episodes are listed: the newest, or a month or season. A press opens the months and seasons. */
+@Composable
+private fun SeasonButton(season: Season?, onOpen: () -> Unit) {
+    Bar(Modifier.fillMaxWidth(), height = SeasonHeight) {
+        BarLabelButton(
+            R.drawable.ic_calendar,
+            season?.title ?: stringResource(R.string.podcast_newest),
+            onOpen,
+            Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * The months or seasons of the show listed, to list one's episodes ([PodcastHandle.onChooseSeason]) and go
+ * back ([onDone]). A show by month, such as Heia Fotball with over ten years of them, offers the years first,
+ * then the months of the year chosen. Newest episodes comes first in both.
+ */
+@Composable
+fun SeasonPicker(podcast: PodcastHandle, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val state = podcast.state
+    LaunchedEffect(state.show?.id) { podcast.onLoadSeasons() }
+    var year by rememberSaveable(state.show?.id) { mutableStateOf(state.season?.let(::yearOf)) }
+    fun choose(season: Season?) {
+        podcast.onChooseSeason(season)
+        onDone()
+    }
+    when (val seasons = state.seasons) {
+        null, SeasonList.Loading -> Notice(stringResource(R.string.podcast_seasons_loading), modifier)
+        SeasonList.Failed -> Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
+            Notice(stringResource(R.string.podcast_seasons_failed), Modifier)
+            Bar {
+                BarSegment(onClick = podcast.onLoadSeasons, modifier = Modifier.width(ToolWidth * 2)) {
+                    Text(stringResource(R.string.podcast_retry), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        is SeasonList.Ready -> {
+            val all = seasons.seasons.seasons
+            val byYear = all.groupBy(::yearOf).takeIf { seasons.seasons.byMonth && null !in it.keys }
+            val shownYear = year
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
+                when {
+                    all.isEmpty() -> {
+                        Notice(stringResource(R.string.podcast_seasons_none), Modifier)
+                        Choices(listOf(null), state.season, ::choose) { stringResource(R.string.podcast_newest) }
+                    }
+                    byYear == null -> {
+                        Text(stringResource(R.string.podcast_pick_season), style = MaterialTheme.typography.titleLarge)
+                        // Named seasons get room for their names.
+                        Choices(listOf(null) + all, state.season, ::choose, columns = NamedColumns) {
+                            it?.title ?: stringResource(R.string.podcast_newest)
+                        }
+                    }
+                    shownYear == null || shownYear !in byYear -> {
+                        Text(stringResource(R.string.podcast_pick_year), style = MaterialTheme.typography.titleLarge)
+                        val years = byYear.keys.filterNotNull()
+                        val chosenYear = state.season?.let(::yearOf)
+                        YearChoices(years, chosenYear, onNewest = { choose(null) }, onYear = { year = it })
+                    }
+                    else -> {
+                        Text(
+                            stringResource(R.string.podcast_pick_month, shownYear),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Choices(
+                            listOf(null) + byYear.getValue(shownYear),
+                            state.season,
+                            { season -> if (season == null) year = null else choose(season) },
+                            newestChosen = false,
+                        ) {
+                            it?.title?.removeSuffix(" $shownYear") ?: stringResource(R.string.podcast_all_years)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The year of a month NRK names "202504"; null for any other name. */
+private fun yearOf(season: Season): String? =
+    season.id.takeIf { it.length == 6 && it.all(Char::isDigit) }?.take(4)
+
+/**
+ * Large buttons, four to a row. The one listed is in the accent colour; null, the first, stands for the
+ * newest episodes, or for going back to the years, which is never in the accent colour ([newestChosen]).
+ */
+@Composable
+private fun Choices(
+    seasons: List<Season?>,
+    chosen: Season?,
+    onChoose: (Season?) -> Unit,
+    newestChosen: Boolean = true,
+    columns: Int = ChoiceColumns,
+    label: @Composable (Season?) -> String,
+) {
+    LazyVerticalGrid(
+        GridCells.Fixed(columns),
+        horizontalArrangement = Arrangement.spacedBy(Gap),
+        verticalArrangement = Arrangement.spacedBy(Gap),
+    ) {
+        items(seasons, key = { it?.id ?: "newest" }) { season ->
+            val selected = if (season == null) newestChosen && chosen == null else season.id == chosen?.id
+            ChoiceButton(label(season), selected) { onChoose(season) }
+        }
+    }
+}
+
+@Composable
+private fun YearChoices(years: List<String>, chosen: String?, onNewest: () -> Unit, onYear: (String) -> Unit) {
+    LazyVerticalGrid(
+        GridCells.Fixed(ChoiceColumns),
+        horizontalArrangement = Arrangement.spacedBy(Gap),
+        verticalArrangement = Arrangement.spacedBy(Gap),
+    ) {
+        item(key = "newest") { ChoiceButton(stringResource(R.string.podcast_newest), selected = chosen == null, onNewest) }
+        items(years, key = { it }) { year -> ChoiceButton(year, selected = year == chosen) { onYear(year) } }
+    }
+}
+
+@Composable
+private fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit) {
+    Bar(Modifier.fillMaxWidth()) {
+        BarSegment(onClick = onClick, modifier = Modifier.weight(1f).semantics { this.selected = selected }) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else null,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Searches the episodes of the show listed. Asks first whether the car is parked, since it means typing. A
+ * press on an episode plays it ([onPlayFound]).
+ */
+@Composable
+fun ShowSearch(
+    podcast: PodcastHandle,
+    onPlayFound: (PodcastEpisode) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state = podcast.state
+    val show = state.show ?: return
+    var parked by rememberSaveable { mutableStateOf(false) }
+    if (!parked) {
+        ConfirmPanel(
+            question = stringResource(R.string.podcast_search_question),
+            confirmLabel = stringResource(R.string.parked_confirm),
+            onConfirm = { parked = true },
+            onCancel = onClose,
+            modifier = modifier,
+        )
+        return
+    }
+    val search = state.showSearch
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        SearchField(searchedFor(search), stringResource(R.string.podcast_find_field), podcast.onSearchShow, onClose)
+        when (search) {
+            PodcastSearch.Idle -> Unit
+            is PodcastSearch.Searching -> Notice(stringResource(R.string.podcast_searching), Modifier)
+            is PodcastSearch.Failed -> Notice(stringResource(R.string.podcast_search_failed), Modifier)
+            is PodcastSearch.Done -> if (search.episodes.isEmpty()) {
+                Notice(stringResource(R.string.podcast_find_none, show.title, search.query), Modifier)
+            } else {
+                Notice(stringResource(R.string.podcast_find_results, show.title, search.query), Modifier)
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(search.episodes, key = { it.id }) { episode ->
+                        EpisodeRow(
+                            episode,
+                            state.progress[episode.id],
+                            playing = episode.id == state.playing?.episodeId,
+                            onPlay = { onPlayFound(episode) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A text field with Search and Close beside it. The keyboard opens at once, and hides on Search. */
+@Composable
+private fun SearchField(initial: String?, label: String, onSearch: (String) -> Unit, onClose: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf(initial.orEmpty()) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun submit() {
+        keyboard?.hide()
+        onSearch(query)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.weight(1f).focusRequester(focus),
+            label = { Text(label) },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.titleLarge,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { submit() }),
+        )
+        Bar {
+            BarIconButton(R.drawable.ic_search, stringResource(R.string.podcast_search), ::submit, width = ToolWidth)
+            BarDivider()
+            BarIconButton(R.drawable.ic_close, stringResource(R.string.podcast_search_close), onClose, width = ToolWidth)
         }
     }
 }
@@ -422,32 +652,8 @@ private fun Search(
 ) {
     val state = podcast.state
     val search = state.search
-    var query by rememberSaveable { mutableStateOf(searchedFor(search).orEmpty()) }
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    fun submit() {
-        keyboard?.hide()
-        podcast.onSearch(query)
-    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.weight(1f).focusRequester(focus),
-                label = { Text(stringResource(R.string.podcast_search_field)) },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.titleLarge,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { submit() }),
-            )
-            Bar {
-                BarIconButton(R.drawable.ic_search, stringResource(R.string.podcast_search), ::submit, width = ToolWidth)
-                BarDivider()
-                BarIconButton(R.drawable.ic_close, stringResource(R.string.podcast_search_close), onClose, width = ToolWidth)
-            }
-        }
+        SearchField(searchedFor(search), stringResource(R.string.podcast_search_field), podcast.onSearch, onClose)
         when (search) {
             PodcastSearch.Idle -> Unit
             is PodcastSearch.Searching -> Notice(stringResource(R.string.podcast_searching), Modifier)

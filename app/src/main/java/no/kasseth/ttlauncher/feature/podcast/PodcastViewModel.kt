@@ -57,17 +57,29 @@ sealed interface PodcastSearch {
     ) : PodcastSearch
 }
 
+/** The months or named seasons of the show listed, fetched when asked for with [PodcastViewModel.loadSeasons]. */
+sealed interface SeasonList {
+    data object Loading : SeasonList
+    data object Failed : SeasonList
+    data class Ready(val seasons: ShowSeasons) : SeasonList
+}
+
 /**
  * [shows] are the ones the active profile follows, in order, or every show in the catalog while it follows
  * none ([followsNone]). [show] is the one whose [episodes] are listed: the one chosen, or else the one
- * playing, or else the first. The one chosen may be a show found by [search] and not followed.
+ * playing, or else the first. The one chosen may be a show found by [search] and not followed. [season] is
+ * the month or season listed, or null for the newest episodes; [seasons] is null until asked for.
+ * [showSearch] searches the episodes of [show] only.
  */
 data class PodcastUiState(
     val catalog: List<PodcastShow> = emptyList(),
     val followed: List<PodcastShow> = emptyList(),
     val search: PodcastSearch = PodcastSearch.Idle,
+    val showSearch: PodcastSearch = PodcastSearch.Idle,
     val shows: List<PodcastShow> = emptyList(),
     val show: PodcastShow? = null,
+    val season: Season? = null,
+    val seasons: SeasonList? = null,
     val episodes: EpisodeList = EpisodeList.Loading,
     val progress: Map<String, EpisodeProgress> = emptyMap(),
     val playing: PlayingEpisode? = null,
@@ -97,6 +109,18 @@ class PodcastViewModel(
     private val chosenShow = MutableStateFlow<PodcastShow?>(null)
     private val search = MutableStateFlow<PodcastSearch>(PodcastSearch.Idle)
     private var searching: Job? = null
+    private val showSearch = MutableStateFlow<PodcastSearch>(PodcastSearch.Idle)
+    private var searchingShow: Job? = null
+
+    private data class SeasonChoice(val showId: String, val season: Season)
+
+    private val chosenSeason = MutableStateFlow<SeasonChoice?>(null)
+
+    /** The show whose seasons were asked for, with a count so a failed answer can be asked for again. */
+    private val seasonsAsked = MutableStateFlow<Pair<String, Int>?>(null)
+
+    /** Seasons hardly change while the screen is open; each show's are fetched once. */
+    private val seasonCache = HashMap<String, ShowSeasons>()
 
     /** Bumped by [retry], so a failed list is asked for again. */
     private val attempt = MutableStateFlow(0)
@@ -116,14 +140,41 @@ class PodcastViewModel(
         chosen ?: shows.find { it.id == radio.episode?.showId } ?: shows.firstOrNull()
     }.distinctUntilChanged()
 
-    private val episodes = combine(shownShow, attempt) { show, _ -> show }
-        .flatMapLatest { show ->
+    /** A season chosen belongs to its show; another show starts at its newest episodes. */
+    private val shownSeason = combine(shownShow, chosenSeason) { show, choice ->
+        choice?.season?.takeIf { choice.showId == show?.id }
+    }.distinctUntilChanged()
+
+    private val seasons = combine(shownShow, seasonsAsked) { show, asked -> show?.id?.takeIf { it == asked?.first } }
+        .flatMapLatest { showId ->
+            if (showId == null) {
+                flowOf<SeasonList?>(null)
+            } else {
+                flow<SeasonList?> {
+                    seasonCache[showId]?.let {
+                        emit(SeasonList.Ready(it))
+                        return@flow
+                    }
+                    emit(SeasonList.Loading)
+                    val found = source.seasons(showId)
+                    if (found == null) {
+                        emit(SeasonList.Failed)
+                    } else {
+                        seasonCache[showId] = found
+                        emit(SeasonList.Ready(found))
+                    }
+                }
+            }
+        }
+
+    private val episodes = combine(shownShow, shownSeason, attempt) { show, season, _ -> show to season }
+        .flatMapLatest { (show, season) ->
             if (show == null) {
                 flowOf<EpisodeList>(EpisodeList.Failed)
             } else {
                 flow<EpisodeList> {
                     emit(EpisodeList.Loading)
-                    val first = source.episodes(show.id, page = 1)
+                    val first = source.episodes(show.id, page = 1, seasonId = season?.id)
                     if (first == null) {
                         emit(EpisodeList.Failed)
                         return@flow
@@ -135,7 +186,7 @@ class PodcastViewModel(
                         if (!list.hasOlder || list.loadingOlder) return@collect
                         list = list.copy(loadingOlder = true, olderFailed = false)
                         emit(list)
-                        val next = source.episodes(show.id, page = page + 1)
+                        val next = source.episodes(show.id, page = page + 1, seasonId = season?.id)
                         list = if (next == null) {
                             list.copy(loadingOlder = false, olderFailed = true)
                         } else {
@@ -161,9 +212,16 @@ class PodcastViewModel(
         )
     }
 
-    val uiState: StateFlow<PodcastUiState> = combine(parts, controls.state, search) { state, radio, search ->
+    private val finding = combine(search, showSearch, shownSeason, seasons) { search, showSearch, season, seasons ->
+        PodcastUiState(search = search, showSearch = showSearch, season = season, seasons = seasons)
+    }
+
+    val uiState: StateFlow<PodcastUiState> = combine(parts, controls.state, finding) { state, radio, finding ->
         state.copy(
-            search = search,
+            search = finding.search,
+            showSearch = finding.showSearch,
+            season = finding.season,
+            seasons = finding.seasons,
             playing = radio.episode,
             status = if (radio.episode != null) radio.status else RadioStatus.STOPPED,
             positionMs = radio.positionMs,
@@ -182,9 +240,58 @@ class PodcastViewModel(
 
     private fun showsFor(followed: List<PodcastShow>): List<PodcastShow> = followed.ifEmpty { catalog }
 
-    /** Lists the episodes of [show], which need not be followed. */
+    /** Lists the newest episodes of [show], which need not be followed. */
     fun choose(show: PodcastShow) {
         chosenShow.value = show
+        chosenSeason.value = null
+        clearShowSearch()
+    }
+
+    /** Fetches the months or seasons of the show listed, unless they are known already. */
+    fun loadSeasons() {
+        val show = uiState.value.show ?: return
+        seasonsAsked.value = show.id to ((seasonsAsked.value?.second ?: 0) + 1)
+    }
+
+    /** Lists the episodes of [season] of the show listed; null lists its newest. */
+    fun chooseSeason(season: Season?) {
+        val show = uiState.value.show ?: return
+        // Keeps the show listed, even if it was only listed because it was playing.
+        chosenShow.value = show
+        chosenSeason.value = season?.let { SeasonChoice(show.id, it) }
+    }
+
+    /**
+     * Searches the show listed for episodes. NRK is searched for the show's name and the words, and only
+     * that show's episodes are kept; episodes already listed whose titles hold the words follow them.
+     */
+    fun searchShow(query: String) {
+        val words = query.trim()
+        searchingShow?.cancel()
+        val show = uiState.value.show
+        if (words.isEmpty() || show == null) {
+            showSearch.value = PodcastSearch.Idle
+            return
+        }
+        showSearch.value = PodcastSearch.Searching(words)
+        searchingShow = viewModelScope.launch {
+            val found = source.search("${show.title} $words")
+            if (found == null) {
+                showSearch.value = PodcastSearch.Failed(words)
+                return@launch
+            }
+            val listed = (uiState.value.episodes as? EpisodeList.Ready)?.episodes.orEmpty().filter { episode ->
+                episode.showId == show.id && (episode.title.contains(words, ignoreCase = true) ||
+                    episode.subtitle?.contains(words, ignoreCase = true) == true)
+            }
+            val episodes = (found.episodes.filter { it.showId == show.id } + listed).distinctBy { it.id }
+            showSearch.value = PodcastSearch.Done(words, emptyList(), episodes)
+        }
+    }
+
+    fun clearShowSearch() {
+        searchingShow?.cancel()
+        showSearch.value = PodcastSearch.Idle
     }
 
     /** Searches NRK for podcast shows; a new search replaces one still running. */

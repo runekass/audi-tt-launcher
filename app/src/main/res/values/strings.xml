@@ -198,4 +198,16 @@
     <string name="podcast_loading_older">Fetching older episodes…</string>
     <string name="podcast_older_failed">Could not fetch older episodes. Try again</string>
     <string name="podcast_search_episodes">Episodes</string>
+    <string name="podcast_newest">Newest episodes</string>
+    <string name="podcast_seasons_loading">Fetching months and seasons from NRK…</string>
+    <string name="podcast_seasons_failed">Could not fetch the months and seasons. Check the connection.</string>
+    <string name="podcast_seasons_none">NRK does not divide this show into months or seasons.</string>
+    <string name="podcast_pick_year">Choose a year</string>
+    <string name="podcast_pick_month">Choose a month in %1$s</string>
+    <string name="podcast_pick_season">Choose a season</string>
+    <string name="podcast_all_years">All years</string>
+    <string name="podcast_find">Search episodes</string>
+    <string name="podcast_find_field">Words to look for, such as a name</string>
+    <string name="podcast_find_none">No episodes of %1$s found for “%2$s”.</string>
+    <string name="podcast_find_results">Episodes of %1$s for “%2$s”. Tap one to play it.</string>
 </resources>

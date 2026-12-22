@@ -150,6 +150,31 @@ class PodcastTest {
     }
 
     @Test
+    fun seasonsAreReadFromTheShowsLinksNewestFirst() {
+        val show = """
+            {"seasonDisplayType": "month", "_links": {"seasons": [
+              {"name": "202504", "href": "/radio/catalog/podcast/heia_fotball/seasons/202504", "title": "April 2025"},
+              {"name": "202503", "title": "Mars 2025"},
+              {"name": "202503", "title": "Mars 2025"},
+              {"name": "", "title": "Uten navn"},
+              {"name": "201406"}
+            ]}}
+        """.trimIndent()
+        assertEquals(
+            ShowSeasons(byMonth = true, listOf(Season("202504", "April 2025"), Season("202503", "Mars 2025"))),
+            parseNrkSeasons(show),
+        )
+        assertEquals(
+            ShowSeasons(byMonth = false, listOf(Season("forskningsfronten", "Forskningsfronten"))),
+            parseNrkSeasons(
+                """{"seasonDisplayType": "manual", "_links": {"seasons": [{"name": "forskningsfronten", "title": "Forskningsfronten"}]}}""",
+            ),
+        )
+        assertEquals(ShowSeasons(byMonth = false, emptyList()), parseNrkSeasons("{}"))
+        assertNull(parseNrkSeasons("not json"))
+    }
+
+    @Test
     fun everyCatalogShowIdIsUniqueAndSafe() {
         val ids = PodcastCatalog.shows.map { it.id }
         assertEquals(ids.size, ids.toSet().size)

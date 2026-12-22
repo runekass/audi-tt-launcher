@@ -12,13 +12,21 @@ import no.kasseth.ttlauncher.feature.radio.fetchText
 /** One page of a show's episodes, newest first. [hasOlder] tells whether another page follows. */
 data class EpisodePage(val episodes: List<PodcastEpisode>, val hasOlder: Boolean)
 
+/** A group of a show's episodes: a month, such as "Juni 2014", or a named season. [id] is NRK's. */
+data class Season(val id: String, val title: String)
+
+/** A show's seasons, newest first as NRK lists them. [byMonth]: each season is a month. */
+data class ShowSeasons(val byMonth: Boolean, val seasons: List<Season>)
+
 /** What a search found: podcast shows, and single episodes of podcasts. Best match first. */
 data class SearchFound(val shows: List<PodcastShow>, val episodes: List<PodcastEpisode>)
 
 /** Where podcast shows, episodes and their audio come from. Every answer is null when it cannot be had. */
 interface PodcastSource {
-    /** Page [page] of the show's episodes, counting from 1 for the newest. */
-    suspend fun episodes(showId: String, page: Int = 1, count: Int = PageSize): EpisodePage?
+    /** Page [page] of the show's episodes, or of its season [seasonId], counting from 1 for the newest. */
+    suspend fun episodes(showId: String, page: Int = 1, count: Int = PageSize, seasonId: String? = null): EpisodePage?
+
+    suspend fun seasons(showId: String): ShowSeasons?
 
     /** The address of the episode's audio file. */
     suspend fun audioUrl(episodeId: String): String?
@@ -35,9 +43,14 @@ interface PodcastSource {
  * without notice. Nothing about the user is sent: no account, no listening history.
  */
 class NrkPodcastSource : PodcastSource {
-    override suspend fun episodes(showId: String, page: Int, count: Int): EpisodePage? =
-        fetchText("$Base/radio/catalog/podcast/${safe(showId)}/episodes?page=$page&pageSize=$count&sort=desc")
-            ?.let { parseNrkEpisodes(it, showId) }
+    override suspend fun episodes(showId: String, page: Int, count: Int, seasonId: String?): EpisodePage? {
+        val show = "$Base/radio/catalog/podcast/${safe(showId)}"
+        val list = if (seasonId == null) "$show/episodes" else "$show/seasons/${safe(seasonId)}/episodes"
+        return fetchText("$list?page=$page&pageSize=$count&sort=desc")?.let { parseNrkEpisodes(it, showId) }
+    }
+
+    override suspend fun seasons(showId: String): ShowSeasons? =
+        fetchText("$Base/radio/catalog/podcast/${safe(showId)}")?.let(::parseNrkSeasons)
 
     override suspend fun audioUrl(episodeId: String): String? =
         fetchText("$Base/playback/manifest/podcast/${safe(episodeId)}")?.let(::parseNrkManifest)
@@ -63,6 +76,27 @@ class NrkPodcastSource : PodcastSource {
 }
 
 private val PodcastJson = Json { ignoreUnknownKeys = true }
+
+@Serializable
+private data class SeasonLink(val name: String? = null, val title: String? = null)
+
+@Serializable
+private data class ShowLinks(val seasons: List<SeasonLink> = emptyList())
+
+@Serializable
+private data class ShowAnswer(
+    @SerialName("_links") val links: ShowLinks? = null,
+    val seasonDisplayType: String? = null,
+)
+
+/** The show's seasons, without any lacking an id or title. NRK calls shows grouped by month "month". */
+internal fun parseNrkSeasons(json: String): ShowSeasons? {
+    val answer = decode<ShowAnswer>(json) ?: return null
+    val seasons = answer.links?.seasons.orEmpty().mapNotNull { link ->
+        Season(link.name.clean() ?: return@mapNotNull null, link.title.clean() ?: return@mapNotNull null)
+    }.distinctBy { it.id }
+    return ShowSeasons(byMonth = answer.seasonDisplayType == "month", seasons = seasons)
+}
 
 /** Search answers write "uri" where the catalog writes "url". */
 @Serializable
