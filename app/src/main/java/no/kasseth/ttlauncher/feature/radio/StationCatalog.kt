@@ -21,12 +21,12 @@ object StationCatalog {
         nrkChannel = channel,
     )
 
-    // NRK has no logo for P1 Trøndelag, so it uses P1's. NRK's file for P3 showed the closed P13 on
-    // 2026-12-22, so P3 shows its name until a right one is found.
+    // NRK has no logo for P1 Trøndelag, so it uses P1's. NRK's online file for P3 showed the closed P13
+    // on 2026-12-22, so P3 has only the bundled copy Rune supplied.
     val stations: List<RadioStation> = listOf(
         nrk("nrk-p1-trondelag", "NRK P1 Trøndelag", "p1_dk5", "p1", "p1_trondelag"),
         nrk("nrk-p2", "NRK P2", "p2", "p2", "p2"),
-        nrk("nrk-p3", "NRK P3", "p3", null, "p3"),
+        nrk("nrk-p3", "NRK P3", "p3", null, "p3").copy(logoAsset = "nrk-p3.jpg"),
         nrk("nrk-mp3", "NRK mP3", "mp3", "mp3", "mp3"),
         nrk("nrk-nyheter", "NRK Nyheter", "nyheter", "nyheter", "nyheter"),
         nrk("nrk-klassisk", "NRK Klassisk", "klassisk", "klassisk", "klassisk"),

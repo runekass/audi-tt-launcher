@@ -193,7 +193,8 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
 - Sources (2026-12-22): NRK's channel logos at static.nrk.no (P1 Trøndelag uses P1's), Bauer's brand pages
   for NRJ, Radio Norge and Radio Rock, and p4.no's site icon for P4. That icon is P4-gruppen's general
   mark rather than a P4 logo. No logo was found for P5 Hits, which shows its name.
-- NRK's file named for P3 showed "P13", a channel NRK closed in 2025, so P3 shows its name for now.
+- NRK's online file named for P3 showed "P13", a channel NRK closed in 2025. P3 therefore uses only a
+  bundled copy of its logo, which Rune supplied on 2026-12-22.
 - NRK's logos are the light variant, with white text, made for the dark themes.
 - Images are loaded with Coil 3.7.0 (with its OkHttp and SVG parts), which also caches them on disk.
 
