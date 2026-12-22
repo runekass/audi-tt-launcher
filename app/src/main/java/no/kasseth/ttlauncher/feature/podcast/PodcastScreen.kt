@@ -1,6 +1,9 @@
 package no.kasseth.ttlauncher.feature.podcast
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,6 +87,9 @@ class PodcastHandle(
     val onChooseSeason: (Season?) -> Unit,
     val onSearchShow: (String) -> Unit,
     val onClearShowSearch: () -> Unit,
+    val onLoadCategories: () -> Unit,
+    val onOpenCategory: (NrkCategory) -> Unit,
+    val onCloseCategory: () -> Unit,
 )
 
 private val Gap = 12.dp
@@ -93,6 +99,7 @@ private val EpisodeHeight = 72.dp
 private val SeasonHeight = 56.dp
 private const val ChoiceColumns = 4
 private const val NamedColumns = 2
+private const val CategoryColumns = 3
 
 /**
  * The episode playing, or loaded, on the left with its picture and how far it has got; the chosen show's
@@ -147,10 +154,20 @@ fun PodcastTools(podcast: PodcastHandle) {
 private fun Playing(state: PodcastUiState, modifier: Modifier) {
     val episode = state.playing
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val skin = LocalSkin.current
+        // The theme's tile with a podcast sign, until an episode's picture is there to cover it.
         Box(
-            Modifier.weight(1f, fill = false).aspectRatio(1f).clip(LocalSkin.current.shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.weight(1f, fill = false).aspectRatio(1f).clip(skin.shape)
+                .background(skin.tile, skin.shape)
+                .border(skin.barBorder, skin.shape),
+            contentAlignment = Alignment.Center,
         ) {
+            Icon(
+                painterResource(R.drawable.ic_podcast),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(0.4f),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+            )
             AsyncImage(
                 model = episode?.imageUrl,
                 contentDescription = null,
@@ -570,12 +587,12 @@ private fun Shows(podcast: PodcastHandle) {
 }
 
 /** What Podcast settings shows. Names are saved while the screen is open. */
-private enum class SettingsStep { SHOWS, CONFIRM_PARKED, SEARCH }
+private enum class SettingsStep { SHOWS, CONFIRM_PARKED, SEARCH, CONFIRM_BROWSE, BROWSE }
 
 /**
  * The shows followed that are not in the catalog, then every show in the catalog, each with a star that
  * follows it or stops following it. A press on a name lists its episodes ([onOpen]). Search NRK asks first
- * whether the car is parked, since it means typing.
+ * whether the car is parked, since it means typing; so does Browse NRK, since it means reading long lists.
  */
 @Composable
 fun PodcastSettings(
@@ -587,7 +604,32 @@ fun PodcastSettings(
 ) {
     var step by rememberSaveable { mutableStateOf(SettingsStep.SHOWS) }
     when (step) {
-        SettingsStep.SHOWS -> FollowList(podcast, onToggle, onOpen, onSearch = { step = SettingsStep.CONFIRM_PARKED }, modifier)
+        SettingsStep.SHOWS -> FollowList(
+            podcast,
+            onToggle,
+            onOpen,
+            onSearch = { step = SettingsStep.CONFIRM_PARKED },
+            onBrowse = { step = SettingsStep.CONFIRM_BROWSE },
+            modifier,
+        )
+        SettingsStep.CONFIRM_BROWSE -> ConfirmPanel(
+            question = stringResource(R.string.podcast_browse_question),
+            confirmLabel = stringResource(R.string.parked_confirm),
+            onConfirm = { step = SettingsStep.BROWSE },
+            onCancel = { step = SettingsStep.SHOWS },
+            modifier = modifier,
+        )
+        SettingsStep.BROWSE -> Browse(
+            podcast,
+            onToggle,
+            onOpen,
+            onPlayFound,
+            onClose = {
+                podcast.onCloseCategory()
+                step = SettingsStep.SHOWS
+            },
+            modifier,
+        )
         SettingsStep.CONFIRM_PARKED -> ConfirmPanel(
             question = stringResource(R.string.podcast_search_question),
             confirmLabel = stringResource(R.string.parked_confirm),
@@ -615,6 +657,7 @@ private fun FollowList(
     onToggle: (PodcastShow) -> Unit,
     onOpen: (PodcastShow) -> Unit,
     onSearch: () -> Unit,
+    onBrowse: () -> Unit,
     modifier: Modifier,
 ) {
     val state = podcast.state
@@ -631,6 +674,8 @@ private fun FollowList(
                     )
                 }
                 Bar {
+                    BarLabelButton(R.drawable.ic_apps, stringResource(R.string.podcast_browse), onBrowse)
+                    BarDivider()
                     BarLabelButton(R.drawable.ic_search, stringResource(R.string.podcast_search), onSearch)
                 }
             }
@@ -681,6 +726,121 @@ private fun Search(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * NRK's categories, as on radio.nrk.no; then the rows of the one chosen, as NRK's editors made them that
+ * day; then the podcasts and episodes in the row chosen. A press on a show lists its episodes ([onOpen]),
+ * a press on an episode plays it ([onPlayFound]).
+ */
+@Composable
+private fun Browse(
+    podcast: PodcastHandle,
+    onToggle: (PodcastShow) -> Unit,
+    onOpen: (PodcastShow) -> Unit,
+    onPlayFound: (PodcastEpisode) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier,
+) {
+    val state = podcast.state
+    val browse = state.browse
+    val open = browse.open
+    LaunchedEffect(Unit) { podcast.onLoadCategories() }
+    var rowIndex by rememberSaveable(open?.id) { mutableStateOf<Int?>(null) }
+    val rows = (browse.rows as? Fetched.Ready)?.value
+    val row = rowIndex?.let { rows?.getOrNull(it) }
+    val featured = stringResource(R.string.podcast_featured)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    open == null -> stringResource(R.string.podcast_categories)
+                    row == null -> open.title
+                    else -> "${open.title}: ${row.title ?: featured}"
+                },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Bar {
+                if (open != null) {
+                    BarSegment(
+                        onClick = { if (row != null) rowIndex = null else podcast.onCloseCategory() },
+                        modifier = Modifier.width(ToolWidth * 2),
+                    ) {
+                        Text(
+                            stringResource(if (row != null) R.string.podcast_browse_rows else R.string.podcast_browse_categories),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    BarDivider()
+                }
+                BarIconButton(R.drawable.ic_close, stringResource(R.string.podcast_browse_close), onClose, width = ToolWidth)
+            }
+        }
+        when {
+            open == null -> when (val categories = browse.categories) {
+                null, Fetched.Loading -> Notice(stringResource(R.string.podcast_categories_loading), Modifier)
+                Fetched.Failed -> Retry(stringResource(R.string.podcast_categories_failed), podcast.onLoadCategories)
+                is Fetched.Ready -> LazyVerticalGrid(
+                    GridCells.Fixed(CategoryColumns),
+                    horizontalArrangement = Arrangement.spacedBy(Gap),
+                    verticalArrangement = Arrangement.spacedBy(Gap),
+                ) {
+                    items(categories.value, key = { it.id }) { category ->
+                        ChoiceButton(category.title, selected = false) { podcast.onOpenCategory(category) }
+                    }
+                }
+            }
+            rows == null -> when (browse.rows) {
+                Fetched.Failed -> Retry(stringResource(R.string.podcast_category_failed, open.title)) {
+                    podcast.onOpenCategory(open)
+                }
+                else -> Notice(stringResource(R.string.podcast_category_loading, open.title), Modifier)
+            }
+            rows.isEmpty() -> Notice(stringResource(R.string.podcast_category_none, open.title), Modifier)
+            row == null -> LazyVerticalGrid(
+                GridCells.Fixed(NamedColumns),
+                horizontalArrangement = Arrangement.spacedBy(Gap),
+                verticalArrangement = Arrangement.spacedBy(Gap),
+            ) {
+                items(rows.size) { i ->
+                    val each = rows[i]
+                    ChoiceButton(
+                        stringResource(R.string.podcast_row, each.title ?: featured, each.shows.size + each.episodes.size),
+                        selected = false,
+                    ) { rowIndex = i }
+                }
+            }
+            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(row.shows, key = { "show/${it.id}" }) { show ->
+                    ShowRow(show, state.follows(show), onToggle, onOpen)
+                }
+                items(row.episodes, key = { "episode/${it.id}" }) { episode ->
+                    EpisodeRow(
+                        episode,
+                        state.progress[episode.id],
+                        playing = episode.id == state.playing?.episodeId,
+                        onPlay = { onPlayFound(episode) },
+                        showName = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Retry(text: String, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
+        Notice(text, Modifier)
+        Bar {
+            BarSegment(onClick = onRetry, modifier = Modifier.width(ToolWidth * 2)) {
+                Text(stringResource(R.string.podcast_retry), style = MaterialTheme.typography.titleMedium)
             }
         }
     }

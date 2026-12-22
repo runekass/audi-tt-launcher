@@ -18,6 +18,15 @@ data class Season(val id: String, val title: String)
 /** A show's seasons, newest first as NRK lists them. [byMonth]: each season is a month. */
 data class ShowSeasons(val byMonth: Boolean, val seasons: List<Season>)
 
+/** One of NRK's categories on radio.nrk.no, such as Nyheter or Sport. */
+data class NrkCategory(val id: String, val title: String)
+
+/**
+ * One row of a category page, as NRK's editors put it together: its podcasts and podcast episodes, in NRK's
+ * order. [title] is null for the large pictures at the top of the page, which NRK gives no title.
+ */
+data class CategoryRow(val title: String?, val shows: List<PodcastShow>, val episodes: List<PodcastEpisode>)
+
 /** What a search found: podcast shows, and single episodes of podcasts. Best match first. */
 data class SearchFound(val shows: List<PodcastShow>, val episodes: List<PodcastEpisode>)
 
@@ -32,6 +41,11 @@ interface PodcastSource {
     suspend fun audioUrl(episodeId: String): String?
 
     suspend fun search(query: String): SearchFound?
+
+    suspend fun categories(): List<NrkCategory>?
+
+    /** The rows of the category's page that hold podcasts or podcast episodes. */
+    suspend fun category(id: String): List<CategoryRow>?
 
     companion object {
         const val PageSize = 30
@@ -62,6 +76,12 @@ class NrkPodcastSource : PodcastSource {
         val encoded = URLEncoder.encode(words, "UTF-8")
         return fetchText("$Base/radio/search/search?q=$encoded&take=$SearchTake")?.let(::parseNrkSearch)
     }
+
+    override suspend fun categories(): List<NrkCategory>? =
+        fetchText("$Base/radio/pages")?.let(::parseNrkCategories)
+
+    override suspend fun category(id: String): List<CategoryRow>? =
+        fetchText("$Base/radio/pages/${safe(id)}")?.let(::parseNrkCategory)
 
     private companion object {
         const val MaxQuery = 100
@@ -96,6 +116,107 @@ internal fun parseNrkSeasons(json: String): ShowSeasons? {
         Season(link.name.clean() ?: return@mapNotNull null, link.title.clean() ?: return@mapNotNull null)
     }.distinctBy { it.id }
     return ShowSeasons(byMonth = answer.seasonDisplayType == "month", seasons = seasons)
+}
+
+@Serializable
+private data class PageLink(val id: String? = null, val title: String? = null)
+
+@Serializable
+private data class PagesAnswer(val pages: List<PageLink> = emptyList())
+
+/** NRK's categories, in NRK's order. */
+internal fun parseNrkCategories(json: String): List<NrkCategory>? {
+    val answer = decode<PagesAnswer>(json) ?: return null
+    return answer.pages.mapNotNull { page ->
+        NrkCategory(page.id.clean() ?: return@mapNotNull null, page.title.clean() ?: return@mapNotNull null)
+    }.distinctBy { it.id }
+}
+
+@Serializable
+private data class PlugShow(val titles: Titles? = null)
+
+@Serializable
+private data class PlugEpisode(
+    val titles: Titles? = null,
+    val duration: String? = null,
+    val imageUrl: String? = null,
+    val podcast: PlugShow? = null,
+)
+
+@Serializable
+private data class PlugPodcast(val titles: Titles? = null)
+
+@Serializable
+private data class PlugLinks(val podcast: String? = null, val podcastEpisode: String? = null)
+
+@Serializable
+private data class Plug(
+    val type: String? = null,
+    @SerialName("_links") val links: PlugLinks? = null,
+    val podcast: PlugPodcast? = null,
+    val podcastEpisode: PlugEpisode? = null,
+)
+
+@Serializable
+private data class Included(val title: String? = null, val plugs: List<Plug> = emptyList())
+
+@Serializable
+private data class Section(val included: Included? = null)
+
+@Serializable
+private data class CategoryAnswer(val sections: List<Section> = emptyList())
+
+/** NRK names the large pictures at the top of a page "HERO", "HERO 2" and so on; listeners never see it. */
+private val HeroTitle = Regex("^HERO\\b.*", RegexOption.IGNORE_CASE)
+
+/**
+ * The rows of a category page with podcasts or podcast episodes in them, each item once in its row. Radio
+ * programmes, live channels and other kinds are left out: NRK plays them another way. NRK's untitled rows
+ * of large pictures, spread down the page, are joined into one row first.
+ */
+internal fun parseNrkCategory(json: String): List<CategoryRow>? {
+    val answer = decode<CategoryAnswer>(json) ?: return null
+    val rows = answer.sections.mapNotNull { section ->
+        val included = section.included ?: return@mapNotNull null
+        val plugs = included.plugs
+        val shows = plugs.filter { it.type == "podcast" }.mapNotNull { plug ->
+            val id = lastPart(plug.links?.podcast) ?: return@mapNotNull null
+            PodcastShow(id, plug.podcast?.titles?.title.clean() ?: return@mapNotNull null)
+        }.distinctBy { it.id }
+        val episodes = plugs.filter { it.type == "podcastEpisode" }.mapNotNull { plug ->
+            val episode = plug.podcastEpisode ?: return@mapNotNull null
+            val showId = lastPart(plug.links?.podcast) ?: return@mapNotNull null
+            PodcastEpisode(
+                id = lastPart(plug.links?.podcastEpisode) ?: return@mapNotNull null,
+                showId = showId,
+                showTitle = episode.podcast?.titles?.title.clean() ?: showId,
+                title = episode.titles?.title.clean() ?: return@mapNotNull null,
+                subtitle = episode.titles?.subtitle.clean(),
+                durationMs = isoDurationMs(episode.duration),
+                imageUrl = episode.imageUrl.clean()?.takeIf { it.startsWith("https://") },
+            )
+        }.distinctBy { it.id }
+        if (shows.isEmpty() && episodes.isEmpty()) return@mapNotNull null
+        CategoryRow(included.title.clean()?.takeUnless { HeroTitle.matches(it) }, shows, episodes)
+    }
+    val (featured, titled) = rows.partition { it.title == null }
+    if (featured.isEmpty()) return titled
+    val joined = CategoryRow(
+        null,
+        featured.flatMap { it.shows }.distinctBy { it.id },
+        featured.flatMap { it.episodes }.distinctBy { it.id },
+    )
+    return listOf(joined) + titled
+}
+
+/** "oppdatert" from "/podcasts/oppdatert". */
+private fun lastPart(path: String?): String? = path.clean()?.substringAfterLast('/').clean()
+
+/** "PT14M57S" in milliseconds; 0 if NRK's length cannot be read. */
+private fun isoDurationMs(iso: String?): Long = try {
+    iso?.let { java.time.Duration.parse(it).toMillis().coerceAtLeast(0) } ?: 0
+} catch (_: Exception) {
+    0
 }
 
 /** Search answers write "uri" where the catalog writes "url". */

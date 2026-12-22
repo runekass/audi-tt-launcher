@@ -109,8 +109,11 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
   - [ ] Migration tests for database versions 9 and 10 written but not run (instrumented tests erase the
     emulator's data)
   - [ ] Optional download over Wi-Fi at home, for listening without coverage
-  - [ ] Later: reorder followed shows; the show's picture while
-    nothing is loaded (the picture is blank until an episode starts)
+  - [x] Browse NRK's categories (Nyheter, Sport and the rest) while parked (Rune, 2026-12-22). Checked on
+    the emulator: Sport, then Podkaster om fotball, played Oppdatert's "Kampen om keeperplassen"
+  - [x] A podcast sign on the theme's tile while no episode is loaded, in place of the grey square
+    (Rune, 2026-12-22)
+  - [ ] Later: reorder followed shows
 - [ ] Later: auto-resume after ignition on, editing the station list, a source for Radio Norge and Radio Rock
 
 ## Proposed: speed limits and traffic (agreed with Rune 2026-12-22, not scheduled)

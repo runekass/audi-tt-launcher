@@ -270,6 +270,12 @@ NRJ, Radio Norge and Radio Rock. All AAC, all HTTPS.
   after "I am parked". NRK has no search inside one show, so the show's name and the words are sent to
   its search and only that show's episodes are kept, followed by any episodes already listed whose titles
   hold the words.
+- Browse NRK (Rune, 2026-12-22): NRK's categories from radio.nrk.no (`/radio/pages`), then the rows of
+  the one chosen (`/radio/pages/{id}`), then the row's items, behind "I am parked" like search: no
+  typing, but long lists to read. Only podcasts and podcast episodes are kept; live channels and radio
+  programmes are left out, as NRK plays them another way. NRK's untitled picture rows ("HERO") are joined
+  into one Featured row at the top. A category's rows are fetched each time it is opened, since NRK's
+  editors change them from day to day; the list of categories once while the app runs.
 - Followed shows keep NRK's title (database version 10), so shows found by searching are listed without
   asking NRK again. Shows followed in version 9 take the starter list's title.
 - Followed shows are saved per profile and copied with it (database versions 9 and 10). How far each episode

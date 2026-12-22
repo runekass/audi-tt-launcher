@@ -80,6 +80,18 @@ class PodcastViewModelTest {
             seasonsAsked += showId
             return seasons
         }
+        var categories: List<NrkCategory>? = null
+        var categoriesAsked = 0
+        override suspend fun categories(): List<NrkCategory>? {
+            categoriesAsked++
+            return categories
+        }
+        var rows: Map<String, List<CategoryRow>> = emptyMap()
+        val categoryAsked = mutableListOf<String>()
+        override suspend fun category(id: String): List<CategoryRow>? {
+            categoryAsked += id
+            return rows[id]
+        }
         override suspend fun audioUrl(episodeId: String) = audio
         var found: SearchFound? = SearchFound(emptyList(), emptyList())
         val searches = mutableListOf<String>()
@@ -317,6 +329,35 @@ class PodcastViewModelTest {
         assertEquals(PodcastSearch.Idle, model.uiState.value.search)
         model.choose(krim)
         assertEquals(PodcastSearch.Idle, model.uiState.value.showSearch)
+    }
+
+    @Test
+    fun categoriesAreFetchedOnceAndAgainOnlyAfterAFailure() = runTest {
+        val sport = NrkCategory("sport", "Sport")
+        val model = viewModel()
+        assertNull(model.uiState.value.browse.categories)
+        model.loadCategories()
+        assertEquals(Fetched.Failed, model.uiState.value.browse.categories)
+        source.categories = listOf(sport)
+        model.loadCategories()
+        model.loadCategories()
+        assertEquals(Fetched.Ready(listOf(sport)), model.uiState.value.browse.categories)
+        assertEquals(2, source.categoriesAsked)
+    }
+
+    @Test
+    fun aCategoryOpenedListsItsRowsAndIsFetchedAfreshEachTime() = runTest {
+        val sport = NrkCategory("sport", "Sport")
+        val row = CategoryRow("Podkaster om fotball", listOf(krim), listOf(e1))
+        val model = viewModel()
+        model.openCategory(sport)
+        assertEquals(NrkBrowse(open = sport, rows = Fetched.Failed), model.uiState.value.browse)
+        source.rows = mapOf("sport" to listOf(row))
+        model.openCategory(sport)
+        assertEquals(NrkBrowse(open = sport, rows = Fetched.Ready(listOf(row))), model.uiState.value.browse)
+        model.closeCategory()
+        assertEquals(NrkBrowse(), model.uiState.value.browse)
+        assertEquals(listOf("sport", "sport"), source.categoryAsked)
     }
 
     @Test

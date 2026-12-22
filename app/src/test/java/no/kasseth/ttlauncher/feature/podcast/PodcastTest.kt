@@ -175,6 +175,69 @@ class PodcastTest {
     }
 
     @Test
+    fun categoriesAreReadInNrksOrder() {
+        val pages = """
+            {"pages": [{"id": "forstaa", "title": "Nyheter"}, {"id": "sport", "title": "Sport"},
+              {"id": "sport", "title": "Sport"}, {"id": "", "title": "Uten id"}, {"id": "barn"}]}
+        """.trimIndent()
+        assertEquals(listOf(NrkCategory("forstaa", "Nyheter"), NrkCategory("sport", "Sport")), parseNrkCategories(pages))
+        assertNull(parseNrkCategories("not json"))
+    }
+
+    @Test
+    fun aCategoryKeepsOnlyRowsWithPodcastsAndJoinsItsUntitledRowsFirst() {
+        val page = """
+            {"sections": [
+              {"type": "included", "included": {"title": "HERO 2", "plugs": [
+                {"type": "podcast", "_links": {"podcast": "/podcasts/cold_front"},
+                 "podcast": {"titles": {"title": "Cold Front"}}}]}},
+              {"type": "included", "included": {"title": "Podkaster om fotball", "plugs": [
+                {"type": "podcastEpisode",
+                 "_links": {"podcastEpisode": "/podcasts/oppdatert/episodes/l_811", "podcast": "/podcasts/oppdatert"},
+                 "podcastEpisode": {"titles": {"title": "Kampen om keeperplassen", "subtitle": "Nyland"},
+                   "duration": "PT17M30S", "imageUrl": "https://gfx.nrk.no/abc", "podcast": {"titles": {"title": "Oppdatert"}}}},
+                {"type": "podcastEpisode", "_links": {"podcast": "/podcasts/oppdatert"},
+                 "podcastEpisode": {"titles": {"title": "Uten id"}}},
+                {"type": "series", "_links": {"series": "/series/dagens"}, "series": {}}]}},
+              {"type": "included", "included": {"title": "Kanaler", "plugs": [
+                {"type": "channel", "_links": {"channel": "/mediaelement/p1"}, "channel": {}}]}},
+              {"type": "included", "included": {"title": "HERO", "plugs": [
+                {"type": "podcast", "_links": {"podcast": "/podcasts/loepetid"},
+                 "podcast": {"titles": {"title": "Løpetid"}}},
+                {"type": "podcast", "_links": {"podcast": "/podcasts/cold_front"},
+                 "podcast": {"titles": {"title": "Cold Front"}}}]}}
+            ]}
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                CategoryRow(
+                    null,
+                    listOf(PodcastShow("cold_front", "Cold Front"), PodcastShow("loepetid", "Løpetid")),
+                    emptyList(),
+                ),
+                CategoryRow(
+                    "Podkaster om fotball",
+                    emptyList(),
+                    listOf(
+                        PodcastEpisode(
+                            id = "l_811",
+                            showId = "oppdatert",
+                            showTitle = "Oppdatert",
+                            title = "Kampen om keeperplassen",
+                            subtitle = "Nyland",
+                            durationMs = 1_050_000,
+                            imageUrl = "https://gfx.nrk.no/abc",
+                        ),
+                    ),
+                ),
+            ),
+            parseNrkCategory(page),
+        )
+        assertEquals(emptyList<CategoryRow>(), parseNrkCategory("{}"))
+        assertNull(parseNrkCategory("not json"))
+    }
+
+    @Test
     fun everyCatalogShowIdIsUniqueAndSafe() {
         val ids = PodcastCatalog.shows.map { it.id }
         assertEquals(ids.size, ids.toSet().size)

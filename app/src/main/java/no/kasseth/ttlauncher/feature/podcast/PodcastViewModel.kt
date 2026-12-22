@@ -64,6 +64,23 @@ sealed interface SeasonList {
     data class Ready(val seasons: ShowSeasons) : SeasonList
 }
 
+/** Something asked of NRK: on its way, failed, or here. */
+sealed interface Fetched<out T> {
+    data object Loading : Fetched<Nothing>
+    data object Failed : Fetched<Nothing>
+    data class Ready<T>(val value: T) : Fetched<T>
+}
+
+/**
+ * Browsing NRK's categories: the list of them, null until asked for; the one [open], if any, and its
+ * [rows].
+ */
+data class NrkBrowse(
+    val categories: Fetched<List<NrkCategory>>? = null,
+    val open: NrkCategory? = null,
+    val rows: Fetched<List<CategoryRow>>? = null,
+)
+
 /**
  * [shows] are the ones the active profile follows, in order, or every show in the catalog while it follows
  * none ([followsNone]). [show] is the one whose [episodes] are listed: the one chosen, or else the one
@@ -76,6 +93,7 @@ data class PodcastUiState(
     val followed: List<PodcastShow> = emptyList(),
     val search: PodcastSearch = PodcastSearch.Idle,
     val showSearch: PodcastSearch = PodcastSearch.Idle,
+    val browse: NrkBrowse = NrkBrowse(),
     val shows: List<PodcastShow> = emptyList(),
     val show: PodcastShow? = null,
     val season: Season? = null,
@@ -111,6 +129,8 @@ class PodcastViewModel(
     private var searching: Job? = null
     private val showSearch = MutableStateFlow<PodcastSearch>(PodcastSearch.Idle)
     private var searchingShow: Job? = null
+    private val browse = MutableStateFlow(NrkBrowse())
+    private var browsing: Job? = null
 
     private data class SeasonChoice(val showId: String, val season: Season)
 
@@ -212,8 +232,8 @@ class PodcastViewModel(
         )
     }
 
-    private val finding = combine(search, showSearch, shownSeason, seasons) { search, showSearch, season, seasons ->
-        PodcastUiState(search = search, showSearch = showSearch, season = season, seasons = seasons)
+    private val finding = combine(search, showSearch, shownSeason, seasons, browse) { search, showSearch, season, seasons, browse ->
+        PodcastUiState(search = search, showSearch = showSearch, season = season, seasons = seasons, browse = browse)
     }
 
     val uiState: StateFlow<PodcastUiState> = combine(parts, controls.state, finding) { state, radio, finding ->
@@ -222,6 +242,7 @@ class PodcastViewModel(
             showSearch = finding.showSearch,
             season = finding.season,
             seasons = finding.seasons,
+            browse = finding.browse,
             playing = radio.episode,
             status = if (radio.episode != null) radio.status else RadioStatus.STOPPED,
             positionMs = radio.positionMs,
@@ -287,6 +308,32 @@ class PodcastViewModel(
             val episodes = (found.episodes.filter { it.showId == show.id } + listed).distinctBy { it.id }
             showSearch.value = PodcastSearch.Done(words, emptyList(), episodes)
         }
+    }
+
+    /** Fetches NRK's categories, unless they are here already or on their way. */
+    fun loadCategories() {
+        val now = browse.value.categories
+        if (now is Fetched.Ready || now == Fetched.Loading) return
+        browse.value = browse.value.copy(categories = Fetched.Loading)
+        viewModelScope.launch {
+            val found = source.categories()
+            browse.value = browse.value.copy(categories = found?.let { Fetched.Ready(it) } ?: Fetched.Failed)
+        }
+    }
+
+    /** Fetches the rows of [category] afresh: NRK's editors change them from day to day. */
+    fun openCategory(category: NrkCategory) {
+        browsing?.cancel()
+        browse.value = browse.value.copy(open = category, rows = Fetched.Loading)
+        browsing = viewModelScope.launch {
+            val rows = source.category(category.id)
+            browse.value = browse.value.copy(rows = rows?.let { Fetched.Ready(it) } ?: Fetched.Failed)
+        }
+    }
+
+    fun closeCategory() {
+        browsing?.cancel()
+        browse.value = browse.value.copy(open = null, rows = null)
     }
 
     fun clearShowSearch() {
