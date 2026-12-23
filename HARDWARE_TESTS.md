@@ -110,6 +110,7 @@ offers only **Preview**.
 | Google Play services installed (version) | |
 | **Add widget > Live map** asks for location; **Precise** and **While using the app** | |
 | Map appears and follows the car | |
+| Right after the unit starts, the map zooms in on the car without waiting for the car to move | |
 | **Position uncertain** appears in a tunnel or garage, and goes away outside | |
 | Map is readable at night (it is light on older Play services) | |
 | Tap on the map opens Google Maps | |

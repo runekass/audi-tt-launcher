@@ -52,7 +52,9 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import no.kasseth.ttlauncher.R
 
 /** Above this, or when older than [STALE_AFTER_MILLIS], the position is shown as uncertain. */
@@ -138,9 +140,23 @@ private fun LiveMap() {
     }
     val camera = rememberCameraPositionState { position = Overview }
     LaunchedEffect(location?.latitude, location?.longitude) {
-        if (location != null) {
-            val zoom = if (camera.position.zoom < FollowZoom - 1) FollowZoom else camera.position.zoom
-            camera.animate(CameraUpdateFactory.newLatLngZoom(LatLng(location.latitude, location.longitude), zoom), 800)
+        if (location == null) return@LaunchedEffect
+        val here = LatLng(location.latitude, location.longitude)
+        if (camera.position.zoom < FollowZoom - 1) {
+            // The first fix: straight to the car, not a long flight from the overview. A move asked for
+            // before the map is ready is kept and made once it is, even offline.
+            camera.move(CameraUpdateFactory.newLatLngZoom(here, FollowZoom))
+            return@LaunchedEffect
+        }
+        val update = CameraUpdateFactory.newLatLngZoom(here, camera.position.zoom)
+        try {
+            camera.animate(update, 800)
+        } catch (e: CancellationException) {
+            // The map stops an animation of its own accord too, such as while it is still starting; that
+            // used to leave it on all of Norway until the car moved. A new position cancels this effect
+            // itself, and then the next one takes over.
+            if (!isActive) throw e
+            camera.move(update)
         }
     }
 

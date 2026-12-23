@@ -141,7 +141,9 @@ Guidance only: the driver's own reading of the signs always comes first.
   Unit tests only
 - [x] Store the limits for the road ahead: tiles saved for up to 30 days, the next tile fetched 400 m before it
 - [x] Fixed: a car standing still was shown as "Position uncertain" after 10 s (map and sign)
-- [ ] The map misses its first zoom when the position comes before the map is ready; it zooms once the car moves
+- [x] Fixed: the map missed its first zoom when the position came before the map was ready. It now jumps
+  to the car on the first fix, and moves at once when the map stops an animation itself. Never seen on the
+  emulator, so only checked that cold starts, online and offline, still zoom in
 - [x] Over-limit warning: the sign turns red, the GPS speed shows and a soft chime plays, with a small margin.
   No pop-ups (2026-12-23). Not yet tried at speed
 - [x] Mute button on the widget, and Settings > Speed warning with sound on/off and the margin, 0 to 20 km/h
