@@ -22,12 +22,13 @@ import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.LauncherButton
+import no.kasseth.ttlauncher.ui.theme.HomeButton
 
 private enum class Step { BROWSE, CONFIRM_CHOOSE, CHOOSE, CONFIRM_VIDEO, NO_PLAY_STORE }
 
 /**
  * Every installed app, with tabs for navigation and video. Video apps ask whether the car is parked
- * each time. [onSetInHub] is null when choices cannot be saved.
+ * each time. [onSetInHub] is null when choices cannot be saved. Opens on [initialHub], or all apps if null.
  */
 @Composable
 fun AppsScreen(
@@ -36,8 +37,9 @@ fun AppsScreen(
     onOpen: (InstalledApp) -> Unit,
     onSetInHub: ((AppHub, packageName: String, shown: Boolean) -> Unit)?,
     onClose: () -> Unit,
+    initialHub: AppHub? = null,
 ) {
-    var hub by rememberSaveable { mutableStateOf<AppHub?>(null) }
+    var hub by rememberSaveable { mutableStateOf(initialHub) }
     var step by rememberSaveable { mutableStateOf(Step.BROWSE) }
     var videoKey by rememberSaveable { mutableStateOf<String?>(null) }
     val browse = { step = Step.BROWSE }
@@ -57,6 +59,7 @@ fun AppsScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    HomeButton(onClose)
                     LauncherButton(stringResource(R.string.apps_all), { hub = null }, chosen = current == null)
                     AppHub.entries.forEach {
                         LauncherButton(stringResource(it.title), { hub = it }, chosen = current == it)
@@ -77,7 +80,6 @@ fun AppsScreen(
                         } else if (onSetInHub != null) {
                             LauncherButton(stringResource(R.string.hub_choose), { step = Step.CONFIRM_CHOOSE })
                         }
-                        LauncherButton(stringResource(R.string.apps_close), onClose)
                     }
                 }
                 AppGrid(

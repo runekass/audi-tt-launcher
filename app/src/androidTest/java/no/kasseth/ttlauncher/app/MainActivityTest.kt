@@ -63,13 +63,15 @@ class MainActivityTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before
-    fun waitForPages() = waitForText("Pages")
+    fun waitForPages() = waitForText("Media")
 
     @OptIn(ExperimentalTestApi::class)
     private fun waitForText(text: String) = compose.waitUntilAtLeastOneExists(hasText(text), 5_000)
 
+    /** Edit, Pages and Profiles are in Settings since the dock was given Navigation, Media and Phone. */
     private fun openWhenParked(button: String) {
-        compose.onNodeWithText(button).performClick()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(if (button == "Edit") "Edit this page" else button).performClick()
         compose.onNodeWithText("I am parked").performClick()
     }
 
@@ -89,8 +91,8 @@ class MainActivityTest {
         click("Settings")
         compose.onNodeWithText("Android settings").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithText("Home app").assertIsDisplayed().assertHasClickAction()
-        click("Close")
-        waitForText("Edit")
+        compose.onNodeWithContentDescription("Home").performClick()
+        waitForText("Media")
     }
 
     @Test
@@ -163,10 +165,10 @@ class MainActivityTest {
         compose.onNodeWithText("Clock").performClick()
         widget("Clock, column 1, row 1, size 2 by 2").assertIsDisplayed()
         compose.onNodeWithText("Save").performClick()
-        waitForText("Edit")
+        waitForText("Media")
 
         compose.activityRule.scenario.recreate()
-        waitForText("Edit")
+        waitForText("Media")
         openWhenParked("Edit")
         widget("Clock, column 1, row 1, size 2 by 2").assertIsDisplayed()
         widget("Clock, column 1, row 3, size 2 by 2").assertIsDisplayed()
@@ -190,7 +192,7 @@ class MainActivityTest {
         compose.onNodeWithText("Keep editing").performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Discard").performClick()
-        waitForText("Edit")
+        waitForText("Media")
         compose.onAllNodesWithText("Choose a station").assertCountEquals(1)
     }
 
@@ -199,7 +201,7 @@ class MainActivityTest {
         compose.onAllNodesWithText("Choose a station")[0].performTouchInput { longClick() }
         compose.onNodeWithText("I am parked").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
-        waitForText("Edit")
+        waitForText("Media")
     }
 
     @Test
@@ -250,6 +252,7 @@ class MainActivityTest {
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
 
     private fun manageProfiles() {
+        click("Settings")
         click("Profiles")
         click("Manage")
         click("I am parked")
@@ -272,7 +275,7 @@ class MainActivityTest {
         waitForText("Anna")
         click("Done")
         click("Anna")
-        waitForText("Pages")
+        waitForText("Media")
         compose.onNodeWithText("Anna").assertIsDisplayed()
         compose.onAllNodesWithText("1 of 2").assertCountEquals(0)
 
@@ -281,9 +284,10 @@ class MainActivityTest {
         manageProfiles()
         click("Startup")
         click("Run startup now")
-        waitForText("Pages")
+        waitForText("Media")
         compose.onNodeWithText("Anna").assertIsDisplayed()
 
+        click("Settings")
         click("Profiles")
         click("Driver")
         waitForText("1 of 2")
@@ -300,7 +304,7 @@ class MainActivityTest {
         compose.onAllNodesWithText("Cancel").assertCountEquals(0)
         Espresso.pressBack()
         click("Guest")
-        waitForText("Pages")
+        waitForText("Media")
         compose.onNodeWithText("Guest").assertIsDisplayed()
     }
 
@@ -325,7 +329,7 @@ class MainActivityTest {
         waitForText("Who is driving?")
         compose.onAllNodesWithText("SIMULATED phone connected").assertCountEquals(2)
         click("Profile 2")
-        waitForText("Pages")
+        waitForText("Media")
         compose.onNodeWithText("Profile 2").assertIsDisplayed()
     }
 
@@ -390,9 +394,9 @@ class MainActivityTest {
         click("Layouts")
         click("Wide")
         click("Save")
-        waitForText("Edit")
+        waitForText("Media")
         compose.activityRule.scenario.recreate()
-        waitForText("Edit")
+        waitForText("Media")
         openWhenParked("Edit")
         widget("Clock, column 1, row 1, size 4 by 2").assertIsDisplayed()
         widget("Internet radio, column 1, row 3, size 2 by 2").assertIsDisplayed()
@@ -421,8 +425,8 @@ class MainActivityTest {
         click("Settings")
         compose.onNodeWithText("Only watch video while parked.").assertIsDisplayed()
         Espresso.pressBack()
-        click("Close")
-        waitForText("Edit")
+        compose.onNodeWithContentDescription("Home").performClick()
+        waitForText("Media")
     }
 
     /** Taps, long presses and swipes on the map must reach the launcher, not the map. */
@@ -440,7 +444,7 @@ class MainActivityTest {
         click("Layouts")
         click("Navigation")
         click("Save")
-        waitForText("Edit")
+        waitForText("Media")
 
         val map = compose.onNodeWithText(
             when (mapAvailability(compose.activity)) {

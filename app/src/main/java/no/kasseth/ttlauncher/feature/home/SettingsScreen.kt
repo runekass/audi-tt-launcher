@@ -18,9 +18,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.ui.theme.HomeButton
+import no.kasseth.ttlauncher.ui.theme.TabTitle
 
+/**
+ * The launcher's own settings, and the way to Android's. [onEdit], [onPages] and [onProfiles] are null when
+ * saved data cannot be used; their buttons are then dimmed.
+ */
 @Composable
-fun SettingsScreen(onAndroidSettings: () -> Unit, onChooseHomeApp: () -> Unit, onClose: () -> Unit) {
+fun SettingsScreen(
+    onAndroidSettings: () -> Unit,
+    onChooseHomeApp: () -> Unit,
+    onEdit: (() -> Unit)?,
+    onPages: (() -> Unit)?,
+    onProfiles: (() -> Unit)?,
+    onClose: () -> Unit,
+) {
     BackHandler(onBack = onClose)
     Column(
         modifier = Modifier.safeDrawingPadding().padding(16.dp),
@@ -28,11 +41,22 @@ fun SettingsScreen(onAndroidSettings: () -> Unit, onChooseHomeApp: () -> Unit, o
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.dock_settings), style = MaterialTheme.typography.headlineMedium)
-            LauncherButton(stringResource(R.string.apps_close), onClose)
+            HomeButton(onClose)
+            TabTitle(stringResource(R.string.dock_settings))
+        }
+        // What used to be in the dock: the home screen's pages and the profiles.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LauncherButton(stringResource(R.string.settings_edit_page), { onEdit?.invoke() }, Modifier.weight(1f), enabled = onEdit != null)
+            LauncherButton(stringResource(R.string.dock_pages), { onPages?.invoke() }, Modifier.weight(1f), enabled = onPages != null)
+            LauncherButton(
+                stringResource(R.string.dock_profiles),
+                { onProfiles?.invoke() },
+                Modifier.weight(1f),
+                enabled = onProfiles != null,
+            )
         }
         LauncherButton(stringResource(R.string.settings_android), onAndroidSettings, Modifier.fillMaxWidth())
         LauncherButton(stringResource(R.string.dock_home_app), onChooseHomeApp, Modifier.fillMaxWidth())

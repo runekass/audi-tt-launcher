@@ -137,6 +137,16 @@
     <string name="startup_waiting">Looking for phones…</string>
     <string name="startup_waiting_simulated">Looking for SIMULATED phones…</string>
     <string name="dock_settings">Settings</string>
+    <string name="dock_navigation">Navigation</string>
+    <string name="dock_media">Media</string>
+    <string name="dock_phone">Phone</string>
+    <string name="settings_edit_page">Edit this page</string>
+    <string name="settings_layout">Home screen</string>
+    <string name="profile_page_theme">Theme: %1$s</string>
+    <string name="profile_page_phones">Phones linked: %1$d</string>
+    <string name="profile_page_guest">The guest profile has no phones.</string>
+    <string name="profile_page_switch">Switch driver</string>
+    <string name="profile_page_manage">Manage profiles</string>
     <string name="settings_screen_info">Screen: %1$d × %2$d px at %3$d dpi, %4$d × %5$d dp, text size %6$d %%</string>
     <string name="dock_home_app">Home app</string>
     <string name="settings_unavailable">This device does not offer that settings screen</string>

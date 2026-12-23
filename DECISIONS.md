@@ -317,3 +317,15 @@ layout and too narrow for one row. Narrow tiles have less padding, and the butto
 a tile is that small only on a denser screen, where 44 dp is still more pixels than 56 dp at 160 dpi.
 Checked on the emulator at 160, 180, 200 and 213 dpi; at 240 dpi the default tile still has only play.
 Settings shows the screen's size, density and text size, since the XTRONS has no shell.
+
+## 2026-12-23: Home at the top left, and a dock for driving
+From Rune, with a picture of the buttons he wanted. Every screen has a Home button at the top left;
+on the home screen it goes to the first page, and the driver's name beside it opens a profile page
+(theme, how many phones, Switch driver, Manage profiles). The buttons slant into each other with a
+line in the theme's accent colour along the bottom, after the picture.
+
+The dock holds what is used while driving: Apps, Navigation (the Apps screen's Navigation tab, so the
+driver's own choice of navigation apps), Media (the radio and podcast screen; named for the sources
+still to come), Phone (dimmed until calls work in Milestone 5) and Settings. Edit, Pages and Profiles
+moved into Settings, as they are only for when parked. Apps and Settings lost their Close buttons,
+since Home does the same.

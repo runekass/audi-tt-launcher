@@ -45,6 +45,9 @@ import no.kasseth.ttlauncher.feature.widgets.formatTime
 import no.kasseth.ttlauncher.ui.theme.Bar
 import no.kasseth.ttlauncher.ui.theme.BarDivider
 import no.kasseth.ttlauncher.ui.theme.BarLabelButton
+import no.kasseth.ttlauncher.ui.theme.HomeButton
+import no.kasseth.ttlauncher.ui.theme.TopButton
+import no.kasseth.ttlauncher.ui.theme.TopButtons
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.labelsFitBeside
 import no.kasseth.ttlauncher.ui.theme.TabTitle
@@ -57,7 +60,8 @@ private val DockHeight = 72.dp
 private val GoogleMapsApp = AppShortcutConfig(GOOGLE_MAPS, "com.google.android.maps.MapsActivity", "Google Maps")
 
 /**
- * [onEdit], [onManagePages] and [onProfiles] are null when saved data cannot be used.
+ * [onEdit] (a long press on the page) and [onProfile] are null when saved data cannot be used. [onPhone] is
+ * null until calls are implemented, and its button is then dimmed.
  * [banner] is shown over the top of the page, so the page does not move under the user's finger.
  */
 @Composable
@@ -70,11 +74,13 @@ fun HomeScreen(
     onOpenApp: (AppShortcutConfig) -> Unit,
     onNavigate: (DestinationConfig) -> Unit,
     onHome: () -> Unit,
+    onProfile: (() -> Unit)?,
     onApps: () -> Unit,
-    onEdit: (() -> Unit)?,
-    onManagePages: (() -> Unit)?,
-    onProfiles: (() -> Unit)?,
+    onNavigation: () -> Unit,
+    onMedia: () -> Unit,
+    onPhone: (() -> Unit)?,
     onSettings: () -> Unit,
+    onEdit: (() -> Unit)?,
     notice: String? = null,
     banner: (@Composable () -> Unit)? = null,
 ) {
@@ -82,7 +88,7 @@ fun HomeScreen(
         modifier = Modifier.safeDrawingPadding().padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        StatusBar(profileName, pages, pagerState.currentPage, notice, now)
+        StatusBar(profileName, pages, pagerState.currentPage, notice, now, onHome, onProfile)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(
                 state = pagerState,
@@ -101,7 +107,7 @@ fun HomeScreen(
             }
             if (banner != null) Box(Modifier.padding(horizontal = ScreenMargin)) { banner() }
         }
-        Dock(onHome, onApps, onEdit, onManagePages, onProfiles, onSettings)
+        Dock(onApps, onNavigation, onMedia, onPhone, onSettings)
     }
 }
 
@@ -111,78 +117,65 @@ fun HomeScreen(
  */
 @Composable
 private fun Dock(
-    onHome: () -> Unit,
     onApps: () -> Unit,
-    onEdit: (() -> Unit)?,
-    onManagePages: (() -> Unit)?,
-    onProfiles: (() -> Unit)?,
+    onNavigation: () -> Unit,
+    onMedia: () -> Unit,
+    onPhone: (() -> Unit)?,
     onSettings: () -> Unit,
 ) {
     val labels = listOf(
-        stringResource(R.string.dock_home),
         stringResource(R.string.dock_apps),
-        stringResource(R.string.dock_edit),
-        stringResource(R.string.dock_pages),
-        stringResource(R.string.dock_profiles),
+        stringResource(R.string.dock_navigation),
+        stringResource(R.string.dock_media),
+        stringResource(R.string.dock_phone),
         stringResource(R.string.dock_settings),
     )
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin)) {
-        // Each of the six parts gets an equal share, less the five dividers.
+        // Each part gets an equal share, less the dividers.
         val stacked = !labelsFitBeside(labels, (maxWidth - (labels.size - 1).dp) / labels.size)
         Bar(Modifier.fillMaxWidth(), height = DockHeight) {
-            BarLabelButton(R.drawable.ic_home, labels[0], onHome, Modifier.weight(1f), stacked = stacked)
+            BarLabelButton(R.drawable.ic_apps, labels[0], onApps, Modifier.weight(1f), stacked = stacked)
             BarDivider()
-            BarLabelButton(R.drawable.ic_apps, labels[1], onApps, Modifier.weight(1f), stacked = stacked)
+            BarLabelButton(R.drawable.ic_navigation, labels[1], onNavigation, Modifier.weight(1f), stacked = stacked)
             BarDivider()
-            BarLabelButton(
-                R.drawable.ic_edit,
-                labels[2],
-                onClick = { onEdit?.invoke() },
-                modifier = Modifier.weight(1f),
-                enabled = onEdit != null,
-                stacked = stacked,
-            )
+            BarLabelButton(R.drawable.ic_media, labels[2], onMedia, Modifier.weight(1f), stacked = stacked)
             BarDivider()
             BarLabelButton(
-                R.drawable.ic_pages,
+                R.drawable.ic_phone,
                 labels[3],
-                onClick = { onManagePages?.invoke() },
+                onClick = { onPhone?.invoke() },
                 modifier = Modifier.weight(1f),
-                enabled = onManagePages != null,
+                enabled = onPhone != null,
                 stacked = stacked,
             )
             BarDivider()
-            BarLabelButton(
-                R.drawable.ic_person,
-                labels[4],
-                onClick = { onProfiles?.invoke() },
-                modifier = Modifier.weight(1f),
-                enabled = onProfiles != null,
-                stacked = stacked,
-            )
-            BarDivider()
-            BarLabelButton(R.drawable.ic_settings, labels[5], onSettings, Modifier.weight(1f), stacked = stacked)
+            BarLabelButton(R.drawable.ic_settings, labels[4], onSettings, Modifier.weight(1f), stacked = stacked)
         }
     }
 }
 
+/** Home and the driver's name at the top left, then the page, any notice and the time. */
 @Composable
-private fun StatusBar(profileName: String, pages: List<Page>, current: Int, notice: String?, now: ZonedDateTime) {
+private fun StatusBar(
+    profileName: String,
+    pages: List<Page>,
+    current: Int,
+    notice: String?,
+    now: ZonedDateTime,
+    onHome: () -> Unit,
+    onProfile: (() -> Unit)?,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            profileName,
-            modifier = Modifier.widthIn(max = 280.dp),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        TopButtons {
+            HomeButton(onHome, more = true)
+            TopButton(R.drawable.ic_person, profileName, onClick = { onProfile?.invoke() }, maxWidth = 260.dp)
+        }
         // The page is shown like the chosen source on the radio screen.
-        TabTitle(pages.getOrNull(current)?.name.orEmpty(), Modifier.widthIn(max = 320.dp))
+        TabTitle(pages.getOrNull(current)?.name.orEmpty(), Modifier.widthIn(max = 260.dp))
         if (pages.size > 1) {
             Text(
                 stringResource(R.string.page_position, current + 1, pages.size),
@@ -250,7 +243,11 @@ private fun HomeScreenPreview() {
     val pages = listOf(Page("1", "Home", DefaultHomeLayout), Page("2", "Music", DefaultHomeLayout))
     LauncherTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
-            HomeScreen("Driver", pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(), {}, {}, {}, {}, {}, {}, {}, {})
+            HomeScreen(
+                "Driver", pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(),
+                onOpenApp = {}, onNavigate = {}, onHome = {}, onProfile = {}, onApps = {}, onNavigation = {},
+                onMedia = {}, onPhone = null, onSettings = {}, onEdit = {},
+            )
         }
     }
 }

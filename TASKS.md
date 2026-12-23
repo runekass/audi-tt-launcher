@@ -28,6 +28,11 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [x] Editor with add/move/remove/save/cancel; safe default layout
 - [x] Built-in clock, app shortcut and sample radio widgets
 - [x] Unit tests for bounds, overlap, serialization and migrations
+- [x] Slanted Home button at the top left of every screen; on home, the driver's name beside it opens
+  their profile page (Rune, 2026-12-23)
+- [x] Dock: Apps, Navigation, Media, Phone, Settings. Edit, Pages and Profiles moved into Settings
+- [ ] Phone in the dock: dimmed until calls work (Milestone 5)
+- [ ] Instrumented tests updated for the new dock but not run: they erase the app's data
 
 ## Milestone 2: profiles
 - [x] Profile add, copy, rename and delete; permanent guest profile

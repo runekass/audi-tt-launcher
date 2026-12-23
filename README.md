@@ -37,7 +37,7 @@ before making it the home app; it includes the way back to the original launcher
 ## Feature status
 | Feature | Status |
 |---|---|
-| Full-screen landscape home, status bar, dock | Working |
+| Full-screen landscape home, status bar with Home and the driver's profile, dock (Apps, Navigation, Media, Phone, Settings) | Working; Phone not yet |
 | Several home pages: swipe, add, rename, reorder, delete | Working, saved on the device |
 | 4x4 widget grid with bounds and overlap rules | Working |
 | Clock widget | Working |

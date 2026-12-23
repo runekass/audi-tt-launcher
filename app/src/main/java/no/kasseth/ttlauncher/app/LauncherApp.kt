@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
@@ -46,6 +47,7 @@ import no.kasseth.ttlauncher.feature.home.SettingsScreen
 import no.kasseth.ttlauncher.feature.profiles.ManageProfilesScreen
 import no.kasseth.ttlauncher.feature.profiles.ProfileChooser
 import no.kasseth.ttlauncher.feature.profiles.ProfileOffer
+import no.kasseth.ttlauncher.feature.profiles.ProfilePage
 import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
 import no.kasseth.ttlauncher.feature.profiles.SimulatedPhones
 import no.kasseth.ttlauncher.feature.profiles.StartupPhase
@@ -61,7 +63,8 @@ import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private enum class Destination {
-    HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS, SETTINGS, RADIO
+    HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
+    SETTINGS, RADIO
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -113,6 +116,8 @@ fun LauncherApp(
 
             val editor by viewModel.editor.collectAsStateWithLifecycle()
             var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
+            // The tab the Apps screen opens on: the dock's Navigation opens it on navigation apps.
+            var appsHub by rememberSaveable { mutableStateOf<AppHub?>(null) }
             // Each profile starts on its first page.
             val pagerState = key(session.activeId) { rememberPagerState { pages.orEmpty().size } }
             val scope = rememberCoroutineScope()
@@ -168,6 +173,12 @@ fun LauncherApp(
                     onSave = viewModel::saveEditing,
                     onClose = viewModel::discardEditing,
                 )
+                destination == Destination.PROFILE && activeProfile != null -> ProfilePage(
+                    profile = activeProfile,
+                    onHome = goHome,
+                    onSwitch = { destination = Destination.PROFILES },
+                    onManage = { destination = Destination.CONFIRM_PROFILES }.takeUnless { loadFailed },
+                )
                 destination == Destination.PROFILES -> {
                     BackHandler(onBack = goHome)
                     ProfileChooser(
@@ -218,8 +229,16 @@ fun LauncherApp(
                         { hub, app, shown -> profileViewModel.setInHub(profile.id, hub, app, shown) }
                     },
                     onClose = goHome,
+                    initialHub = appsHub,
                 )
-                destination == Destination.SETTINGS -> SettingsScreen(onOpenSettings, onChooseHomeApp, onClose = goHome)
+                destination == Destination.SETTINGS -> SettingsScreen(
+                    onAndroidSettings = onOpenSettings,
+                    onChooseHomeApp = onChooseHomeApp,
+                    onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed || pages == null },
+                    onPages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed || pages == null },
+                    onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
+                    onClose = goHome,
+                )
                 destination == Destination.RADIO -> RadioScreen(
                     radio = radio,
                     podcast = PodcastHandle(
@@ -249,7 +268,8 @@ fun LauncherApp(
                     onClose = goHome,
                 )
                 pages == null -> Unit
-                loadFailed || destination == Destination.HOME -> {
+                // Also for the profile page while no profile is loaded.
+                loadFailed || destination == Destination.HOME || destination == Destination.PROFILE -> {
                     val offer by profileViewModel.offer.collectAsStateWithLifecycle()
                     CompositionLocalProvider(LocalRadio provides radio) {
                     HomeScreen(
@@ -261,11 +281,20 @@ fun LauncherApp(
                         onOpenApp = { onOpenApp(apps?.find(it), it) },
                         onNavigate = onNavigate,
                         onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
-                        onApps = { destination = Destination.APPS },
-                        onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed },
-                        onManagePages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed },
-                        onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
+                        onProfile = { destination = Destination.PROFILE }.takeUnless { loadFailed || activeProfile == null },
+                        onApps = {
+                            appsHub = null
+                            destination = Destination.APPS
+                        },
+                        onNavigation = {
+                            appsHub = AppHub.NAVIGATION
+                            destination = Destination.APPS
+                        },
+                        onMedia = { destination = Destination.RADIO },
+                        // Calls come with Bluetooth, in Milestone 5.
+                        onPhone = null,
                         onSettings = { destination = Destination.SETTINGS },
+                        onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed },
                         notice = when {
                             loadFailed -> stringResource(R.string.pages_load_failed)
                             session.phase != StartupPhase.WAITING -> null

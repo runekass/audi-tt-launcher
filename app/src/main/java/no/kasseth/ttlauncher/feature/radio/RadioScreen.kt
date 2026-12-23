@@ -64,6 +64,7 @@ import no.kasseth.ttlauncher.ui.theme.BarDivider
 import no.kasseth.ttlauncher.ui.theme.BarHeight
 import no.kasseth.ttlauncher.ui.theme.BarIconButton
 import no.kasseth.ttlauncher.ui.theme.BarSegment
+import no.kasseth.ttlauncher.ui.theme.HomeButton
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.TabTitle
 
@@ -280,13 +281,6 @@ fun RadioScreen(
 }
 
 /** The tab in the top left corner, like MBUX's, that goes back to the home screen. */
-@Composable
-private fun HomeButton(onClick: () -> Unit, modifier: Modifier) {
-    Bar(modifier) {
-        BarIconButton(R.drawable.ic_home, stringResource(R.string.radio_home), onClick, width = 88.dp)
-    }
-}
-
 @Composable
 private fun Message(text: String, modifier: Modifier) {
     Text(

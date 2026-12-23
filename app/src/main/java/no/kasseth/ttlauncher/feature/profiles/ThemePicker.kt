@@ -95,7 +95,7 @@ private fun ThemeCard(theme: ThemeId, chosen: Boolean, onClick: () -> Unit, modi
     }
 }
 
-private val ThemeId.title
+internal val ThemeId.title
     get() = when (this) {
         ThemeId.NEUTRAL -> R.string.theme_neutral
         ThemeId.SPORT -> R.string.theme_sport
