@@ -65,6 +65,7 @@ import no.kasseth.ttlauncher.core.model.formatDuration
 import no.kasseth.ttlauncher.feature.radio.RadioStatus
 import no.kasseth.ttlauncher.feature.radio.statusText
 import no.kasseth.ttlauncher.ui.theme.Bar
+import no.kasseth.ttlauncher.ui.theme.ListRow
 import no.kasseth.ttlauncher.ui.theme.BarDivider
 import no.kasseth.ttlauncher.ui.theme.BarIconButton
 import no.kasseth.ttlauncher.ui.theme.BarSegment
@@ -378,7 +379,7 @@ private fun YearChoices(years: List<String>, chosen: String?, onNewest: () -> Un
 
 @Composable
 private fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit) {
-    Bar(Modifier.fillMaxWidth()) {
+    Bar(Modifier.fillMaxWidth(), plain = true) {
         BarSegment(onClick = onClick, modifier = Modifier.weight(1f).semantics { this.selected = selected }) {
             Text(
                 label,
@@ -526,7 +527,7 @@ private fun EpisodeRow(
             else -> null
         },
     ).joinToString(" · ")
-    Bar(Modifier.fillMaxWidth(), height = EpisodeHeight) {
+    ListRow(Modifier.fillMaxWidth(), height = EpisodeHeight) {
         BarSegment(
             onClick = onPlay,
             modifier = Modifier.weight(1f).semantics { selected = playing },
@@ -859,7 +860,7 @@ private fun searchedFor(search: PodcastSearch): String? = when (search) {
 @Composable
 private fun ShowRow(show: PodcastShow, following: Boolean, onToggle: (PodcastShow) -> Unit, onOpen: (PodcastShow) -> Unit) {
     val openLabel = stringResource(R.string.podcast_open_show, show.title)
-    Bar(Modifier.fillMaxWidth()) {
+    ListRow(Modifier.fillMaxWidth()) {
         BarSegment(
             onClick = { onOpen(show) },
             modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = openLabel },

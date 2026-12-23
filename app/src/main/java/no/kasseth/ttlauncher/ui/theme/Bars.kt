@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -77,15 +78,33 @@ private const val DisabledAlpha = 0.38f
  * at the top of the screen: a line in the theme's accent colour along the bottom, fading up the sides.
  */
 @Composable
-fun Bar(modifier: Modifier = Modifier, height: Dp = BarHeight, content: @Composable RowScope.() -> Unit) {
+fun Bar(
+    modifier: Modifier = Modifier,
+    height: Dp = BarHeight,
+    /** Only the tile, without the glow: for grids of choices, where many glows side by side are too busy. */
+    plain: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
     val skin = LocalSkin.current
     val shape = remember(skin.shape) { BarShape(skin.shape) }
     Row(
         // The same glow along the bottom as the buttons at the top of the screen.
-        modifier.height(height).accentGlow(shape),
+        modifier.height(height).then(if (plain) Modifier.clip(shape).background(skin.tile, shape) else Modifier.accentGlow(shape)),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
+}
+
+/**
+ * One row of a long list, such as episodes or stations: no frame, only a thin line under it, so a screen
+ * full of rows stays calm. Holds the same parts as a [Bar].
+ */
+@Composable
+fun ListRow(modifier: Modifier = Modifier, height: Dp = BarHeight, content: @Composable RowScope.() -> Unit) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().height(height), verticalAlignment = Alignment.CenterVertically, content = content)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)))
+    }
 }
 
 @Composable

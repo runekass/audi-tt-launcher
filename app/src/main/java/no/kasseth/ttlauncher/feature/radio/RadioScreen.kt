@@ -65,6 +65,7 @@ import no.kasseth.ttlauncher.ui.theme.BarHeight
 import no.kasseth.ttlauncher.ui.theme.BarIconButton
 import no.kasseth.ttlauncher.ui.theme.BarSegment
 import no.kasseth.ttlauncher.ui.theme.HomeButton
+import no.kasseth.ttlauncher.ui.theme.ListRow
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.TabTitle
 
@@ -469,7 +470,7 @@ private fun FavouriteSettings(
             }
         }
         itemsIndexed(favorites, key = { _, it -> it.id }) { i, station ->
-            Bar(Modifier.fillMaxWidth()) {
+            ListRow(Modifier.fillMaxWidth()) {
                 Row(
                     Modifier.weight(1f).padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),

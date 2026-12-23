@@ -341,3 +341,8 @@ on every screen. Tiles that only show something (widgets, the station carousel) 
 The screen is no longer flat black: the skin's colours from top to bottom, a faint light from the top
 left, and a soft glow in the accent colour rising from the bottom. Kept faint for readability and night
 driving; to be judged on the XTRONS in daylight and at night.
+
+Long lists were too busy with a glow on every row (Rune). Rows of a list (episodes, shows, favourite
+stations) are now plain on the background with a thin line under each, like the lists in MBUX; grids
+of choices (years, months, seasons, categories, rows of a category) are plain tiles without the glow.
+The glow stays on buttons and bars that do something: Home, the dock, tool bars, Settings.
