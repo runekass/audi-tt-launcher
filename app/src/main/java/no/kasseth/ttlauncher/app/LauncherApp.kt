@@ -236,6 +236,8 @@ fun LauncherApp(
                     onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed || pages == null },
                     onPages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed || pages == null },
                     onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
+                    speedWarningSound = profileViewModel.settings.collectAsStateWithLifecycle().value.speedWarningSound,
+                    onSpeedWarningSound = profileViewModel::setSpeedWarningSound,
                     onClose = goHome,
                 )
                 destination == Destination.RADIO -> RadioScreen(

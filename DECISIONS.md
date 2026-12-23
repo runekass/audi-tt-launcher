@@ -376,4 +376,20 @@ number, only a faint ring and the reason, whenever it is not sure.
   heading, so the heading rule is covered by unit tests only.
 - Found on the way: positions were asked for only after 5 m of movement, so a car standing still went
   "uncertain" after 10 s, on the map too. Now every second, moving or not.
-- Not yet: variable limits (type 721), the over-limit warning, and limits that differ by direction.
+- Not yet: variable limits (type 721) and limits that differ by direction.
+
+## 2026-12-23: over-limit warning, no pop-ups
+- Speed from GPS (`Location.speed`), only when the position is good and the GPS trusts the speed to about
+  7 km/h. GPS speed is the real speed; the car's speedometer reads a little high.
+- Over when above the limit plus 3 km/h or 5 %, whichever is more (33 at 30, 84 at 80, 116 at 110), for 2 s,
+  so a blip or a short overtake does not count. Back under 2 km/h below that, so the sign does not flicker.
+- The sign turns fully red with a white number, steady, never blinking, and the GPS speed shows under it.
+- A short, soft two-note chime (G5 then E5, 0.4 s, 30 % of full scale) when going over; again for a new
+  lower limit, but not for the same limit within 30 s. Played as navigation guidance with ducking audio focus,
+  so the radio dips instead of stopping. How the XTRONS mixes it is a hardware test.
+- No warning on a guess: an unknown limit or speed ends it at once.
+- "Speed warning sound: On/Off" in Settings, one tap with no dialog, so it can be switched off while driving.
+  The red sign stays either way. Saved with the launcher's settings, the same for every profile.
+- The warning lives in the speed limit widget, so it works only while that widget is on the page shown.
+- Checked: unit tests for the tracker and the chime's samples; the red sign in a preview; the setting on the
+  emulator. The emulator cannot fake a GPS speed from this shell, so no live run: first proper test in the car.

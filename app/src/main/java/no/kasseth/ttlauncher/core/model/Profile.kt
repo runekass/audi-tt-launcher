@@ -42,6 +42,8 @@ data class GlobalSettings(
     val startupMode: StartupMode = StartupMode.LAST_ACTIVE,
     val discoveryTimeoutSeconds: Int = 10,
     val lastProfileId: String? = null,
+    /** A chime when going over the limit; the sign turns red either way. */
+    val speedWarningSound: Boolean = true,
 ) {
     companion object {
         val DiscoveryTimeouts = listOf(5, 10, 15, 20)

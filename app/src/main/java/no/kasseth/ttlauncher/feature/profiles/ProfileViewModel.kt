@@ -182,6 +182,8 @@ class ProfileViewModel(
 
     fun setDiscoveryTimeout(seconds: Int) = save { settingsRepository.setDiscoveryTimeout(seconds) }
 
+    fun setSpeedWarningSound(on: Boolean) = save { settingsRepository.setSpeedWarningSound(on) }
+
     fun add(name: String) = save { repository.add(name) }
 
     /** Copies the profile's pages, theme and hub apps, but not its phones. */

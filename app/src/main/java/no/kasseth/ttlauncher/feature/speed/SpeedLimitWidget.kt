@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +39,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import no.kasseth.ttlauncher.app.LauncherApplication
+import no.kasseth.ttlauncher.core.model.GlobalSettings
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.feature.maps.PositionStatus
 import no.kasseth.ttlauncher.feature.maps.elapsedRealtimeMillis
@@ -46,6 +51,7 @@ import no.kasseth.ttlauncher.feature.maps.hasLocationPermission
 import no.kasseth.ttlauncher.feature.maps.positionStatus
 import no.kasseth.ttlauncher.feature.maps.rememberLocation
 import no.kasseth.ttlauncher.feature.maps.rememberOnline
+import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 /** Tiles within this distance of the car are fetched too, so the next one is ready before it is reached. */
 private const val PrefetchMeters = 400.0
@@ -53,6 +59,7 @@ private const val PrefetchMeters = 400.0
 /** Below this speed the GPS bearing is noise, so it is not used to pick the road. */
 private const val BearingFromSpeed = 3f
 private const val BearingAccuracyDegrees = 30f
+private const val SpeedAccuracyMetersPerSecond = 2f
 
 private val SignWhite = Color(0xFFF2F2F2)
 private val SignRed = Color(0xFFD0101E)
@@ -68,7 +75,7 @@ private val SourceHeight = 150.dp
 @Composable
 fun SpeedLimitWidget() {
     if (LocalInspectionMode.current) {
-        SpeedLimitContent(kmh = 80, note = null)
+        SpeedLimitContent(kmh = 80, note = null, overAt = null)
         return
     }
     val context = LocalContext.current
@@ -115,7 +122,34 @@ fun SpeedLimitWidget() {
             }
         }
     }
-    SpeedLimitContent(kmh, note?.let { stringResource(it) })
+    val speed = location?.takeIf { status == PositionStatus.GOOD }?.speedKmh()
+    val soundOn = rememberSpeedWarningSound()
+    val chime = remember { Chime(context) }
+    DisposableEffect(chime) { onDispose { chime.release() } }
+    val tracker = remember { OverLimitTracker() }
+    var over by remember { mutableStateOf(false) }
+    // Runs for every new position and whenever the limit or the position's status changes.
+    LaunchedEffect(location, kmh) {
+        val state = tracker.update(SystemClock.elapsedRealtime(), speed, kmh)
+        over = state.over
+        if (state.chime && soundOn) chime.play()
+    }
+    SpeedLimitContent(kmh, note?.let { stringResource(it) }, overAt = speed?.roundToInt()?.takeIf { over && kmh != null })
+}
+
+/** GPS speed, only when the GPS itself trusts it to within about 7 km/h. */
+private fun Location.speedKmh(): Float? {
+    if (!hasSpeed()) return null
+    if (hasSpeedAccuracy() && speedAccuracyMetersPerSecond > SpeedAccuracyMetersPerSecond) return null
+    return speed * 3.6f
+}
+
+@Composable
+private fun rememberSpeedWarningSound(): Boolean {
+    val context = LocalContext.current
+    val settings = remember { (context.applicationContext as? LauncherApplication)?.settingsRepository?.settings }
+        ?: return true
+    return settings.collectAsStateWithLifecycle(GlobalSettings()).value.speedWarningSound
 }
 
 private fun Location.toFix(): Fix {
@@ -124,8 +158,9 @@ private fun Location.toFix(): Fix {
     return Fix(latitude, longitude, accuracy, if (bearingTrusted) bearing else null)
 }
 
+/** [overAt] is the car's speed while it is over the limit, else null. */
 @Composable
-private fun SpeedLimitContent(kmh: Int?, note: String?) {
+private fun SpeedLimitContent(kmh: Int?, note: String?, overAt: Int?) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(10.dp)) {
         val showSource = maxHeight >= SourceHeight
         Column(
@@ -133,7 +168,15 @@ private fun SpeedLimitContent(kmh: Int?, note: String?) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
-            SpeedSign(kmh, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
+            SpeedSign(kmh, over = overAt != null, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
+            if (overAt != null) {
+                Text(
+                    stringResource(R.string.speed_current, overAt),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
             if (note != null) {
                 Text(
                     note,
@@ -144,7 +187,7 @@ private fun SpeedLimitContent(kmh: Int?, note: String?) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (showSource) {
+            if (showSource && overAt == null) {
                 Text(
                     stringResource(R.string.speed_source),
                     style = MaterialTheme.typography.labelSmall,
@@ -156,10 +199,15 @@ private fun SpeedLimitContent(kmh: Int?, note: String?) {
     }
 }
 
-/** A Norwegian limit sign; with no limit, only a faint ring, so nothing can be read as a limit. */
+/**
+ * A Norwegian limit sign; with no limit, only a faint ring, so nothing can be read as a limit. Over the
+ * limit the whole sign turns red, steady and without blinking.
+ */
 @Composable
-private fun SpeedSign(kmh: Int?, modifier: Modifier) {
-    val description = kmh?.let { stringResource(R.string.speed_sign_description, it) }
+private fun SpeedSign(kmh: Int?, over: Boolean, modifier: Modifier) {
+    val description = kmh?.let {
+        stringResource(if (over) R.string.speed_over_description else R.string.speed_sign_description, it)
+    }
     val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
     BoxWithConstraints(
         modifier.semantics { if (description != null) contentDescription = description },
@@ -170,7 +218,7 @@ private fun SpeedSign(kmh: Int?, modifier: Modifier) {
             val stroke = ring.toPx()
             val outer = size.minDimension / 2
             if (kmh != null) {
-                drawCircle(SignWhite, radius = outer)
+                drawCircle(if (over) SignRed else SignWhite, radius = outer)
                 drawCircle(SignRed, radius = outer - stroke / 2, style = Stroke(stroke))
             } else {
                 drawCircle(faint, radius = outer - stroke / 6, style = Stroke(stroke / 3))
@@ -181,7 +229,11 @@ private fun SpeedSign(kmh: Int?, modifier: Modifier) {
                 BasicText(
                     kmh.toString(),
                     modifier = Modifier.fillMaxWidth(),
-                    style = TextStyle(color = SignBlack, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                    style = TextStyle(
+                        color = if (over) SignWhite else SignBlack,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    ),
                     maxLines = 1,
                     softWrap = false,
                     autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 160.sp, stepSize = 2.sp),
@@ -194,11 +246,17 @@ private fun SpeedSign(kmh: Int?, modifier: Modifier) {
 @Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedLimitPreview() {
-    SpeedLimitContent(kmh = 80, note = null)
+    LauncherTheme { SpeedLimitContent(kmh = 80, note = null, overAt = null) }
+}
+
+@Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
+@Composable
+private fun SpeedLimitOverPreview() {
+    LauncherTheme { SpeedLimitContent(kmh = 80, note = null, overAt = 91) }
 }
 
 @Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedLimitUnsurePreview() {
-    SpeedLimitContent(kmh = null, note = "Unsure which road")
+    LauncherTheme { SpeedLimitContent(kmh = null, note = "Unsure which road", overAt = null) }
 }

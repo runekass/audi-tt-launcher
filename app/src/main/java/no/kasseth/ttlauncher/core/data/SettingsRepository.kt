@@ -2,6 +2,7 @@ package no.kasseth.ttlauncher.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -19,6 +20,7 @@ interface SettingsRepository {
     suspend fun setStartupMode(mode: StartupMode)
     suspend fun setDiscoveryTimeout(seconds: Int)
     suspend fun setLastProfile(id: String)
+    suspend fun setSpeedWarningSound(on: Boolean)
 }
 
 class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -32,6 +34,7 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                 discoveryTimeoutSeconds = saved[Timeout]?.takeIf { it in GlobalSettings.DiscoveryTimeouts }
                     ?: defaults.discoveryTimeoutSeconds,
                 lastProfileId = saved[LastProfile],
+                speedWarningSound = saved[SpeedSound] ?: defaults.speedWarningSound,
             )
         }
 
@@ -47,9 +50,14 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         store.edit { it[LastProfile] = id }
     }
 
+    override suspend fun setSpeedWarningSound(on: Boolean) {
+        store.edit { it[SpeedSound] = on }
+    }
+
     private companion object {
         val Mode = stringPreferencesKey("startup_mode")
         val Timeout = intPreferencesKey("discovery_timeout_seconds")
         val LastProfile = stringPreferencesKey("last_profile_id")
+        val SpeedSound = booleanPreferencesKey("speed_warning_sound")
     }
 }

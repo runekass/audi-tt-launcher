@@ -54,6 +54,7 @@ before making it the home app; it includes the way back to the original launcher
 | Apps screen: all apps, navigation, video, Play Store | Working; video asks whether you are parked |
 | Map widget: Google map that follows the car, with traffic while online; tap opens Google Maps | Built; needs your own Google Maps key |
 | Speed limit widget: the limit of the road from NVDB, guidance only | Working on the emulator with test positions; not yet tried in the car |
+| Over-limit warning: red sign, speed and a soft chime; sound off in Settings | Built; not yet tried at speed |
 | Destination buttons: one tap starts directions in Google Maps | Built |
 | DAB, Bluetooth music, Spotify as sources; phone, vehicle, TPMS | Not started |
 

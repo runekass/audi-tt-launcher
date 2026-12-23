@@ -133,7 +133,9 @@ Guidance only: the driver's own reading of the signs always comes first.
 - [x] Store the limits for the road ahead: tiles saved for up to 30 days, the next tile fetched 400 m before it
 - [x] Fixed: a car standing still was shown as "Position uncertain" after 10 s (map and sign)
 - [ ] The map misses its first zoom when the position comes before the map is ready; it zooms once the car moves
-- [ ] Over-limit warning: the sign turns red and a gentle sound plays, with a small margin. No pop-ups
+- [x] Over-limit warning: the sign turns red, the GPS speed shows and a soft chime plays, with a small margin.
+  No pop-ups; the sound can be turned off in Settings (2026-12-23). Not yet tried at speed
+- [ ] Later, if wanted: the warning on every screen, not only while the speed limit widget is shown
 - [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user
   name and password, kept in `local.properties` and never committed. Credit Statens vegvesen as source

@@ -37,6 +37,10 @@
     <string name="speed_no_road">No limit known here</string>
     <string name="speed_source">Statens vegvesen, NVDB</string>
     <string name="speed_sign_description">Speed limit %1$d km/h</string>
+    <string name="speed_over_description">Over the limit: %1$d km/h</string>
+    <string name="speed_current">%1$d km/h</string>
+    <string name="settings_speed_sound_on">Speed warning sound: On</string>
+    <string name="settings_speed_sound_off">Speed warning sound: Off</string>
     <string name="widget_destination">Destination</string>
     <string name="destination_directions_to">Directions to</string>
     <string name="destination_none">Tap to set an address</string>
