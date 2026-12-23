@@ -2,7 +2,6 @@ package no.kasseth.ttlauncher.app
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -60,7 +59,7 @@ import no.kasseth.ttlauncher.feature.radio.RadioScreen
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
-import no.kasseth.ttlauncher.ui.theme.LocalSkin
+import no.kasseth.ttlauncher.ui.theme.screenBackground
 
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
@@ -98,7 +97,7 @@ fun LauncherApp(
 
     LauncherTheme(activeProfile?.theme ?: ThemeId.NEUTRAL) {
         Surface(
-            modifier = Modifier.fillMaxSize().background(LocalSkin.current.screen),
+            modifier = Modifier.fillMaxSize().screenBackground(),
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
         ) {

@@ -333,3 +333,11 @@ Later the same day, closer to the picture: the name button is lower than Home an
 with no gap, and the page's name is no longer shown beside them (the page count still is).
 The bars of buttons (the dock, and the bars on the radio and podcast screens) have the same glow as
 the top buttons instead of a full frame in the skin's bar border colour (Rune, 2026-12-23).
+
+## 2026-12-23: one button style everywhere, and a living background
+Every tappable tile (Settings buttons, app tiles, profile cards, the radio's skip buttons, the radio
+widget's buttons) has the same accent glow as the bars and the top buttons, so the style is the same
+on every screen. Tiles that only show something (widgets, the station carousel) keep the plain tile.
+The screen is no longer flat black: the skin's colours from top to bottom, a faint light from the top
+left, and a soft glow in the accent colour rising from the bottom. Kept faint for readability and night
+driving; to be judged on the XTRONS in daylight and at night.

@@ -52,7 +52,7 @@ val NeutralSkin = Skin(
         onSurfaceVariant = Color(0xFFC9CDD2),
         outline = Color(0xFF8A9097),
     ),
-    screenColors = listOf(Color.Black, Color.Black),
+    screenColors = listOf(Color(0xFF101114), Color.Black),
     tileColors = listOf(Color(0xFF17191C), Color(0xFF17191C)),
     tileBorder = null,
     barBorder = BorderStroke(2.dp, Color(0xFFFFB4A2).copy(alpha = 0.7f)),
@@ -77,7 +77,8 @@ val SportSkin = Skin(
         onSurfaceVariant = Color(0xFFC4C6C9),
         outline = Color(0xFF85888C),
     ),
-    screenColors = listOf(Color(0xFF0C0C0D), Color.Black),
+    // Graphite at the top, like the instrument panel, to black at the bottom.
+    screenColors = listOf(Color(0xFF16171A), Color(0xFF050506)),
     tileColors = listOf(Color(0xFF242628), Color(0xFF121314)),
     tileBorder = BorderStroke(1.dp, Color(0xFF3F4245)),
     // A thin red line, like the trim on Audi's instruments.

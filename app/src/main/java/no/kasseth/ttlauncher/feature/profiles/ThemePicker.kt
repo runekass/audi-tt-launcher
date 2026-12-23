@@ -27,6 +27,7 @@ import no.kasseth.ttlauncher.core.model.ThemeId
 import no.kasseth.ttlauncher.feature.home.LauncherButton
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
+import no.kasseth.ttlauncher.ui.theme.screenBackground
 import no.kasseth.ttlauncher.ui.theme.Tile
 
 /** Each theme is shown in its own look. A choice applies at once. */
@@ -67,7 +68,7 @@ private fun ThemeCard(theme: ThemeId, chosen: Boolean, onClick: () -> Unit, modi
         border = if (chosen) BorderStroke(4.dp, colors.primary) else BorderStroke(1.dp, colors.outline),
     ) {
         Column(
-            modifier = Modifier.background(skin.screen).padding(20.dp),
+            modifier = Modifier.screenBackground().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Tile(Modifier.fillMaxWidth().height(130.dp)) {
