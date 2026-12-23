@@ -3,6 +3,15 @@ package no.kasseth.ttlauncher.feature.speed
 import android.location.Location
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -61,6 +70,9 @@ private const val BearingFromSpeed = 3f
 private const val BearingAccuracyDegrees = 30f
 private const val SpeedAccuracyMetersPerSecond = 2f
 
+/** A touch target big enough to hit while driving. */
+private val SoundButtonSize = 52.dp
+
 private val SignWhite = Color(0xFFF2F2F2)
 private val SignRed = Color(0xFFD0101E)
 private val SignBlack = Color(0xFF111111)
@@ -75,7 +87,7 @@ private val SourceHeight = 150.dp
 @Composable
 fun SpeedLimitWidget() {
     if (LocalInspectionMode.current) {
-        SpeedLimitContent(kmh = 80, note = null, overAt = null)
+        SpeedLimitContent(kmh = 80, note = null, overAt = null, soundOn = true, onToggleSound = {})
         return
     }
     val context = LocalContext.current
@@ -123,18 +135,26 @@ fun SpeedLimitWidget() {
         }
     }
     val speed = location?.takeIf { status == PositionStatus.GOOD }?.speedKmh()
-    val soundOn = rememberSpeedWarningSound()
+    val warning = rememberSpeedWarning()
+    val soundOn = warning.settings.speedWarningSound
+    val margin = warning.settings.speedWarningMarginKmh
     val chime = remember { Chime(context) }
     DisposableEffect(chime) { onDispose { chime.release() } }
     val tracker = remember { OverLimitTracker() }
     var over by remember { mutableStateOf(false) }
     // Runs for every new position and whenever the limit or the position's status changes.
-    LaunchedEffect(location, kmh) {
-        val state = tracker.update(SystemClock.elapsedRealtime(), speed, kmh)
+    LaunchedEffect(location, kmh, margin) {
+        val state = tracker.update(SystemClock.elapsedRealtime(), speed, kmh, margin)
         over = state.over
         if (state.chime && soundOn) chime.play()
     }
-    SpeedLimitContent(kmh, note?.let { stringResource(it) }, overAt = speed?.roundToInt()?.takeIf { over && kmh != null })
+    SpeedLimitContent(
+        kmh = kmh,
+        note = note?.let { stringResource(it) },
+        overAt = speed?.roundToInt()?.takeIf { over && kmh != null },
+        soundOn = soundOn,
+        onToggleSound = warning.setSound?.let { set -> { set(!soundOn) } },
+    )
 }
 
 /** GPS speed, only when the GPS itself trusts it to within about 7 km/h. */
@@ -144,12 +164,28 @@ private fun Location.speedKmh(): Float? {
     return speed * 3.6f
 }
 
+/** [setSound] is null where the settings cannot be saved, as in previews. */
+private class SpeedWarning(val settings: GlobalSettings, val setSound: ((Boolean) -> Unit)?)
+
+/** The warning's settings, shared with the Speed warning page in Settings. */
 @Composable
-private fun rememberSpeedWarningSound(): Boolean {
+private fun rememberSpeedWarning(): SpeedWarning {
     val context = LocalContext.current
-    val settings = remember { (context.applicationContext as? LauncherApplication)?.settingsRepository?.settings }
-        ?: return true
-    return settings.collectAsStateWithLifecycle(GlobalSettings()).value.speedWarningSound
+    val repository = remember { (context.applicationContext as? LauncherApplication)?.settingsRepository }
+        ?: return SpeedWarning(GlobalSettings(), null)
+    val settings by repository.settings.collectAsStateWithLifecycle(GlobalSettings())
+    val scope = rememberCoroutineScope()
+    return SpeedWarning(settings) { on ->
+        scope.launch {
+            try {
+                repository.setSpeedWarningSound(on)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The button simply stays as it was; the setting in Settings can be tried again.
+            }
+        }
+    }
 }
 
 private fun Location.toFix(): Fix {
@@ -160,7 +196,43 @@ private fun Location.toFix(): Fix {
 
 /** [overAt] is the car's speed while it is over the limit, else null. */
 @Composable
-private fun SpeedLimitContent(kmh: Int?, note: String?, overAt: Int?) {
+private fun SpeedLimitContent(
+    kmh: Int?,
+    note: String?,
+    overAt: Int?,
+    soundOn: Boolean,
+    onToggleSound: (() -> Unit)?,
+) {
+    Box(Modifier.fillMaxSize()) {
+        SignAndNotes(kmh, note, overAt)
+        if (onToggleSound != null) SoundButton(soundOn, onToggleSound, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+/** Mutes or unmutes the chime with one tap; the red sign is never muted. */
+@Composable
+private fun SoundButton(on: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Box(
+        modifier
+            .size(SoundButtonSize)
+            .clip(CircleShape)
+            .clickable(
+                onClickLabel = stringResource(if (on) R.string.speed_mute else R.string.speed_unmute),
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(if (on) R.drawable.ic_volume_on else R.drawable.ic_volume_off),
+            contentDescription = stringResource(if (on) R.string.speed_sound_on else R.string.speed_sound_off),
+            modifier = Modifier.size(28.dp),
+            tint = if (on) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun SignAndNotes(kmh: Int?, note: String?, overAt: Int?) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(10.dp)) {
         val showSource = maxHeight >= SourceHeight
         Column(
@@ -246,17 +318,19 @@ private fun SpeedSign(kmh: Int?, over: Boolean, modifier: Modifier) {
 @Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedLimitPreview() {
-    LauncherTheme { SpeedLimitContent(kmh = 80, note = null, overAt = null) }
+    LauncherTheme { SpeedLimitContent(kmh = 80, note = null, overAt = null, soundOn = true, onToggleSound = {}) }
 }
 
 @Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedLimitOverPreview() {
-    LauncherTheme { SpeedLimitContent(kmh = 80, note = null, overAt = 91) }
+    LauncherTheme { SpeedLimitContent(kmh = 80, note = null, overAt = 91, soundOn = false, onToggleSound = {}) }
 }
 
 @Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedLimitUnsurePreview() {
-    LauncherTheme { SpeedLimitContent(kmh = null, note = "Unsure which road", overAt = null) }
+    LauncherTheme {
+        SpeedLimitContent(kmh = null, note = "Unsure which road", overAt = null, soundOn = true, onToggleSound = {})
+    }
 }

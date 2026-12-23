@@ -391,5 +391,14 @@ number, only a faint ring and the reason, whenever it is not sure.
 - "Speed warning sound: On/Off" in Settings, one tap with no dialog, so it can be switched off while driving.
   The red sign stays either way. Saved with the launcher's settings, the same for every profile.
 - The warning lives in the speed limit widget, so it works only while that widget is on the page shown.
+
+## 2026-12-23: speed warning controls (Rune)
+- A sound button in the widget's top corner (52 dp target) mutes or unmutes the chime with one tap. Muted,
+  the icon is crossed out in the accent colour so it is noticed. The red sign is never muted.
+- Settings > Speed warning: Sound On/Off (the same setting as the widget's button) and "Warn at the limit +
+  N km/h" with Warn sooner / Warn later, 0 to 20 km/h in steps of 1, default 5, with examples for 30, 80 and
+  110. Plain km/h replaces the fixed "3 km/h or 5 %": easier to understand and to set. Only big buttons, no
+  typing, so no "I am parked" question. Saved with the launcher's settings, the same for every profile.
+- A changed margin while over the limit is judged afresh, like a new limit.
 - Checked: unit tests for the tracker and the chime's samples; the red sign in a preview; the setting on the
   emulator. The emulator cannot fake a GPS speed from this shell, so no live run: first proper test in the car.

@@ -134,7 +134,9 @@ Guidance only: the driver's own reading of the signs always comes first.
 - [x] Fixed: a car standing still was shown as "Position uncertain" after 10 s (map and sign)
 - [ ] The map misses its first zoom when the position comes before the map is ready; it zooms once the car moves
 - [x] Over-limit warning: the sign turns red, the GPS speed shows and a soft chime plays, with a small margin.
-  No pop-ups; the sound can be turned off in Settings (2026-12-23). Not yet tried at speed
+  No pop-ups (2026-12-23). Not yet tried at speed
+- [x] Mute button on the widget, and Settings > Speed warning with sound on/off and the margin, 0 to 20 km/h
+  (Rune, 2026-12-23)
 - [ ] Later, if wanted: the warning on every screen, not only while the speed limit widget is shown
 - [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user

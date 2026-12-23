@@ -101,10 +101,11 @@ offers only **Preview**.
 | **Add widget > Speed limit**: the sign matches the road signs on a drive (note any wrong ones, with place) | |
 | Speed limit on a motorway with ramps, and on a road beside a parallel road | |
 | Speed limit through a tunnel: stays, or says the position is uncertain | |
-| Over the limit (by more than 3 km/h or 5 %): sign turns red, speed shows, one soft chime | |
+| Over the limit by more than the margin (default 5 km/h): sign turns red, speed shows, one soft chime | |
+| The widget's sound button is easy to hit, and muting there shows in Settings > Speed warning | |
 | The chime is heard over the radio, the radio dips and comes back, and it is not startling | |
 | GPS speed under the sign compared with the speedometer (expect the speedometer a little higher) | |
-| **Settings > Speed warning sound: Off** stops the chime; the sign still turns red | |
+| **Settings > Speed warning > Sound: Off** stops the chime; the sign still turns red | |
 | Google Maps has its own location permission (Settings > Apps > Maps) | |
 | Destination button starts directions with **Start**, not only **Preview** | |
 | During directions, Home shows the launcher with Google Maps in a small window | |

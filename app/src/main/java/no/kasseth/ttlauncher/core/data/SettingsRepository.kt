@@ -21,6 +21,7 @@ interface SettingsRepository {
     suspend fun setDiscoveryTimeout(seconds: Int)
     suspend fun setLastProfile(id: String)
     suspend fun setSpeedWarningSound(on: Boolean)
+    suspend fun setSpeedWarningMargin(kmh: Int)
 }
 
 class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -35,6 +36,8 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                     ?: defaults.discoveryTimeoutSeconds,
                 lastProfileId = saved[LastProfile],
                 speedWarningSound = saved[SpeedSound] ?: defaults.speedWarningSound,
+                speedWarningMarginKmh = saved[SpeedMargin]?.takeIf { it in GlobalSettings.SpeedMargins }
+                    ?: defaults.speedWarningMarginKmh,
             )
         }
 
@@ -54,10 +57,15 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         store.edit { it[SpeedSound] = on }
     }
 
+    override suspend fun setSpeedWarningMargin(kmh: Int) {
+        store.edit { it[SpeedMargin] = kmh.coerceIn(GlobalSettings.SpeedMargins) }
+    }
+
     private companion object {
         val Mode = stringPreferencesKey("startup_mode")
         val Timeout = intPreferencesKey("discovery_timeout_seconds")
         val LastProfile = stringPreferencesKey("last_profile_id")
         val SpeedSound = booleanPreferencesKey("speed_warning_sound")
+        val SpeedMargin = intPreferencesKey("speed_warning_margin_kmh")
     }
 }

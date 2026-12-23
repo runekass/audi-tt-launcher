@@ -44,8 +44,11 @@ data class GlobalSettings(
     val lastProfileId: String? = null,
     /** A chime when going over the limit; the sign turns red either way. */
     val speedWarningSound: Boolean = true,
+    /** The warning starts above the limit plus this many km/h. */
+    val speedWarningMarginKmh: Int = 5,
 ) {
     companion object {
         val DiscoveryTimeouts = listOf(5, 10, 15, 20)
+        val SpeedMargins = 0..20
     }
 }

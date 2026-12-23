@@ -184,6 +184,8 @@ class ProfileViewModel(
 
     fun setSpeedWarningSound(on: Boolean) = save { settingsRepository.setSpeedWarningSound(on) }
 
+    fun setSpeedWarningMargin(kmh: Int) = save { settingsRepository.setSpeedWarningMargin(kmh) }
+
     fun add(name: String) = save { repository.add(name) }
 
     /** Copies the profile's pages, theme and hub apps, but not its phones. */

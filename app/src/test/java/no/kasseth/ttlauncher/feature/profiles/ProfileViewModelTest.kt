@@ -58,6 +58,7 @@ class ProfileViewModelTest {
         override suspend fun setDiscoveryTimeout(seconds: Int) = settings.update { it.copy(discoveryTimeoutSeconds = seconds) }
         override suspend fun setLastProfile(id: String) = settings.update { it.copy(lastProfileId = id) }
         override suspend fun setSpeedWarningSound(on: Boolean) = settings.update { it.copy(speedWarningSound = on) }
+        override suspend fun setSpeedWarningMargin(kmh: Int) = settings.update { it.copy(speedWarningMarginKmh = kmh) }
     }
 
     private class FakePhones(override val isAvailable: Boolean = true) : PhoneSource {

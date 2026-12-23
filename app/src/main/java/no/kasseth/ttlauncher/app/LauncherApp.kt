@@ -56,6 +56,7 @@ import no.kasseth.ttlauncher.feature.podcast.PodcastViewModel
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.radio.RadioHandle
 import no.kasseth.ttlauncher.feature.radio.RadioScreen
+import no.kasseth.ttlauncher.feature.speed.SpeedWarningScreen
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
@@ -63,7 +64,7 @@ import no.kasseth.ttlauncher.ui.theme.screenBackground
 
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
-    SETTINGS, RADIO
+    SETTINGS, SPEED_WARNING, RADIO
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -236,10 +237,20 @@ fun LauncherApp(
                     onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed || pages == null },
                     onPages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed || pages == null },
                     onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
-                    speedWarningSound = profileViewModel.settings.collectAsStateWithLifecycle().value.speedWarningSound,
-                    onSpeedWarningSound = profileViewModel::setSpeedWarningSound,
+                    onSpeedWarning = { destination = Destination.SPEED_WARNING },
                     onClose = goHome,
                 )
+                destination == Destination.SPEED_WARNING -> {
+                    val settings by profileViewModel.settings.collectAsStateWithLifecycle()
+                    SpeedWarningScreen(
+                        soundOn = settings.speedWarningSound,
+                        marginKmh = settings.speedWarningMarginKmh,
+                        onSound = profileViewModel::setSpeedWarningSound,
+                        onMargin = profileViewModel::setSpeedWarningMargin,
+                        onHome = goHome,
+                        onBack = { destination = Destination.SETTINGS },
+                    )
+                }
                 destination == Destination.RADIO -> RadioScreen(
                     radio = radio,
                     podcast = PodcastHandle(

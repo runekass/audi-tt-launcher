@@ -1,7 +1,5 @@
 package no.kasseth.ttlauncher.feature.speed
 
-import kotlin.math.ceil
-
 /** Over the limit only after this long above it, so a GPS blip or a short overtake does not count. */
 const val OverAfterMillis = 2_000L
 
@@ -11,8 +9,8 @@ const val UnderByKmh = 2
 /** No second chime for the same limit within this time, even after dipping under. */
 const val ChimeAgainAfterMillis = 30_000L
 
-/** 3 km/h, or 5 % on faster roads: 33 at 30, 84 at 80, 116 at 110. GPS speed is the real speed. */
-fun warningSpeed(limit: Int): Int = limit + maxOf(3, ceil(limit * 0.05).toInt())
+/** The warning starts above this speed. GPS speed is the real speed; the speedometer reads a little high. */
+fun warningSpeed(limit: Int, marginKmh: Int): Int = limit + marginKmh.coerceAtLeast(0)
 
 data class OverLimitState(val over: Boolean, val chime: Boolean)
 
@@ -23,19 +21,19 @@ data class OverLimitState(val over: Boolean, val chime: Boolean)
 class OverLimitTracker {
     private var aboveSince: Long? = null
     private var over = false
-    private var overLimit: Int? = null
+    private var overWarning: Int? = null
     private var lastChimeAt: Long? = null
     private var lastChimeLimit: Int? = null
 
-    fun update(timeMillis: Long, speedKmh: Float?, limit: Int?): OverLimitState {
+    fun update(timeMillis: Long, speedKmh: Float?, limit: Int?, marginKmh: Int): OverLimitState {
         if (speedKmh == null || limit == null) {
             aboveSince = null
             over = false
             return OverLimitState(over = false, chime = false)
         }
-        val warning = warningSpeed(limit)
-        // A new limit is judged afresh, so entering a lower limit too fast chimes again.
-        if (over && limit != overLimit) {
+        val warning = warningSpeed(limit, marginKmh)
+        // A new limit or margin is judged afresh, so entering a lower limit too fast chimes again.
+        if (over && warning != overWarning) {
             over = false
             aboveSince = null
         }
@@ -53,7 +51,7 @@ class OverLimitTracker {
         val since = aboveSince ?: timeMillis.also { aboveSince = it }
         if (timeMillis - since < OverAfterMillis) return OverLimitState(over = false, chime = false)
         over = true
-        overLimit = limit
+        overWarning = warning
         val chimedLately = lastChimeAt?.let { timeMillis - it < ChimeAgainAfterMillis } == true
         val chime = !(chimedLately && lastChimeLimit == limit)
         if (chime) {

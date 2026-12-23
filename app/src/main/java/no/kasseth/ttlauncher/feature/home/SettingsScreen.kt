@@ -32,8 +32,7 @@ fun SettingsScreen(
     onEdit: (() -> Unit)?,
     onPages: (() -> Unit)?,
     onProfiles: (() -> Unit)?,
-    speedWarningSound: Boolean,
-    onSpeedWarningSound: (Boolean) -> Unit,
+    onSpeedWarning: () -> Unit,
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
@@ -60,12 +59,7 @@ fun SettingsScreen(
                 enabled = onProfiles != null,
             )
         }
-        // One tap, no dialog: safe to change while driving if the chime turns out to be unwelcome.
-        LauncherButton(
-            stringResource(if (speedWarningSound) R.string.settings_speed_sound_on else R.string.settings_speed_sound_off),
-            { onSpeedWarningSound(!speedWarningSound) },
-            Modifier.fillMaxWidth(),
-        )
+        LauncherButton(stringResource(R.string.settings_speed_warning), onSpeedWarning, Modifier.fillMaxWidth())
         LauncherButton(stringResource(R.string.settings_android), onAndroidSettings, Modifier.fillMaxWidth())
         LauncherButton(stringResource(R.string.dock_home_app), onChooseHomeApp, Modifier.fillMaxWidth())
         Text(
