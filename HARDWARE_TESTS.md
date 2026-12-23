@@ -95,6 +95,8 @@ offers only **Preview**.
 | **Position uncertain** appears in a tunnel or garage, and goes away outside | |
 | Map is readable at night (it is light on older Play services) | |
 | Tap on the map opens Google Maps | |
+| Traffic colours show on the roads while the SIM has data | |
+| With mobile data off, traffic disappears and "No traffic: offline" shows | |
 | Google Maps has its own location permission (Settings > Apps > Maps) | |
 | Destination button starts directions with **Start**, not only **Preview** | |
 | During directions, Home shows the launcher with Google Maps in a small window | |

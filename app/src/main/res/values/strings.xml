@@ -27,6 +27,7 @@
     <string name="map_position_off">Position off</string>
     <string name="map_position_searching">Finding position…</string>
     <string name="map_position_uncertain">Position uncertain</string>
+    <string name="map_traffic_offline">No traffic: offline</string>
     <string name="widget_destination">Destination</string>
     <string name="destination_directions_to">Directions to</string>
     <string name="destination_none">Tap to set an address</string>

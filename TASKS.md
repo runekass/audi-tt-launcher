@@ -125,7 +125,8 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 
 ## Proposed: speed limits and traffic (agreed with Rune 2026-12-22, not scheduled)
 Guidance only: the driver's own reading of the signs always comes first.
-- [ ] Traffic layer on the map widget (Google Maps SDK setting). Quickest, so possibly first
+- [x] Traffic layer on the map widget, only while online; "No traffic: offline" otherwise. Checked on the
+  emulator (2026-12-23), not yet on the XTRONS
 - [ ] Speed limit sign widget from NVDB (Statens vegvesen, NLOD, no key): object type 105, and 721 for
   variable limits. Check the API version and how a GPS position is matched to a road before building
 - [ ] Store the limits for the road ahead, so the sign keeps working in tunnels and without coverage
@@ -133,6 +134,9 @@ Guidance only: the driver's own reading of the signs always comes first.
 - [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user
   name and password, kept in `local.properties` and never committed. Credit Statens vegvesen as source
+  - [x] Rune has the account; DATEX_USER and DATEX_PASSWORD are in `local.properties` (2026-12-23)
+  - [ ] The v3.1 GetSituation snapshot answers 401 Unauthorized with them (2026-12-23). Rune: check the user
+    name and password against the two emails from datex@vegvesen.no, or ask them whether the account is active
 - [ ] Known limits to show in the UI: wrong road matched (parallel roads, ramps, bridges), road works and
   new signs missing from NVDB, GPS lag
 - [ ] Hardware test: GPS quality for apps on the XTRONS (new section in HARDWARE_TESTS.md)

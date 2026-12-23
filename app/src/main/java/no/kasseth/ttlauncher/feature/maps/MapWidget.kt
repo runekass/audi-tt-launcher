@@ -6,11 +6,16 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -99,8 +104,8 @@ fun hasLocationPermission(context: Context) =
 
 /**
  * A map that follows the car, following Google's safety requirements for use while driving: it cannot be
- * touched, shows no traffic or other live data, and says when the position may be wrong. Taps go to the
- * widget around it, which opens Google Maps.
+ * touched, shows traffic only while online (never stale traffic as if live), and says when the position
+ * may be wrong. Taps go to the widget around it, which opens Google Maps.
  */
 @Composable
 fun MapWidget() {
@@ -124,6 +129,7 @@ private fun LiveMap() {
     val context = LocalContext.current
     val permitted = remember { hasLocationPermission(context) }
     val location = if (permitted) rememberLocation() else null
+    val online = rememberOnline()
     val now by produceState(SystemClock.elapsedRealtime()) {
         while (true) {
             delay(1_000)
@@ -142,7 +148,7 @@ private fun LiveMap() {
         GoogleMap(
             modifier = Modifier.matchParentSize(),
             cameraPositionState = camera,
-            properties = MapProperties(isMyLocationEnabled = permitted, isTrafficEnabled = false),
+            properties = MapProperties(isMyLocationEnabled = permitted, isTrafficEnabled = online),
             uiSettings = MapUiSettings(
                 compassEnabled = false,
                 indoorLevelPickerEnabled = false,
@@ -164,20 +170,61 @@ private fun LiveMap() {
             PositionStatus.UNCERTAIN -> stringResource(R.string.map_position_uncertain)
             PositionStatus.GOOD -> null
         }
-        if (status != null) {
-            Text(
-                status,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(12.dp)
-                    .background(Color.Black.copy(alpha = 0.75f), MaterialTheme.shapes.small)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-            )
+        val notes = listOfNotNull(status, if (online) null else stringResource(R.string.map_traffic_offline))
+        if (notes.isNotEmpty()) {
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                notes.forEach { MapNote(it) }
+            }
         }
     }
 }
+
+@Composable
+private fun MapNote(text: String) {
+    Text(
+        text,
+        modifier = Modifier
+            .background(Color.Black.copy(alpha = 0.75f), MaterialTheme.shapes.small)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.titleMedium,
+        color = Color.White,
+    )
+}
+
+/**
+ * Whether a network that reaches the internet is available. Traffic is shown only then, since Google's
+ * safety requirements forbid showing stale traffic as if it were live.
+ */
+@Composable
+private fun rememberOnline(): Boolean {
+    val context = LocalContext.current
+    val manager = remember { context.getSystemService(ConnectivityManager::class.java) }
+    var online by remember { mutableStateOf(isOnline(manager)) }
+    DisposableEffect(manager) {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                online = capabilities.reachesInternet()
+            }
+
+            override fun onLost(network: Network) {
+                online = false
+            }
+        }
+        manager.registerDefaultNetworkCallback(callback)
+        onDispose { manager.unregisterNetworkCallback(callback) }
+    }
+    return online
+}
+
+private fun isOnline(manager: ConnectivityManager) =
+    manager.getNetworkCapabilities(manager.activeNetwork)?.reachesInternet() == true
+
+private fun NetworkCapabilities.reachesInternet() =
+    hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 
 private fun Location.elapsedRealtimeMillis() = elapsedRealtimeNanos / 1_000_000
 

@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- So the map shows traffic only while it can be fetched, never stale traffic as if it were live.
+         Granted on install. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Lets the app see which other apps can be opened. No permission is needed. -->
     <queries>
         <intent>

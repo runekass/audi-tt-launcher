@@ -122,8 +122,8 @@ Replace it if Milestone 6 finds a reliable parked signal. The unit's own video r
 Chosen by Rune over OpenStreetMap and over relying on Google Maps' floating window. The Google Maps app itself
 cannot be shown inside the launcher: Android allows that only for apps that opt in, and it does not.
 - Google's terms allow the Maps SDK for Android in a car if its safety requirements are followed. So the map
-  cannot be touched, shows no traffic or other live data, and labels the position as uncertain when it is
-  over 50 m inaccurate or over 10 s old. A tap opens Google Maps, which handles directions.
+  cannot be touched and labels the position as uncertain when it is over 50 m inaccurate or over 10 s old.
+  A tap opens Google Maps, which handles directions. (Traffic: see 2026-12-23.)
 - The key is the owner's, stored only in `local.properties`. Without it, or without Google Play services,
   the widget explains what is missing.
 - Location permission is asked for when a map is added in the editor or with a layout, which happens parked.
@@ -346,3 +346,11 @@ Long lists were too busy with a glow on every row (Rune). Rows of a list (episod
 stations) are now plain on the background with a thin line under each, like the lists in MBUX; grids
 of choices (years, months, seasons, categories, rows of a category) are plain tiles without the glow.
 The glow stays on buttons and bars that do something: Home, the dock, tool bars, Settings.
+
+## 2026-12-23: traffic on the map widget
+Read again, Google's terms (Maps Service Terms 11.1, Safety Requirements of June 2025) do not forbid traffic
+in a car. They forbid showing possibly stale traffic as if it were live (Safety Requirements 2.2) and ask for
+glanceable information (1.1). So the map shows Google's traffic layer while a network reaches the internet
+(Android's validated network), and turns it off with "No traffic: offline" when not. Tiles Google cached
+while online may still lag by minutes; the SDK says nothing about their age. No setting for now: on by
+default, a toggle if Rune finds it distracting. ACCESS_NETWORK_STATE is new, granted on install.
