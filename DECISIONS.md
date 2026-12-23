@@ -331,3 +331,5 @@ moved into Settings, as they are only for when parked. Apps and Settings lost th
 since Home does the same.
 Later the same day, closer to the picture: the name button is lower than Home and starts behind it,
 with no gap, and the page's name is no longer shown beside them (the page count still is).
+The bars of buttons (the dock, and the bars on the radio and podcast screens) have the same glow as
+the top buttons instead of a full frame in the skin's bar border colour (Rune, 2026-12-23).

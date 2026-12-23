@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -89,19 +90,18 @@ private class SlantShape(private val slantStart: Boolean, private val slantEnd: 
 }
 
 /**
- * The skin's tile with a line in the accent colour along the bottom that fades out up the sides, and a
- * faint glow above it, like the buttons in the picture from Rune.
+ * The skin's tile in [shape] with a line in the accent colour along the bottom that fades out up the
+ * sides, and a faint glow above it, like the buttons in the picture from Rune. Used by these buttons and
+ * by every [Bar], so they all look alike.
  */
 @Composable
-private fun Modifier.slanted(slantStart: Boolean, slantEnd: Boolean, onClick: () -> Unit, enabled: Boolean): Modifier {
-    val shape = remember(slantStart, slantEnd) { SlantShape(slantStart, slantEnd) }
+internal fun Modifier.accentGlow(shape: Shape): Modifier {
     val tile = LocalSkin.current.tile
     val accent = MaterialTheme.colorScheme.primary
     return this
         .clip(shape)
         .drawWithCache {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val path = (outline as Outline.Generic).path
+            val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
             val line = Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Transparent, 1f to accent)
             val glow = Brush.verticalGradient(0.55f to Color.Transparent, 1f to accent.copy(alpha = 0.28f))
             // Twice as wide as it shows, since the clip keeps only the inner half.
@@ -112,7 +112,12 @@ private fun Modifier.slanted(slantStart: Boolean, slantEnd: Boolean, onClick: ()
                 drawPath(path, line, style = stroke)
             }
         }
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+}
+
+@Composable
+private fun Modifier.slanted(slantStart: Boolean, slantEnd: Boolean, onClick: () -> Unit, enabled: Boolean): Modifier {
+    val shape = remember(slantStart, slantEnd) { SlantShape(slantStart, slantEnd) }
+    return accentGlow(shape).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
 }
 
 /** The buttons after [HomeButton] are this much lower, so they look as if they go on behind it. */

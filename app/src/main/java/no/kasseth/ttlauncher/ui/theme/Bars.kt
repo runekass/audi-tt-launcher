@@ -2,7 +2,6 @@ package no.kasseth.ttlauncher.ui.theme
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,18 +73,16 @@ private class BarShape(private val skin: RoundedCornerShape) : Shape {
 private const val DisabledAlpha = 0.38f
 
 /**
- * A row of buttons in one frame, divided by [BarDivider], like the bars in MBUX. The frame is the skin's
- * [Skin.barBorder], so each skin can style it while the layout stays the same.
+ * A row of buttons in one frame, divided by [BarDivider], like the bars in MBUX. Framed like the buttons
+ * at the top of the screen: a line in the theme's accent colour along the bottom, fading up the sides.
  */
 @Composable
 fun Bar(modifier: Modifier = Modifier, height: Dp = BarHeight, content: @Composable RowScope.() -> Unit) {
     val skin = LocalSkin.current
     val shape = remember(skin.shape) { BarShape(skin.shape) }
     Row(
-        modifier.height(height)
-            .clip(shape)
-            .background(skin.tile, shape)
-            .border(skin.barBorder, shape),
+        // The same glow along the bottom as the buttons at the top of the screen.
+        modifier.height(height).accentGlow(shape),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
