@@ -136,7 +136,13 @@ Guidance only: the driver's own reading of the signs always comes first.
   name and password, kept in `local.properties` and never committed. Credit Statens vegvesen as source
   - [x] Rune has the account; DATEX_USER and DATEX_PASSWORD are in `local.properties` (2026-12-23)
   - [ ] The v3.1 GetSituation snapshot answers 401 Unauthorized with them (2026-12-23). Rune: check the user
-    name and password against the two emails from datex@vegvesen.no, or ask them whether the account is active
+    name and password against the two emails from datex@vegvesen.no, or ask them whether the account is active.
+    The browser login fails too, and the user name matches the email, so Rune is asking datex@vegvesen.no
+  - Notes from NPRA's DATEX II 3.1 specification (2023-10-01): Basic Authentication, HTTP GET returns XML.
+    Use `?srti=True` (safety-related traffic information only) and `If-Modified-Since` / `Last-Modified`
+    (304 when nothing is new) to save mobile data. Filters by type: `/filter/Accident` and others. A record
+    whose `overallEndTime` has passed is over; with no end time it is valid until further notice; the newest
+    version is the one with the latest `situationRecordVersionTime`
 - [ ] Known limits to show in the UI: wrong road matched (parallel roads, ramps, bridges), road works and
   new signs missing from NVDB, GPS lag
 - [ ] Hardware test: GPS quality for apps on the XTRONS (new section in HARDWARE_TESTS.md)
