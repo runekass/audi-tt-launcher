@@ -420,4 +420,8 @@ number, only a faint ring and the reason, whenever it is not sure.
 - A sign not yet set in "Each sign" starts at the km/h for all. Each choice keeps its own values, so
   switching back and forth loses nothing. Keys: `speed_warning_margin_mode`, `speed_warning_margin_kmh`
   (the old single margin, so an update keeps it), `speed_warning_margin_percent`, `speed_warning_margin_<limit>`.
+- The buttons say just "km/h", "%" and "Advanced" (Rune): short, and the stepper and examples below
+  say the rest.
+- The buttons are labelled just "km/h", "%" and "Advanced" (Rune): short, and the stepper and examples
+  below say the rest.
 - Checked on the emulator: all three choices, the examples and the cards. Not yet tried at speed.

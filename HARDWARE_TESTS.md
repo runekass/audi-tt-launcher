@@ -103,7 +103,7 @@ offers only **Preview**.
 | Speed limit through a tunnel: stays, or says the position is uncertain | |
 | Over the limit by more than its margin (default 5 km/h) for the set seconds (default 2): sign turns red, speed shows, one soft chime | |
 | The margins and the delay feel right on real roads (note any to change, and at which limit) | |
-| Settings > Speed warning: "Same % for all" and "Each sign (advanced)" are easy to tell apart and to use parked | |
+| Settings > Speed warning: "km/h", "%" and "Advanced" are easy to tell apart and to use parked | |
 | The widget's sound button is easy to hit, and muting there shows in Settings > Speed warning | |
 | The chime is heard over the radio, the radio dips and comes back, and it is not startling | |
 | GPS speed under the sign compared with the speedometer (expect the speedometer a little higher) | |

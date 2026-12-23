@@ -48,9 +48,9 @@
     <string name="speed_settings_sound_off">Sound: Off</string>
     <string name="speed_settings_delay">Warn after %1$d s over</string>
     <string name="speed_settings_delay_none">Warn at once</string>
-    <string name="speed_mode_kmh">Same km/h for all</string>
-    <string name="speed_mode_percent" formatted="false">Same % for all</string>
-    <string name="speed_mode_each">Each sign (advanced)</string>
+    <string name="speed_mode_kmh">km/h</string>
+    <string name="speed_mode_percent" formatted="false">%</string>
+    <string name="speed_mode_each">Advanced</string>
     <string name="speed_settings_margin_value">+%1$d km/h</string>
     <string name="speed_settings_percent_value">+%1$d %%</string>
     <string name="speed_settings_margin_above">above %1$d</string>
