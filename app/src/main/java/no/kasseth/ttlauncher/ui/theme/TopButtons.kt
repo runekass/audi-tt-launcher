@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -113,17 +115,28 @@ private fun Modifier.slanted(slantStart: Boolean, slantEnd: Boolean, onClick: ()
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
 }
 
-/** The row of slanted buttons at the top left of a screen, starting with [HomeButton]. */
+/** The buttons after [HomeButton] are this much lower, so they look as if they go on behind it. */
+private val TopButtonHeight = 46.dp
+
+/** How far the buttons after [HomeButton] reach in under it: past its slanted edge, so there is no gap. */
+private val BehindHome = BarHeight * Lean + 4.dp
+
+/**
+ * The row of buttons at the top left of a screen, starting with [HomeButton]. The others start behind
+ * it, like the buttons in the picture from Rune.
+ */
 @Composable
 fun TopButtons(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(modifier.height(BarHeight), horizontalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    Row(modifier.height(BarHeight), verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
 /** Goes to the home screen; on the home screen, to its first page. Slanted at its end when [more] follows. */
 @Composable
 fun HomeButton(onClick: () -> Unit, modifier: Modifier = Modifier, more: Boolean = false) {
     Box(
-        modifier.width(if (more) 84.dp else 72.dp).height(BarHeight).slanted(false, more, onClick, enabled = true),
+        // In front of the buttons that start behind it.
+        modifier.zIndex(1f).width(if (more) 84.dp else 72.dp).height(BarHeight)
+            .slanted(false, more, onClick, enabled = true),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -136,8 +149,9 @@ fun HomeButton(onClick: () -> Unit, modifier: Modifier = Modifier, more: Boolean
 }
 
 /**
- * A slanted button after [HomeButton], with an [icon] and a [label]; the last one in the row has a
- * rounded end. [selected] shows the accent colour on the label, for the screen it opens.
+ * A button after [HomeButton], with an [icon] and a [label]. It is a little lower than Home and starts
+ * behind it; the last one in the row has a rounded end. [selected] shows the label in the accent colour,
+ * for the screen it opens.
  */
 @Composable
 fun TopButton(
@@ -149,13 +163,20 @@ fun TopButton(
     maxWidth: Dp = 320.dp,
 ) {
     Row(
-        Modifier.widthIn(max = maxWidth).height(BarHeight)
-            .slanted(slantStart = true, slantEnd = !last, onClick = onClick, enabled = true)
-            .padding(start = BarHeight * Lean + 8.dp, end = if (last) 20.dp else BarHeight * Lean + 8.dp),
+        Modifier
+            // Placed under the button before it, taking no room of its own there.
+            .layout { measurable, constraints ->
+                val behind = BehindHome.roundToPx()
+                val placeable = measurable.measure(constraints)
+                layout((placeable.width - behind).coerceAtLeast(0), placeable.height) { placeable.place(-behind, 0) }
+            }
+            .widthIn(max = maxWidth + BehindHome).height(TopButtonHeight)
+            .slanted(slantStart = false, slantEnd = !last, onClick = onClick, enabled = true)
+            .padding(start = BehindHome + 14.dp, end = if (last) 20.dp else BarHeight * Lean + 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp))
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
         Text(
             label,
             modifier = Modifier.weight(1f, fill = false),

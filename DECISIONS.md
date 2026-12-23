@@ -329,3 +329,5 @@ driver's own choice of navigation apps), Media (the radio and podcast screen; na
 still to come), Phone (dimmed until calls work in Milestone 5) and Settings. Edit, Pages and Profiles
 moved into Settings, as they are only for when parked. Apps and Settings lost their Close buttons,
 since Home does the same.
+Later the same day, closer to the picture: the name button is lower than Home and starts behind it,
+with no gap, and the page's name is no longer shown beside them (the page count still is).

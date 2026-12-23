@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -50,7 +49,6 @@ import no.kasseth.ttlauncher.ui.theme.TopButton
 import no.kasseth.ttlauncher.ui.theme.TopButtons
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.labelsFitBeside
-import no.kasseth.ttlauncher.ui.theme.TabTitle
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private val ScreenMargin = 16.dp
@@ -154,7 +152,7 @@ private fun Dock(
     }
 }
 
-/** Home and the driver's name at the top left, then the page, any notice and the time. */
+/** Home and the driver's name at the top left, then which page this is, any notice and the time. */
 @Composable
 private fun StatusBar(
     profileName: String,
@@ -174,8 +172,6 @@ private fun StatusBar(
             HomeButton(onHome, more = true)
             TopButton(R.drawable.ic_person, profileName, onClick = { onProfile?.invoke() }, maxWidth = 260.dp)
         }
-        // The page is shown like the chosen source on the radio screen.
-        TabTitle(pages.getOrNull(current)?.name.orEmpty(), Modifier.widthIn(max = 260.dp))
         if (pages.size > 1) {
             Text(
                 stringResource(R.string.page_position, current + 1, pages.size),
