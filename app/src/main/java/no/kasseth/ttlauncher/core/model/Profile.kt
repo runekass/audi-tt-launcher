@@ -66,8 +66,8 @@ data class GlobalSettings(
     }
 
     /**
-     * Limits without their own sign (40, 70, 100, 120) use the one below them, so a 70 road gets the 60
-     * margin and never a larger one from a faster road; anything under 30 gets the 30 margin.
+     * Every Norwegian limit has its own sign. A value not in the list (should NVDB ever give one) uses the
+     * sign below it, so it never borrows a larger margin from a faster road; under 5 gets the 5 margin.
      */
     fun signMarginFor(limit: Int): Int {
         val own = SpeedLimitsWithMargin.lastOrNull { it <= limit } ?: SpeedLimitsWithMargin.first()
@@ -76,12 +76,19 @@ data class GlobalSettings(
 
     companion object {
         val DiscoveryTimeouts = listOf(5, 10, 15, 20)
-        val SpeedLimitsWithMargin = listOf(30, 50, 60, 80, 90, 110)
+
+        /** Every limit NVDB allows for a road in Norway (the data catalogue, type 105, property 2021). */
+        val SpeedLimitsWithMargin = listOf(5, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110)
         val SpeedMargins = 0..20
         val SpeedPercents = 0..20
         val SpeedDelays = 0..10
-        const val DefaultSpeedMargin = 5
-        const val DefaultSpeedPercent = 10
+
+        /**
+         * The police's margin in Norway: 3 km/h up to 100 and 3 % above. 3 % of 110 is 3.3, so +3 km/h is
+         * the rule on every Norwegian sign, only 0.3 km/h early at 110.
+         */
+        const val DefaultSpeedMargin = 3
+        const val DefaultSpeedPercent = 3
         const val DefaultSpeedDelay = 2
 
         /** Rounded to whole km/h, halves up: 5 % of 30 is 2, 10 % of 80 is 8. */

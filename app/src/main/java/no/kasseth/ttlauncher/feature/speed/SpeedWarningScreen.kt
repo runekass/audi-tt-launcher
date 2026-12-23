@@ -2,8 +2,11 @@ package no.kasseth.ttlauncher.feature.speed
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,7 +30,7 @@ import no.kasseth.ttlauncher.ui.theme.HomeButton
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.TabTitle
 
-/** Limits per row of cards: two rows of three fit the head unit's screen. */
+/** Limits per row of cards: three fit the head unit's width; the 11 signs make four rows, so the page scrolls. */
 private const val CardsPerRow = 3
 
 private val StepButtonWidth = 72.dp
@@ -57,7 +60,7 @@ fun SpeedWarningScreen(
     val delays = GlobalSettings.SpeedDelays
     val delay = settings.speedWarningDelaySeconds
     Column(
-        modifier = Modifier.safeDrawingPadding().padding(16.dp),
+        modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -128,9 +131,10 @@ fun SpeedWarningScreen(
                         row.forEach { limit ->
                             SignMargin(limit, settings.signMarginFor(limit), onSignMargin, Modifier.weight(1f))
                         }
+                        // A short last row keeps its cards in their columns.
+                        repeat(CardsPerRow - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                Note(stringResource(R.string.speed_settings_each_note))
             }
         }
         Note(stringResource(R.string.speed_settings_explanation))

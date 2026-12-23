@@ -57,8 +57,7 @@
     <string name="speed_settings_examples">Warns at 30 above %1$d, at 50 above %2$d, at 80 above %3$d, at 110 above %4$d km/h.</string>
     <string name="speed_less">−</string>
     <string name="speed_more">+</string>
-    <string name="speed_settings_each_note">40, 70, 100 and 120 use the sign below them.</string>
-    <string name="speed_settings_explanation">GPS speed is the real speed; the speedometer reads a little high. The sign turns red whenever you are over, even with the sound off; the widget’s sound button is the same setting as here.</string>
+    <string name="speed_settings_explanation" formatted="false">The default, +3 km/h, is the police’s margin in Norway: 3 km/h up to 100 and 3 % above, so at 110 the warning is above 113. GPS speed is the real speed; the speedometer reads a little high. The sign turns red whenever you are over, even with the sound off; the widget’s sound button is the same setting as here.</string>
     <string name="widget_destination">Destination</string>
     <string name="destination_directions_to">Directions to</string>
     <string name="destination_none">Tap to set an address</string>

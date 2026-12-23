@@ -425,3 +425,16 @@ number, only a faint ring and the reason, whenever it is not sure.
 - The buttons are labelled just "km/h", "%" and "Advanced" (Rune): short, and the stepper and examples
   below say the rest.
 - Checked on the emulator: all three choices, the examples and the cards. Not yet tried at speed.
+
+## 2026-12-23: the Norwegian police margin as the default, and every Norwegian limit (Rune)
+- Default +3 km/h. The police's margin in Norway is 3 km/h up to 100 and 3 % above; 3 % of 110 is 3.3, so
+  +3 km/h is the rule on every sign, only 0.3 km/h early at 110 (on the safe side). The % choice also
+  starts at 3 %. Margins stay whole km/h.
+- Advanced has a card for every limit NVDB allows, read from its data catalogue (type 105, property
+  2021): 5, 20, 30, 40, 50, 60, 70, 80, 90, 100 and 110. Any other value would use the card below it.
+- Eleven cards in rows of three, so the page now scrolls; the last row keeps its column widths.
+- The margins moved to new keys (`speed_margin_kmh`, `speed_margin_percent`, `speed_margin_<limit>`), so
+  margins saved before, such as +5, are dropped once and every unit starts on the rule. The sound, the
+  delay and the chosen mode are kept. The old keys are removed on the next margin change.
+- Checked: unit tests, including the reset with a real DataStore; all three choices on the emulator,
+  after an update that had +5 saved. Not yet tried at speed.

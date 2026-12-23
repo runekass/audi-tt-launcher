@@ -1,6 +1,7 @@
 package no.kasseth.ttlauncher.core.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -43,7 +44,6 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                 lastProfileId = saved[LastProfile],
                 speedWarningSound = saved[SpeedSound] ?: defaults.speedWarningSound,
                 speedMarginMode = SpeedMarginMode.entries.find { it.name == saved[MarginMode] } ?: defaults.speedMarginMode,
-                // The single margin of the first version is the km/h for all signs.
                 speedMarginKmh = saved[OneMargin]?.takeIf { it in GlobalSettings.SpeedMargins } ?: defaults.speedMarginKmh,
                 speedMarginPercent = saved[MarginPercent]?.takeIf { it in GlobalSettings.SpeedPercents }
                     ?: defaults.speedMarginPercent,
@@ -76,16 +76,32 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
     }
 
     override suspend fun setSpeedMarginKmh(kmh: Int) {
-        store.edit { it[OneMargin] = kmh.coerceIn(GlobalSettings.SpeedMargins) }
+        store.edit {
+            forgetOldMargins(it)
+            it[OneMargin] = kmh.coerceIn(GlobalSettings.SpeedMargins)
+        }
     }
 
     override suspend fun setSpeedMarginPercent(percent: Int) {
-        store.edit { it[MarginPercent] = percent.coerceIn(GlobalSettings.SpeedPercents) }
+        store.edit {
+            forgetOldMargins(it)
+            it[MarginPercent] = percent.coerceIn(GlobalSettings.SpeedPercents)
+        }
     }
 
     override suspend fun setSpeedWarningMargin(limit: Int, kmh: Int) {
         require(limit in GlobalSettings.SpeedLimitsWithMargin) { "No margin of its own for $limit" }
-        store.edit { it[marginKey(limit)] = kmh.coerceIn(GlobalSettings.SpeedMargins) }
+        store.edit {
+            forgetOldMargins(it)
+            it[marginKey(limit)] = kmh.coerceIn(GlobalSettings.SpeedMargins)
+        }
+    }
+
+    /** Margins saved before the Norwegian default are never read; this tidies them away. */
+    private fun forgetOldMargins(prefs: MutablePreferences) {
+        prefs.remove(intPreferencesKey("speed_warning_margin_kmh"))
+        prefs.remove(intPreferencesKey("speed_warning_margin_percent"))
+        OldMarginLimits.forEach { prefs.remove(intPreferencesKey("speed_warning_margin_$it")) }
     }
 
     override suspend fun setSpeedWarningDelay(seconds: Int) {
@@ -97,11 +113,15 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         val Timeout = intPreferencesKey("discovery_timeout_seconds")
         val LastProfile = stringPreferencesKey("last_profile_id")
         val SpeedSound = booleanPreferencesKey("speed_warning_sound")
-        val OneMargin = intPreferencesKey("speed_warning_margin_kmh")
+        // The margins got new keys with the Norwegian default (+3 km/h, 3 %): margins saved before it, under
+        // "speed_warning_margin_…", are dropped once, so everyone starts on the police's rule.
+        val OneMargin = intPreferencesKey("speed_margin_kmh")
         val MarginMode = stringPreferencesKey("speed_warning_margin_mode")
-        val MarginPercent = intPreferencesKey("speed_warning_margin_percent")
+        val MarginPercent = intPreferencesKey("speed_margin_percent")
         val SpeedDelay = intPreferencesKey("speed_warning_delay_seconds")
 
-        fun marginKey(limit: Int) = intPreferencesKey("speed_warning_margin_$limit")
+        val OldMarginLimits = listOf(30, 50, 60, 80, 90, 110)
+
+        fun marginKey(limit: Int) = intPreferencesKey("speed_margin_$limit")
     }
 }

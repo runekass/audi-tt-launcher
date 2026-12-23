@@ -101,7 +101,8 @@ offers only **Preview**.
 | **Add widget > Speed limit**: the sign matches the road signs on a drive (note any wrong ones, with place) | |
 | Speed limit on a motorway with ramps, and on a road beside a parallel road | |
 | Speed limit through a tunnel: stays, or says the position is uncertain | |
-| Over the limit by more than its margin (default 5 km/h) for the set seconds (default 2): sign turns red, speed shows, one soft chime | |
+| Over the limit by more than its margin (default 3 km/h, the police's margin) for the set seconds (default 2): sign turns red, speed shows, one soft chime | |
+| After installing this version over the old one, Settings > Speed warning shows +3 km/h (older margins are reset once) | |
 | The margins and the delay feel right on real roads (note any to change, and at which limit) | |
 | Settings > Speed warning: "km/h", "%" and "Advanced" are easy to tell apart and to use parked | |
 | The widget's sound button is easy to hit, and muting there shows in Settings > Speed warning | |

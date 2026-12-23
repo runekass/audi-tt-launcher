@@ -50,16 +50,31 @@ class OverLimitTest {
     }
 
     @Test
-    fun limitsWithoutTheirOwnMarginUseTheOneBelow() {
+    fun theDefaultIsTheNorwegianPoliceMargin() {
+        val settings = GlobalSettings()
+        assertEquals(SpeedMarginMode.KMH, settings.speedMarginMode)
+        // 3 km/h up to 100; 3 % above, which at 110 is 3.3, so the warning is above 113.
+        for (limit in listOf(5, 20, 30, 40, 50, 60, 70, 80, 90, 100)) assertEquals(limit + 3, warningSpeed(limit, settings.speedMarginFor(limit)))
+        assertEquals(113, warningSpeed(110, settings.speedMarginFor(110)))
+        assertEquals(3, GlobalSettings.percentOf(110, GlobalSettings.DefaultSpeedPercent))
+    }
+
+    @Test
+    fun everyNorwegianLimitHasItsOwnSign() {
+        assertEquals(listOf(5, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110), GlobalSettings.SpeedLimitsWithMargin)
+        val margins = GlobalSettings.SpeedLimitsWithMargin.withIndex().associate { (i, limit) -> limit to i }
+        val settings = GlobalSettings(speedMarginMode = SpeedMarginMode.EACH_SIGN, speedWarningMargins = margins)
+        for ((limit, margin) in margins) assertEquals(margin, settings.speedMarginFor(limit))
+    }
+
+    @Test
+    fun otherLimitsUseTheSignBelow() {
         val settings = GlobalSettings(
             speedMarginMode = SpeedMarginMode.EACH_SIGN,
-            speedWarningMargins = mapOf(30 to 1, 50 to 2, 60 to 3, 80 to 4, 90 to 6, 110 to 8),
+            speedWarningMargins = mapOf(5 to 1, 30 to 2, 110 to 8),
         )
-        assertEquals(1, settings.speedMarginFor(20))
-        assertEquals(1, settings.speedMarginFor(40))
-        assertEquals(3, settings.speedMarginFor(70))
-        assertEquals(4, settings.speedMarginFor(80))
-        assertEquals(6, settings.speedMarginFor(100))
+        assertEquals(1, settings.speedMarginFor(3))
+        assertEquals(2, settings.speedMarginFor(35))
         assertEquals(8, settings.speedMarginFor(120))
     }
 
