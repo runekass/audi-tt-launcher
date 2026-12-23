@@ -54,7 +54,7 @@ before making it the home app; it includes the way back to the original launcher
 | Starter layouts for new and existing pages | Working |
 | Apps screen: all apps, navigation, video, Play Store | Working; video asks whether you are parked |
 | Map widget: Google map that follows the car, with traffic while online; tap opens Google Maps | Built; needs your own Google Maps key |
-| Speed limit widget: the limit of the road from NVDB, guidance only | Working on the emulator with test positions; not yet tried in the car |
+| Speed limit widget: the limit of the road from NVDB, guidance only, with school zones and other variable limits and limits that differ by direction | Working on the emulator with test positions; not yet tried in the car |
 | Over-limit warning: red sign, speed and a soft chime; mute on the widget; sound, the margin (same km/h or % for all, or per sign) and the delay in Settings > Speed warning | Built; not yet tried at speed |
 | Destination buttons: one tap starts directions in Google Maps | Built |
 | DAB, Bluetooth music, Spotify as sources; phone, vehicle, TPMS | Not started |
@@ -70,6 +70,8 @@ Then build again. Without it the map widget says that a key is needed. Never com
 The speed limit widget uses NVDB from Statens vegvesen. It needs no key or account. Contains data under
 the Norwegian licence for public data (NLOD), made available by Statens vegvesen. The signs by the road
 always come first: the widget shows no number when the position or the road is uncertain.
+School zones and other variable limits (NVDB type 721) are used when their schedule holds; a limit that
+holds one way only is used once the car is moving and its heading is known.
 
 ## Troubleshooting
 - **Map widget stays blank or beige:** the key is wrong, Maps SDK for Android is not enabled for it, or

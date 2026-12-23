@@ -68,6 +68,65 @@ class NvdbTest {
         assertEquals(2, Tile.near(59.9405, 10.7500, 400.0).size)
     }
 
+    private fun placed(vararg placements: String) = """
+        {"id": 5, "egenskaper": [{"id": 2021, "verdi": 90}],
+         "geometri": {"wkt": "LINESTRING (59.9 10.7, 59.91 10.7)"},
+         "lokasjon": {"stedfestinger": [${placements.joinToString(",")}]}}
+    """
+
+    private fun placement(link: Long, way: String, vararg lanes: String) =
+        """{"veglenkesekvensid": $link, "retning": "$way", "kjørefelt": [${lanes.joinToString(",") { "\"$it\"" }}]}"""
+
+    private fun travelOf(vararg placements: String) =
+        parseLimitsPage(page(1, 800, placed(*placements)))!!.stretches.single().travel
+
+    @Test
+    fun oddLanesRunWithTheLinkAndEvenLanesAgainst() {
+        assertEquals(Travel.WITH, travelOf(placement(1, "MED", "1", "3")))
+        assertEquals(Travel.AGAINST, travelOf(placement(1, "MED", "2", "4")))
+        assertEquals(Travel.WITH, travelOf(placement(1, "MED", "1H1")))
+        // Placed MOT, the line runs against the link, so its lanes swap.
+        assertEquals(Travel.AGAINST, travelOf(placement(1, "MOT", "1")))
+        assertEquals(Travel.WITH, travelOf(placement(1, "MOT", "2")))
+    }
+
+    @Test
+    fun anythingLessCertainHoldsBothWays() {
+        assertEquals(Travel.BOTH, travelOf(placement(1, "MED")))
+        assertEquals(Travel.BOTH, travelOf(placement(1, "MED", "1", "2")))
+        assertEquals(Travel.BOTH, travelOf(placement(1, "MED", "1"), placement(1, "MOT", "1")))
+        assertEquals(Travel.BOTH, travelOf(placement(1, "MED", "1"), placement(2, "MED", "1")))
+        assertEquals(Travel.BOTH, travelOf(placement(1, "MED", "1"), placement(1, "MED")))
+        assertEquals(Travel.BOTH, travelOf(placement(1, "MED", "K")))
+        assertEquals(Travel.BOTH, parseLimitsPage(page(1, 800, seventy))!!.stretches.single().travel)
+    }
+
+    @Test
+    fun readsAVariableLimit() {
+        val school = """
+            {"id": 1017399578, "egenskaper": [
+                {"id": 7023, "navn": "Fartsgrense", "verdi": 30},
+                {"id": 7016, "navn": "Type", "verdi": "Skole"},
+                {"id": 9401, "navn": "Ukedag", "verdi": "Hverdager u/ lørdag"},
+                {"id": 7017, "navn": "Klokkeslett, fra", "verdi": "07:00"},
+                {"id": 7018, "navn": "Klokkeslett, til", "verdi": "17:00"}],
+             "geometri": {"wkt": "LINESTRING (59.9 10.7, 59.91 10.7)"}}
+        """
+        val stretch = parseVariableLimitsPage(page(1, 800, school))!!.stretches.single()
+        assertEquals(30, stretch.kmh)
+        val rule = stretch.rule!!
+        assertEquals(VariableKind.SCHOOL, rule.kind)
+        assertEquals(5, rule.days!!.size)
+        assertEquals(java.time.LocalTime.of(17, 0), rule.timeTo)
+        assertNull("an ordinary page has no rules", parseLimitsPage(page(1, 800, seventy))!!.stretches.single().rule)
+    }
+
+    @Test
+    fun variableUrlAsksForType721() {
+        assertTrue(variableLimitsUrl(Tile(2997, 268)).contains("/vegobjekter/721?"))
+        assertTrue(limitsUrl(Tile(2997, 268)).contains("inkluder=egenskaper,geometri,lokasjon"))
+    }
+
     @Test
     fun urlAsksForMotorTrafficAndEncodesTheStartToken() {
         val url = limitsUrl(Tile(2997, 268), start = "false:301:665:1")

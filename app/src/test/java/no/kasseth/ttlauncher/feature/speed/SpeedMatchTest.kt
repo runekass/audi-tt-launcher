@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.speed
 
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -60,6 +61,74 @@ class SpeedMatchTest {
         assertEquals(80, (matchLimit(Fix(lat, lon, 5f, bearing = 2f), roads) as Match.Limit).kmh)
         assertEquals(80, (matchLimit(Fix(lat, lon, 5f, bearing = 178f), roads) as Match.Limit).kmh)
         assertEquals(30, (matchLimit(Fix(lat, lon, 5f, bearing = 92f), roads) as Match.Limit).kmh)
+    }
+
+    /** Like E6 near Oslo: 110 northbound (the line's own direction) and 90 southbound, on one road. */
+    private val byDirection = listOf(
+        northSouth(1, 110, 3.0).copy(travel = Travel.WITH),
+        northSouth(2, 90, 3.0).copy(travel = Travel.AGAINST),
+    )
+
+    @Test
+    fun headingPicksTheLimitOfItsDirection() {
+        assertEquals(110, (matchLimit(Fix(lat, lon, 5f, bearing = 5f), byDirection) as Match.Limit).kmh)
+        assertEquals(90, (matchLimit(Fix(lat, lon, 5f, bearing = 185f), byDirection) as Match.Limit).kmh)
+    }
+
+    @Test
+    fun withoutHeadingTheTwoDirectionsAreUnsure() {
+        assertEquals(Match.Unsure, matchLimit(Fix(lat, lon, 5f), byDirection))
+    }
+
+    @Test
+    fun aOneWayLimitAgainstTheHeadingIsNotOurs() {
+        val road = listOf(northSouth(1, 60, 3.0).copy(travel = Travel.WITH))
+        assertEquals(Match.NoRoad, matchLimit(Fix(lat, lon, 5f, bearing = 180f), road))
+    }
+
+    private val monday8 = LocalDateTime.of(2026, 12, 21, 8, 30)
+    private val sunday8 = LocalDateTime.of(2026, 12, 20, 8, 30)
+
+    private fun school() = northSouth(9, 30, 3.0).copy(
+        rule = VariableRule.fromNvdb(VariableKind.SCHOOL, "Hverdager u/ lørdag", null, null, "07:00", "17:00"),
+    )
+
+    @Test
+    fun aSchoolZoneHoldsAtSchoolTimes() {
+        val roads = listOf(northSouth(1, 50, 3.0), school())
+        val match = matchLimit(Fix(lat, lon, 5f), roads, monday8) as Match.Limit
+        assertEquals(30, match.kmh)
+        assertEquals(VariableNote(VariableKind.SCHOOL, true), match.variable)
+        val sunday = matchLimit(Fix(lat, lon, 5f), roads, sunday8) as Match.Limit
+        assertEquals(50, sunday.kmh)
+        assertEquals(null, sunday.variable)
+    }
+
+    @Test
+    fun anEnvironmentalLimitWithoutScheduleOnlyAddsANote() {
+        val environment = northSouth(9, 60, 3.0).copy(rule = VariableRule(VariableKind.ENVIRONMENT))
+        val match = matchLimit(Fix(lat, lon, 5f), listOf(northSouth(1, 80, 3.0), environment), monday8) as Match.Limit
+        assertEquals(80, match.kmh)
+        assertEquals(VariableNote(VariableKind.ENVIRONMENT, null), match.variable)
+    }
+
+    @Test
+    fun aVariableLimitOnAnotherRoadDoesNotCount() {
+        val roads = listOf(northSouth(1, 50, 3.0), school().copy(lines = eastWest(9, 30, 15.0).lines))
+        val match = matchLimit(Fix(lat, lon, 5f, bearing = 0f), roads, monday8) as Match.Limit
+        assertEquals(50, match.kmh)
+        assertEquals(null, match.variable)
+    }
+
+    @Test
+    fun aVariableLimitAloneIsNoRoad() {
+        assertEquals(Match.NoRoad, matchLimit(Fix(lat, lon, 5f), listOf(school()), monday8))
+    }
+
+    @Test
+    fun headingAngleKnowsWhichWay() {
+        assertEquals(180.0, headingAngle(10.0, 190.0), 1e-9)
+        assertEquals(20.0, headingAngle(350.0, 10.0), 1e-9)
     }
 
     @Test

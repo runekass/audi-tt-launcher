@@ -135,7 +135,9 @@ Guidance only: the driver's own reading of the signs always comes first.
   emulator (2026-12-23), not yet on the XTRONS
 - [x] Speed limit sign widget from NVDB (API v4, type 105, NLOD, no key), matched on the unit by tiles.
   Checked on the emulator with test positions (2026-12-23), not yet in the car. See DECISIONS.md
-- [ ] Variable limits (type 721) and limits that differ by direction
+- [x] Variable limits (type 721) and limits that differ by direction. Checked on the emulator
+  (2026-12-23), not yet in the car. See DECISIONS.md
+- [ ] Public holidays for school zones (today a weekday holiday counts as a school day)
 - [x] Store the limits for the road ahead: tiles saved for up to 30 days, the next tile fetched 400 m before it
 - [x] Fixed: a car standing still was shown as "Position uncertain" after 10 s (map and sign)
 - [ ] The map misses its first zoom when the position comes before the map is ready; it zooms once the car moves

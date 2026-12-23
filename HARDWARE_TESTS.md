@@ -119,6 +119,9 @@ offers only **Preview**.
 | **Add widget > Speed limit**: the sign matches the road signs on a drive (note any wrong ones, with place) | |
 | Speed limit on a motorway with ramps, and on a road beside a parallel road | |
 | Speed limit through a tunnel: stays, or says the position is uncertain | |
+| On a road whose directions differ (E6 at Mastemyr: 80 north, 90 south), each way shows its own limit once moving | |
+| Stopping on such a road (queue, red light) keeps the sign; it says "Unsure which road" only after moving off without a heading | |
+| Past a school at school times: the lower limit and "School zone now"; outside them the ordinary limit | |
 | Over the limit by more than its margin (default 3 km/h, the police's margin) for the set seconds (default 2): sign turns red, speed shows, one soft chime | |
 | After installing this version over the old one, Settings > Speed warning shows +3 km/h (older margins are reset once) | |
 | The margins and the delay feel right on real roads (note any to change, and at which limit) | |

@@ -70,6 +70,9 @@ private const val BearingFromSpeed = 3f
 private const val BearingAccuracyDegrees = 30f
 private const val SpeedAccuracyMetersPerSecond = 2f
 
+/** While the car stays this close to where its heading was last trusted, as at a red light, that heading is kept. */
+private const val KeepBearingMeters = 25f
+
 /** A touch target big enough to hit while driving. */
 private val SoundButtonSize = 52.dp
 
@@ -116,9 +119,10 @@ fun SpeedLimitWidget() {
     }
 
     val status = positionStatus(permitted, location?.accuracy, location?.let { now - it.elapsedRealtimeMillis() })
+    val bearings = remember { BearingMemory() }
     val match = remember(location, limits) {
         val ready = limits as? Limits.Ready
-        if (location == null || ready == null) null else matchLimit(location.toFix(), ready.stretches)
+        if (location == null || ready == null) null else matchLimit(bearings.fixOf(location), ready.stretches)
     }
     val (kmh, note) = when (status) {
         PositionStatus.OFF -> null to R.string.map_position_off
@@ -149,9 +153,13 @@ fun SpeedLimitWidget() {
         over = state.over
         if (state.chime && soundOn) chime.play()
     }
+    val variable = (match as? Match.Limit)?.variable?.takeIf { status == PositionStatus.GOOD && limits is Limits.Ready }
+    val variableNote = variable?.let {
+        stringResource(if (it.active == true) R.string.speed_variable_active else R.string.speed_variable_possible, stringResource(it.kind.label()))
+    }
     SpeedLimitContent(
         kmh = kmh,
-        note = note?.let { stringResource(it) },
+        note = note?.let { stringResource(it) } ?: variableNote,
         overAt = speed?.roundToInt()?.takeIf { over && kmh != null },
         soundOn = soundOn,
         onToggleSound = warning.setSound?.let { set -> { set(!soundOn) } },
@@ -189,10 +197,32 @@ private fun rememberSpeedWarning(): SpeedWarning {
     }
 }
 
-private fun Location.toFix(): Fix {
-    val bearingTrusted = hasBearing() && hasSpeed() && speed >= BearingFromSpeed &&
-        (!hasBearingAccuracy() || bearingAccuracyDegrees <= BearingAccuracyDegrees)
-    return Fix(latitude, longitude, accuracy, if (bearingTrusted) bearing else null)
+private fun VariableKind.label(): Int = when (this) {
+    VariableKind.SCHOOL -> R.string.speed_variable_school
+    VariableKind.ENVIRONMENT -> R.string.speed_variable_environment
+    VariableKind.SUMMER -> R.string.speed_variable_summer
+    VariableKind.WINTER -> R.string.speed_variable_winter
+    VariableKind.OTHER -> R.string.speed_variable_other
+}
+
+/**
+ * The car's heading, only when the GPS trusts it. A heading taken while moving is kept while the car
+ * stands still near the same spot, so a road whose two directions differ stays known at a red light.
+ */
+private class BearingMemory {
+    private var last: Location? = null
+
+    fun fixOf(location: Location): Fix {
+        val trusted = location.hasBearing() && location.hasSpeed() && location.speed >= BearingFromSpeed &&
+            (!location.hasBearingAccuracy() || location.bearingAccuracyDegrees <= BearingAccuracyDegrees)
+        if (trusted) last = location
+        val bearing = when {
+            trusted -> location.bearing
+            else -> last?.takeIf { it.distanceTo(location) <= KeepBearingMeters }?.bearing
+        }
+        if (bearing == null) last = null
+        return Fix(location.latitude, location.longitude, location.accuracy, bearing)
+    }
 }
 
 /** [overAt] is the car's speed while it is over the limit, else null. */

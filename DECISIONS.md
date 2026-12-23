@@ -470,34 +470,44 @@ number, only a faint ring and the reason, whenever it is not sure.
   test only, the permission row and Android's question, "No paired phones yet" and "Bluetooth is off".
   No phone was paired on the emulator.
 
-## 2026-12-23: pairing a phone, as in MBUX's "My devices" (Rune)
-- Profiles > Phones is laid out like MBUX's device list: a "Pair a new phone" row first, in the accent
-  colour, then one row per phone with a phone and a music icon at the end that light up when chosen.
-  MBUX's "…" button is left out until there is something to put behind it.
-- Pairing stays with the system: the row opens Android's Bluetooth settings (Android's settings if a unit
-  has no such page). The launcher does not pair phones itself; the system already handles PIN codes and
-  contact access, and a second pairing screen would only drift from it.
-- The launcher lists the phones paired with Android (major device class PHONE only), read again each time
-  the Phones screen comes back, so a phone paired a moment ago shows up. Phones linked earlier but no
-  longer paired stay listed, marked, so they can be unlinked.
-- Phone identifiers are private: the link stores `bt-` and the first 16 bytes of a SHA-256 of the
-  address, never the address. Nothing about phones is logged.
-- Permission: BLUETOOTH_CONNECT, asked for only from the Phones screen's "Allow" row; after it has been
-  turned down once, the row opens the app's settings instead. BLUETOOTH up to Android 11.
-- Simulated phones only in a debug build on the emulator, so a debug APK on the XTRONS shows real phones.
-- Which phone is connected is not read yet, so Automatic startup stays unavailable with real phones. That
-  waits for HARDWARE_TESTS 5a: the XTRONS may pair through a Bluetooth chip of its own, which Android
-  (and so the launcher) cannot see.
-- Checked on the emulator: the simulated list and its icons; with the real source switched in for the
-  test only, the permission row and Android's question, "No paired phones yet" and "Bluetooth is off".
-  No phone was paired on the emulator.
+  limits) means from the start of the day. Public holidays are not known, so a school zone holds on a
+  weekday holiday too: the stricter reading.
+- One-way limits: NVDB places a limit for one direction on lanes. Odd lanes run with the road link, even
+  lanes against it, and the line runs with the link when placed MED and against it when placed MOT
+  (both seen around Oslo: E6 at Mastemyr 80 north / 90 south, E18 60 / 80). Anything less certain, such
+  as mixed lanes or several links, holds both ways.
+- A one-way limit is used only with a trusted heading within 40° of its direction. Without a heading the
+  two directions are rivals and the sign says "Unsure which road". The last trusted heading is kept
+  while the car stays within 25 m of where it was taken, so a red light does not blank the sign.
+- Tile files have a new format (`2;time`, then `id;kmh;travel;rule;lines`). Files of the first format
+  are still used offline but count as stale and are fetched again when online.
+- Checked on the emulator: on E6 at Mastemyr heading north, 80; with no heading, Unsure; on
+  Blindernveien (ordinary 40) on a Wednesday at 13:53, 30 with "School zone now". The emulator always
+  reports heading 0°, so southbound was checked only by unit tests.
 
-## 2026-12-23: icons instead of words in the Profiles list (Rune)
-- Each profile row ends in icons: phone (Phones), palette (Theme), pencil (Rename), bin (Delete) and
-  two sheets (Copy), Material shapes. Shorter rows, and the same look as the icons on the Phones screen.
-- TalkBack reads what each does to which profile, such as "Rename Driver" or "Theme for Guest".
-- Delete still asks first, so a mistaken tap on the bin does no harm.
-- The instrumented tests now find these buttons, and the phone and music icons, by description.
-- The Pages list got the same: up and down chevrons (as in the radio station list), pencil and bin.
-  TalkBack reads "Move Home down", "Rename Page 2" and so on. Buttons that cannot be used are dimmed,
-  such as Up on the first page and Delete when only one page is left.
+## 2026-12-23: variable limits and limits that differ by direction (Rune chose "Speed limit accuracy")
+- Variable limits are NVDB type 721 (56 in all of Norway: school zones, environmental, summer and winter
+  limits). They are fetched with each tile; if they cannot be had, the whole tile fails, so a tile is
+  never used without them.
+- A variable limit counts only on the car's own road: no further than the ordinary match plus 8 m, with
+  the same heading check. When its schedule (weekdays, dates "MM-DD", times) holds now, it replaces the
+  ordinary limit and the note says so, such as "School zone now". When it does not hold, it is ignored.
+- When it cannot be known, as an environmental limit with no schedule (switched on only on bad-air
+  days) or text that cannot be read, the ordinary limit is kept and the note says "Environmental limit
+  may apply". The warning is never made stricter on a guess.
+- "Hverdager" are Monday to Saturday, as in Norwegian law; "Hverdager u/ lørdag" Monday to Friday. Dates
+  include both ends and may run over the new year. A time with only an end ("to 23:59", common on summer
+  limits) means from the start of the day. Public holidays are not known, so a school zone holds on a
+  weekday holiday too: the stricter reading.
+- One-way limits: NVDB places a limit for one direction on lanes. Odd lanes run with the road link, even
+  lanes against it, and the line runs with the link when placed MED and against it when placed MOT
+  (both seen around Oslo: E6 at Mastemyr 80 north / 90 south, E18 60 / 80). Anything less certain, such
+  as mixed lanes or several links, holds both ways.
+- A one-way limit is used only with a trusted heading within 40° of its direction. Without a heading the
+  two directions are rivals and the sign says "Unsure which road". The last trusted heading is kept
+  while the car stays within 25 m of where it was taken, so a red light does not blank the sign.
+- Tile files have a new format (`2;time`, then `id;kmh;travel;rule;lines`). Files of the first format
+  are still used offline but count as stale and are fetched again when online.
+- Checked on the emulator: on E6 at Mastemyr heading north, 80; with no heading, Unsure; on
+  Blindernveien (ordinary 40) on a Wednesday at 13:53, 30 with "School zone now". The emulator always
+  reports heading 0°, so southbound was checked only by unit tests.

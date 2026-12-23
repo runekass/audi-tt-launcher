@@ -23,13 +23,58 @@ class SpeedLimitRepositoryTest {
 
     private fun temporaryDir(): File = Files.createTempDirectory("nvdb").toFile().apply { deleteOnExit() }
 
+    private val noObjects = """{"objekter": [], "metadata": {"returnert": 0, "sidestørrelse": 800}}"""
+
     @Test
     fun fetchesEveryPage() = runTest {
-        val net = FakeNet { url -> if ("start=" in url) answer(2, 50, returned = 0) else answer(1, 80) }
+        val net = FakeNet { url ->
+            when {
+                "/721?" in url -> noObjects
+                "start=" in url -> answer(2, 50, returned = 0)
+                else -> answer(1, 80)
+            }
+        }
         val repository = SpeedLimitRepository(null, net::fetch) { 0L }
         val limits = repository.load(tile, setOf(tile)) as Limits.Ready
         assertEquals(listOf(80, 50), limits.stretches.map { it.kmh })
-        assertEquals(2, net.asked.size)
+        assertEquals(3, net.asked.size)
+    }
+
+    @Test
+    fun fetchesTheVariableLimitsToo() = runTest {
+        val variable = """
+            {"objekter": [{"id": 9, "egenskaper": [{"id": 7023, "verdi": 30}, {"id": 7016, "verdi": "Skole"}],
+                           "geometri": {"wkt": "LINESTRING (60.0 10.0, 60.01 10.0)"}}],
+             "metadata": {"returnert": 1, "sidestørrelse": 800}}
+        """
+        val net = FakeNet { url -> if ("/721?" in url) variable else answer(1, 50, returned = 0) }
+        val limits = SpeedLimitRepository(null, net::fetch) { 0L }.load(tile, setOf(tile)) as Limits.Ready
+        assertEquals(VariableKind.SCHOOL, limits.stretches.single { it.id == 9L }.rule!!.kind)
+    }
+
+    @Test
+    fun withoutTheVariableLimitsTheTileFails() = runTest {
+        val net = FakeNet { url -> if ("/721?" in url) null else answer(1, 50, returned = 0) }
+        assertEquals(Limits.Offline, SpeedLimitRepository(null, net::fetch) { 0L }.load(tile, setOf(tile)))
+    }
+
+    @Test
+    fun aFileOfTheFirstFormatIsUsedButFetchedAgain() = runTest {
+        val dir = temporaryDir()
+        File(dir, "${tile.row}_${tile.col}.txt").writeText("1000\n1;80;60.0 10.0,60.01 10.0\n")
+        val net = FakeNet { null }
+        val limits = SpeedLimitRepository(dir, net::fetch) { 2_000L }.load(tile, setOf(tile)) as Limits.Ready
+        assertEquals(80, limits.stretches.single().kmh)
+        assertEquals(1, net.asked.size)
+    }
+
+    @Test
+    fun directionAndRuleSurviveTheFile() {
+        val rule = VariableRule.fromNvdb(VariableKind.SCHOOL, "Hverdager u/ lørdag", null, null, "07:00", "17:00")
+        val stretch = LimitStretch(3, 30, listOf(listOf(GeoPoint(60.0, 10.0), GeoPoint(60.01, 10.0))), Travel.AGAINST, rule)
+        val (fetchedAt, stretches) = decodeTileText(encodeTile(5L, listOf(stretch)).lines())!!
+        assertEquals(5L, fetchedAt)
+        assertEquals(stretch, stretches.single())
     }
 
     @Test
@@ -94,7 +139,8 @@ class SpeedLimitRepositoryTest {
 
     @Test
     fun damagedFileIsIgnored() {
-        assertEquals(null, decodeStretches(listOf("1;80;60.0 10.0,60.01")))
+        assertEquals(null, decodeStretches(listOf("1;80;B;-;60.0 10.0,60.01")))
+        assertEquals(null, decodeStretches(listOf("1;80;B;S/9/-/-/-/-;60.0 10.0,60.01 10.0")))
         val text = encodeTile(5L, listOf(LimitStretch(1, 80, listOf(listOf(GeoPoint(60.0, 10.0), GeoPoint(60.01, 10.0))))))
         assertEquals(80, decodeStretches(text.lines().drop(1))!!.single().kmh)
     }

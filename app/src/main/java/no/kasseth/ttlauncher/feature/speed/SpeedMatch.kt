@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.speed
 
+import java.time.LocalDateTime
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -21,8 +22,14 @@ private const val EarthRadius = 6_371_000.0
 /** [bearing] in degrees from north, only when moving fast enough for it to mean something. */
 data class Fix(val lat: Double, val lon: Double, val accuracyMeters: Float, val bearing: Float? = null)
 
+/**
+ * A variable limit on the car's road. [active] is true when its schedule says it holds now, null when that
+ * cannot be known, such as an environmental limit switched on only on bad-air days.
+ */
+data class VariableNote(val kind: VariableKind, val active: Boolean?)
+
 sealed interface Match {
-    data class Limit(val kmh: Int, val distanceMeters: Double) : Match
+    data class Limit(val kmh: Int, val distanceMeters: Double, val variable: VariableNote? = null) : Match
 
     /** No road with a known limit near enough. */
     data object NoRoad : Match
@@ -34,21 +41,44 @@ sealed interface Match {
 /**
  * The limit of the road the car is most likely on. Prefers saying [Match.Unsure] over guessing, since a
  * wrong limit is worse than none.
+ *
+ * A limit that holds one way only counts when the car's heading is known and goes that way; without a
+ * heading the two directions of a road are rivals, so the answer is unsure. A variable limit (type 721) on
+ * the same road replaces the ordinary one while its schedule holds; when the schedule cannot be known, the
+ * ordinary limit is kept and the note says another may apply.
  */
-fun matchLimit(fix: Fix, stretches: Collection<LimitStretch>): Match {
+fun matchLimit(fix: Fix, stretches: Collection<LimitStretch>, now: LocalDateTime = LocalDateTime.now()): Match {
     val reach = fix.accuracyMeters.toDouble().coerceIn(MinReachMeters, MaxReachMeters)
-    val candidates = stretches.mapNotNull { stretch ->
-        val nearest = stretch.lines.mapNotNull { nearestOnLine(fix, it) }.minByOrNull { it.distance }
-            ?: return@mapNotNull null
-        if (nearest.distance > reach) return@mapNotNull null
-        if (fix.bearing != null && roadAngle(fix.bearing.toDouble(), nearest.bearing) > BearingToleranceDegrees) {
-            return@mapNotNull null
-        }
-        stretch.kmh to nearest.distance
+    val candidates = stretches.mapNotNull { stretch -> candidate(fix, stretch, reach) }
+    val ordinary = candidates.filter { it.stretch.rule == null }
+    val best = ordinary.minByOrNull { it.distance } ?: return Match.NoRoad
+    val rival = ordinary.any { it.stretch.kmh != best.stretch.kmh && it.distance - best.distance < AmbiguousMeters }
+    if (rival) return Match.Unsure
+
+    val variable = candidates.filter { it.stretch.rule != null && it.distance - best.distance < AmbiguousMeters }
+    val active = variable.filter { it.stretch.rule!!.appliesAt(now) == true }.minByOrNull { it.stretch.kmh }
+    if (active != null) {
+        return Match.Limit(active.stretch.kmh, best.distance, VariableNote(active.stretch.rule!!.kind, true))
     }
-    val best = candidates.minByOrNull { it.second } ?: return Match.NoRoad
-    val rival = candidates.any { it.first != best.first && it.second - best.second < AmbiguousMeters }
-    return if (rival) Match.Unsure else Match.Limit(best.first, best.second)
+    val possible = variable.firstOrNull { it.stretch.rule!!.appliesAt(now) == null }
+    return Match.Limit(best.stretch.kmh, best.distance, possible?.let { VariableNote(it.stretch.rule!!.kind, null) })
+}
+
+private class Candidate(val stretch: LimitStretch, val distance: Double)
+
+private fun candidate(fix: Fix, stretch: LimitStretch, reach: Double): Candidate? {
+    val nearest = stretch.lines.mapNotNull { nearestOnLine(fix, it) }.minByOrNull { it.distance } ?: return null
+    if (nearest.distance > reach) return null
+    val heading = fix.bearing?.toDouble()
+    if (heading != null && roadAngle(heading, nearest.bearing) > BearingToleranceDegrees) return null
+    if (stretch.travel != Travel.BOTH) {
+        // One way only: without a heading it stays a candidate, so the other way makes the match unsure.
+        if (heading != null) {
+            val way = if (stretch.travel == Travel.WITH) nearest.bearing else (nearest.bearing + 180) % 360
+            if (headingAngle(heading, way) > BearingToleranceDegrees) return null
+        }
+    }
+    return Candidate(stretch, nearest.distance)
 }
 
 private class Nearest(val distance: Double, val bearing: Double)
@@ -80,4 +110,10 @@ private fun nearestOnLine(fix: Fix, line: List<GeoPoint>): Nearest? {
 fun roadAngle(heading: Double, road: Double): Double {
     val difference = abs(heading - road) % 180
     return minOf(difference, 180 - difference)
+}
+
+/** The angle between two headings: 0 to 180 degrees. */
+fun headingAngle(heading: Double, other: Double): Double {
+    val difference = abs(heading - other) % 360
+    return minOf(difference, 360 - difference)
 }

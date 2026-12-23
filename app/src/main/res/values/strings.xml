@@ -36,6 +36,13 @@
     <string name="speed_unavailable">Limits not available</string>
     <string name="speed_unsure">Unsure which road</string>
     <string name="speed_no_road">No limit known here</string>
+    <string name="speed_variable_active">%1$s now</string>
+    <string name="speed_variable_possible">%1$s may apply</string>
+    <string name="speed_variable_school">School zone</string>
+    <string name="speed_variable_environment">Environmental limit</string>
+    <string name="speed_variable_summer">Summer limit</string>
+    <string name="speed_variable_winter">Winter limit</string>
+    <string name="speed_variable_other">Variable limit</string>
     <string name="speed_source">Statens vegvesen, NVDB</string>
     <string name="speed_sign_description">Speed limit %1$d km/h</string>
     <string name="speed_over_description">Over the limit: %1$d km/h</string>

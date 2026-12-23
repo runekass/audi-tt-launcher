@@ -78,11 +78,18 @@ class SpeedLimitRepository(
         return fresh
     }
 
+    /** Both the ordinary and the variable limits, or nothing: a tile without its variable limits could chime wrongly. */
     private suspend fun download(tile: Tile): List<LimitStretch>? {
+        val ordinary = pages({ limitsUrl(tile, it) }, ::parseLimitsPage) ?: return null
+        val variable = pages({ variableLimitsUrl(tile, it) }, ::parseVariableLimitsPage) ?: return null
+        return ordinary + variable
+    }
+
+    private suspend fun pages(url: (String?) -> String, parse: (String) -> LimitsPage?): List<LimitStretch>? {
         val all = mutableListOf<LimitStretch>()
         var start: String? = null
         repeat(MaxPages) {
-            val page = fetch(limitsUrl(tile, start))?.let(::parseLimitsPage) ?: return null
+            val page = fetch(url(start))?.let(parse) ?: return null
             all += page.stretches
             start = page.next ?: return all
         }
@@ -112,8 +119,22 @@ class SpeedLimitRepository(
     }
 
     private fun decodeTile(lines: List<String>): Saved? {
-        val fetchedAt = lines.firstOrNull()?.toLongOrNull() ?: return null
-        return Saved(fetchedAt, decodeStretches(lines.drop(1)) ?: return null)
+        val (fetchedAt, stretches) = decodeTileLines(lines) ?: return null
+        return Saved(fetchedAt, stretches)
+    }
+
+    /**
+     * A file from before variable and one-way limits is still used offline, but counts as stale so it is
+     * fetched again as soon as there is a connection.
+     */
+    private fun decodeTileLines(lines: List<String>): Pair<Long, List<LimitStretch>>? {
+        val header = lines.firstOrNull() ?: return null
+        val old = header.toLongOrNull()
+        if (old != null) {
+            val stretches = decodeOldStretches(lines.drop(1)) ?: return null
+            return minOf(old, now() - FreshForMillis) to stretches
+        }
+        return decodeTileText(lines)
     }
 
     companion object {
@@ -128,27 +149,57 @@ class SpeedLimitRepository(
     }
 }
 
-/** First line the fetch time, then one stretch a line: `id;kmh;lat lon,lat lon|lat lon,...`. */
+/** The tile file's format. The first files had only the fetch time on the first line. */
+private const val TileFormat = "2"
+
+/**
+ * First line `2;fetch time`, then one stretch a line:
+ * `id;kmh;travel;rule;lat lon,lat lon|lat lon,...`, with travel B, W or A and rule `-` for an ordinary limit.
+ */
 internal fun encodeTile(fetchedAt: Long, stretches: List<LimitStretch>): String = buildString {
-    append(fetchedAt).append('\n')
+    append(TileFormat).append(';').append(fetchedAt).append('\n')
     stretches.forEach { stretch ->
         append(stretch.id).append(';').append(stretch.kmh).append(';')
-        append(stretch.lines.joinToString("|") { line -> line.joinToString(",") { "${it.lat} ${it.lon}" } })
+        append(stretch.travel.name.first()).append(';')
+        append(stretch.rule?.encode() ?: "-").append(';')
+        append(encodeLines(stretch.lines))
         append('\n')
+    }
+}
+
+/** The fetch time and stretches of a tile file, or null if it is damaged or of an unknown format. */
+internal fun decodeTileText(lines: List<String>): Pair<Long, List<LimitStretch>>? {
+    val (version, fetchedAt) = lines.firstOrNull()?.split(';')?.takeIf { it.size == 2 } ?: return null
+    if (version != TileFormat) return null
+    return (fetchedAt.toLongOrNull() ?: return null) to (decodeStretches(lines.drop(1)) ?: return null)
+}
+
+private fun encodeLines(lines: List<List<GeoPoint>>) =
+    lines.joinToString("|") { line -> line.joinToString(",") { "${it.lat} ${it.lon}" } }
+
+private fun decodeLines(text: String): List<List<GeoPoint>>? = text.split('|').map { line ->
+    line.split(',').map { point ->
+        val (lat, lon) = point.split(' ').takeIf { it.size == 2 } ?: return null
+        GeoPoint(lat.toDoubleOrNull() ?: return null, lon.toDoubleOrNull() ?: return null)
     }
 }
 
 /** Null if any line is damaged, so a half-written file is never trusted. */
 internal fun decodeStretches(lines: List<String>): List<LimitStretch>? = lines.filter { it.isNotBlank() }.map { row ->
     val fields = row.split(';')
+    if (fields.size != 5) return null
+    val id = fields[0].toLongOrNull() ?: return null
+    val kmh = fields[1].toIntOrNull() ?: return null
+    val travel = Travel.entries.find { it.name.first().toString() == fields[2] } ?: return null
+    val rule = if (fields[3] == "-") null else VariableRule.decode(fields[3]) ?: return null
+    LimitStretch(id, kmh, decodeLines(fields[4]) ?: return null, travel, rule)
+}
+
+/** The first format, `id;kmh;lines`: limits that hold both ways. */
+internal fun decodeOldStretches(lines: List<String>): List<LimitStretch>? = lines.filter { it.isNotBlank() }.map { row ->
+    val fields = row.split(';')
     if (fields.size != 3) return null
     val id = fields[0].toLongOrNull() ?: return null
     val kmh = fields[1].toIntOrNull() ?: return null
-    val polylines = fields[2].split('|').map { line ->
-        line.split(',').map { point ->
-            val (lat, lon) = point.split(' ').takeIf { it.size == 2 } ?: return null
-            GeoPoint(lat.toDoubleOrNull() ?: return null, lon.toDoubleOrNull() ?: return null)
-        }
-    }
-    LimitStretch(id, kmh, polylines)
+    LimitStretch(id, kmh, decodeLines(fields[2]) ?: return null)
 }
