@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.center
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -269,7 +270,7 @@ class MainActivityTest {
         manageProfiles()
         click("Add profile")
         waitForText("Profile 2")
-        compose.onAllNodesWithText("Rename")[1].performClick()
+        compose.onNodeWithContentDescription("Rename Profile 2").performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("Anna")
         click("Save")
         waitForText("Anna")
@@ -313,11 +314,11 @@ class MainActivityTest {
         manageProfiles()
         click("Add profile")
         waitForText("Profile 2")
-        listOf(0, 1).forEach { profile ->
-            compose.onAllNodesWithText("Phones")[profile].performClick()
-            compose.onNodeWithText("SIMULATED phones, for testing. Real phones cannot be detected yet.").assertIsDisplayed()
-            compose.onAllNodesWithText("Phone")[profile].performClick()
-            waitForSelected("Phone", 1)
+        listOf("Driver" to "Phone A", "Profile 2" to "Phone B").forEach { (profile, phone) ->
+            compose.onNodeWithContentDescription("Phones for $profile").performClick()
+            compose.onNodeWithText("SIMULATED phones, for testing on the emulator.").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Calls with $phone").performClick()
+            waitForChosen("Calls with ", 1)
             click("Done")
         }
         click("Startup")
@@ -337,39 +338,46 @@ class MainActivityTest {
         compose.onAllNodes(hasText(text) and isSelected()).fetchSemanticsNodes().size == count
     }
 
+    /** For icon buttons, which have a description instead of text. */
+    private fun waitForChosen(description: String, count: Int) = compose.waitUntil(5_000) {
+        compose.onAllNodes(hasContentDescription(description, substring = true) and isSelected())
+            .fetchSemanticsNodes().size == count
+    }
+
     @Test
     fun everyPhoneHasSeparatePhoneAndMusicButtons() {
         manageProfiles()
-        click("Phones")
-        compose.onAllNodesWithText("Phone").assertCountEquals(3)
-        compose.onAllNodesWithText("Music").assertCountEquals(3)
-        compose.onAllNodesWithText("Phone")[0].performClick()
-        waitForSelected("Phone", 1)
-        waitForSelected("Music", 0)
-        compose.onAllNodesWithText("Music")[0].performClick()
-        waitForSelected("Music", 1)
-        compose.onAllNodesWithText("Phone")[0].performClick()
-        waitForSelected("Phone", 0)
-        waitForSelected("Music", 1)
+        compose.onNodeWithContentDescription("Phones for Driver").performClick()
+        waitForText("Pair a new phone")
+        compose.onAllNodes(hasContentDescription("Calls with ", substring = true)).assertCountEquals(3)
+        compose.onAllNodes(hasContentDescription("Music from ", substring = true)).assertCountEquals(3)
+        compose.onNodeWithContentDescription("Calls with Phone A").performClick()
+        waitForChosen("Calls with ", 1)
+        waitForChosen("Music from ", 0)
+        compose.onNodeWithContentDescription("Music from Phone A").performClick()
+        waitForChosen("Music from ", 1)
+        compose.onNodeWithContentDescription("Calls with Phone A").performClick()
+        waitForChosen("Calls with ", 0)
+        waitForChosen("Music from ", 1)
     }
 
     @Test
     fun themeBelongsToTheProfileAndIsKept() {
         manageProfiles()
-        compose.onAllNodesWithText("Theme")[0].performClick()
+        compose.onNodeWithContentDescription("Theme for Driver").performClick()
         waitForSelected("Neutral", 1)
         click("Sport")
         waitForSelected("Sport", 1)
         waitForSelected("Neutral", 0)
         click("Done")
-        compose.onAllNodesWithText("Theme")[1].performClick()
+        compose.onNodeWithContentDescription("Theme for Guest").performClick()
         waitForText("Theme for Guest")
         waitForSelected("Neutral", 1)
         click("Done")
 
         compose.activityRule.scenario.recreate()
         waitForText("Startup")
-        compose.onAllNodesWithText("Theme")[0].performClick()
+        compose.onNodeWithContentDescription("Theme for Driver").performClick()
         waitForSelected("Sport", 1)
     }
 

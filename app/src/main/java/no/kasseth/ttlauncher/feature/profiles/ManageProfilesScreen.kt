@@ -160,20 +160,31 @@ private fun ProfileList(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Icons, so the row stays short; TalkBack reads what each does to which profile.
                 if (!profile.isGuest && canLinkPhones) {
                     BarDivider()
-                    BarTextButton(stringResource(R.string.profile_phones), { onTask(Task.PHONES, profile.id) })
+                    ProfileIcon(R.drawable.ic_smartphone, stringResource(R.string.profile_phones, profile.name)) {
+                        onTask(Task.PHONES, profile.id)
+                    }
                 }
                 BarDivider()
-                BarTextButton(stringResource(R.string.profile_theme), { onTask(Task.THEME, profile.id) })
+                ProfileIcon(R.drawable.ic_palette, stringResource(R.string.profile_theme, profile.name)) {
+                    onTask(Task.THEME, profile.id)
+                }
                 if (!profile.isGuest) {
                     BarDivider()
-                    BarTextButton(stringResource(R.string.page_rename), { onTask(Task.RENAME, profile.id) })
+                    ProfileIcon(R.drawable.ic_edit, stringResource(R.string.profile_rename, profile.name)) {
+                        onTask(Task.RENAME, profile.id)
+                    }
                     BarDivider()
-                    BarTextButton(stringResource(R.string.page_delete), { onTask(Task.DELETE, profile.id) })
+                    ProfileIcon(R.drawable.ic_delete, stringResource(R.string.profile_delete, profile.name)) {
+                        onTask(Task.DELETE, profile.id)
+                    }
                 }
                 BarDivider()
-                BarTextButton(stringResource(R.string.profile_copy), { onCopy(profile.id, copyName) })
+                ProfileIcon(R.drawable.ic_copy, stringResource(R.string.profile_copy, profile.name)) {
+                    onCopy(profile.id, copyName)
+                }
             }
         }
     }
@@ -286,6 +297,11 @@ private fun ProfilePhones(
             }
         }
     }
+}
+
+@Composable
+private fun ProfileIcon(@DrawableRes icon: Int, description: String, onClick: () -> Unit) {
+    BarIconButton(icon, description, onClick, width = ListButtonWidth)
 }
 
 /** A whole row that does one thing, with its name in the accent colour, like MBUX's "Connect a new device". */

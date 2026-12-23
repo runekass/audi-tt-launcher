@@ -491,3 +491,10 @@ number, only a faint ring and the reason, whenever it is not sure.
 - Checked on the emulator: the simulated list and its icons; with the real source switched in for the
   test only, the permission row and Android's question, "No paired phones yet" and "Bluetooth is off".
   No phone was paired on the emulator.
+
+## 2026-12-23: icons instead of words in the Profiles list (Rune)
+- Each profile row ends in icons: phone (Phones), palette (Theme), pencil (Rename), bin (Delete) and
+  two sheets (Copy), Material shapes. Shorter rows, and the same look as the icons on the Phones screen.
+- TalkBack reads what each does to which profile, such as "Rename Driver" or "Theme for Guest".
+- Delete still asks first, so a mistaken tap on the bin does no harm.
+- The instrumented tests now find these buttons, and the phone and music icons, by description.

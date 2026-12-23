@@ -128,11 +128,13 @@
     <string name="profiles_title">Profiles</string>
     <string name="profiles_add">Add profile</string>
     <string name="profiles_startup">Startup</string>
-    <string name="profile_copy">Copy</string>
-    <string name="profile_phones">Phones</string>
+    <string name="profile_copy">Copy %1$s</string>
+    <string name="profile_phones">Phones for %1$s</string>
+    <string name="profile_rename">Rename %1$s</string>
+    <string name="profile_delete">Delete %1$s</string>
     <string name="profile_name_label">Profile name</string>
     <string name="profile_delete_question">Delete “%1$s” and all its pages?</string>
-    <string name="profile_theme">Theme</string>
+    <string name="profile_theme">Theme for %1$s</string>
     <string name="theme_title">Theme for %1$s</string>
     <string name="theme_neutral">Neutral</string>
     <string name="theme_neutral_description">Black and simple</string>
