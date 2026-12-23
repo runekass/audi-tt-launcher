@@ -117,7 +117,7 @@ fun EditorScreen(
                     } else if (it == WidgetType.DESTINATION) {
                         panel = Panel.PLACE_FOR_NEW
                     } else {
-                        if (it == WidgetType.MAP) askForLocation()
+                        if (it == WidgetType.MAP || it == WidgetType.SPEED_LIMIT) askForLocation()
                         onAdd(it, null)
                         panel = Panel.GRID
                     }

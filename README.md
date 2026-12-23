@@ -52,7 +52,8 @@ before making it the home app; it includes the way back to the original launcher
 | Themes per profile: Neutral, Sport, Elegance | Working |
 | Starter layouts for new and existing pages | Working |
 | Apps screen: all apps, navigation, video, Play Store | Working; video asks whether you are parked |
-| Map widget: Google map that follows the car; tap opens Google Maps | Built; needs your own Google Maps key |
+| Map widget: Google map that follows the car, with traffic while online; tap opens Google Maps | Built; needs your own Google Maps key |
+| Speed limit widget: the limit of the road from NVDB, guidance only | Working on the emulator with test positions; not yet tried in the car |
 | Destination buttons: one tap starts directions in Google Maps | Built |
 | DAB, Bluetooth music, Spotify as sources; phone, vehicle, TPMS | Not started |
 
@@ -62,6 +63,11 @@ The key is yours and stays out of git. Put it in `local.properties` (already ign
 MAPS_API_KEY=your-key-here
 ```
 Then build again. Without it the map widget says that a key is needed. Never commit the key or paste it into chats or issues.
+
+## Speed limits
+The speed limit widget uses NVDB from Statens vegvesen. It needs no key or account. Contains data under
+the Norwegian licence for public data (NLOD), made available by Statens vegvesen. The signs by the road
+always come first: the widget shows no number when the position or the road is uncertain.
 
 ## Troubleshooting
 - **Map widget stays blank or beige:** the key is wrong, Maps SDK for Android is not enabled for it, or

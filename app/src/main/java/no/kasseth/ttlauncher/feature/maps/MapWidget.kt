@@ -199,7 +199,7 @@ private fun MapNote(text: String) {
  * safety requirements forbid showing stale traffic as if it were live.
  */
 @Composable
-private fun rememberOnline(): Boolean {
+internal fun rememberOnline(): Boolean {
     val context = LocalContext.current
     val manager = remember { context.getSystemService(ConnectivityManager::class.java) }
     var online by remember { mutableStateOf(isOnline(manager)) }
@@ -226,12 +226,12 @@ private fun NetworkCapabilities.reachesInternet() =
     hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
         hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 
-private fun Location.elapsedRealtimeMillis() = elapsedRealtimeNanos / 1_000_000
+internal fun Location.elapsedRealtimeMillis() = elapsedRealtimeNanos / 1_000_000
 
 /** The newest position while shown. Needs the location permission. */
 @SuppressLint("MissingPermission") // Lint cannot see the check through hasLocationPermission.
 @Composable
-private fun rememberLocation(): Location? {
+internal fun rememberLocation(): Location? {
     val context = LocalContext.current
     var location by remember { mutableStateOf<Location?>(null) }
     DisposableEffect(context) {
@@ -243,7 +243,8 @@ private fun rememberLocation(): Location? {
         if (!hasLocationPermission(context)) return@DisposableEffect onDispose {}
         try {
             location = providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.elapsedRealtimeNanos }
-            val request = LocationRequestCompat.Builder(1_000).setMinUpdateDistanceMeters(5f).build()
+            // Every second even when standing still, so a car waiting at a light is not shown as uncertain.
+            val request = LocationRequestCompat.Builder(1_000).setMinUpdateDistanceMeters(0f).build()
             providers.forEach {
                 LocationManagerCompat.requestLocationUpdates(manager, it, request, ContextCompat.getMainExecutor(context), listener)
             }

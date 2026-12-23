@@ -97,6 +97,10 @@ offers only **Preview**.
 | Tap on the map opens Google Maps | |
 | Traffic colours show on the roads while the SIM has data | |
 | With mobile data off, traffic disappears and "No traffic: offline" shows | |
+| Standing still at a light, the map does not show "Position uncertain" | |
+| **Add widget > Speed limit**: the sign matches the road signs on a drive (note any wrong ones, with place) | |
+| Speed limit on a motorway with ramps, and on a road beside a parallel road | |
+| Speed limit through a tunnel: stays, or says the position is uncertain | |
 | Google Maps has its own location permission (Settings > Apps > Maps) | |
 | Destination button starts directions with **Start**, not only **Preview** | |
 | During directions, Home shows the launcher with Google Maps in a small window | |

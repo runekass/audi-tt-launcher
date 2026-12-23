@@ -28,6 +28,7 @@ enum class WidgetType(val defaultColSpan: Int, val defaultRowSpan: Int) {
     APP_SHORTCUT(1, 1),
     MAP(2, 2),
     DESTINATION(1, 1),
+    SPEED_LIMIT(1, 2),
 }
 
 data class WidgetInstance(

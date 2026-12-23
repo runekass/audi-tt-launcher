@@ -354,3 +354,26 @@ glanceable information (1.1). So the map shows Google's traffic layer while a ne
 (Android's validated network), and turns it off with "No traffic: offline" when not. Tiles Google cached
 while online may still lag by minutes; the SDK says nothing about their age. No setting for now: on by
 default, a toggle if Rune finds it distracting. ACCESS_NETWORK_STATE is new, granted on install.
+
+## 2026-12-23: speed limit sign from NVDB
+Guidance only; the signs by the road come first. A wrong number is worse than none, so the sign shows no
+number, only a faint ring and the reason, whenever it is not sure.
+- Source: NVDB's read API v4, object type 105 (Fartsgrense), motor traffic only (`trafikantgruppe=K`), NLOD,
+  no key. Requests name the client "TTLauncher" (NVDB asks for X-Client) and send nothing about the user.
+- Matching on the unit, not with NVDB's position service (it answered 503 when tried). Limits come by tiles of
+  0.02° x 0.04° (about 2 km), so NVDB learns only which tile the car is in, never the position. The next tile
+  is fetched when the car is within 400 m of it. A central Oslo tile is one or two pages of about 140 KB.
+- Tiles are kept in memory and in the app's cache: fetched again after 7 days, used for up to 30 days when
+  offline, so tunnels and places without coverage keep their limits. Failed tiles wait 30 s before a retry.
+- The car is on the nearest road with a limit within its position accuracy (20 to 50 m). When moving faster
+  than 3 m/s with a trusted GPS bearing, roads more than 40° off the heading are left out. Another road with a
+  different limit within 8 m of the nearest gives "Unsure which road": at a junction while standing still,
+  or a ramp beside a motorway.
+- No number when the position is off, old or inaccurate (the same rules as the map), while loading, offline
+  without a saved tile, or where NVDB knows no limit.
+- Checked on the emulator with test positions: 70 on Ring 3 at Ullevaal, 40 on Sognsveien, unsure at the
+  junction of Sognsveien and a 30 road, no number after the position went stale. The emulator cannot fake a
+  heading, so the heading rule is covered by unit tests only.
+- Found on the way: positions were asked for only after 5 m of movement, so a car standing still went
+  "uncertain" after 10 s, on the map too. Now every second, moving or not.
+- Not yet: variable limits (type 721), the over-limit warning, and limits that differ by direction.

@@ -105,6 +105,7 @@ private val WidgetType.shortName
         WidgetType.APP_SHORTCUT -> R.string.template_app
         WidgetType.MAP -> R.string.widget_map
         WidgetType.DESTINATION -> R.string.widget_destination
+        WidgetType.SPEED_LIMIT -> R.string.speed_short
     }
 
 val LayoutTemplate.title: Int

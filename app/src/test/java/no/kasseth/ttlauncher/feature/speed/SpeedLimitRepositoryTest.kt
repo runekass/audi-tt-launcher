@@ -1,0 +1,101 @@
+package no.kasseth.ttlauncher.feature.speed
+
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SpeedLimitRepositoryTest {
+    private val tile = Tile(3000, 250)
+
+    private fun answer(id: Long, kmh: Int, returned: Int = 1, next: String = "next-token") = """
+        {"objekter": [{"id": $id, "egenskaper": [{"id": 2021, "verdi": $kmh}],
+                       "geometri": {"wkt": "LINESTRING (60.0 10.0, 60.01 10.0)"}}],
+         "metadata": {"returnert": $returned, "sidestørrelse": 1, "neste": {"start": "$next"}}}
+    """
+
+    private class FakeNet(var answers: (String) -> String?) {
+        val asked = mutableListOf<String>()
+        suspend fun fetch(url: String): String? = answers(url).also { asked += url }
+    }
+
+    private fun temporaryDir(): File = Files.createTempDirectory("nvdb").toFile().apply { deleteOnExit() }
+
+    @Test
+    fun fetchesEveryPage() = runTest {
+        val net = FakeNet { url -> if ("start=" in url) answer(2, 50, returned = 0) else answer(1, 80) }
+        val repository = SpeedLimitRepository(null, net::fetch) { 0L }
+        val limits = repository.load(tile, setOf(tile)) as Limits.Ready
+        assertEquals(listOf(80, 50), limits.stretches.map { it.kmh })
+        assertEquals(2, net.asked.size)
+    }
+
+    @Test
+    fun offlineWithNothingSaved() = runTest {
+        val repository = SpeedLimitRepository(null, { null }) { 0L }
+        assertEquals(Limits.Offline, repository.load(tile, setOf(tile)))
+    }
+
+    @Test
+    fun savedTileIsUsedAfterRestartWithoutAsking() = runTest {
+        val dir = temporaryDir()
+        var time = 1_000L
+        SpeedLimitRepository(dir, { answer(1, 80, returned = 0) }) { time }.load(tile, setOf(tile))
+        time += FreshForMillis - 1
+        val net = FakeNet { null }
+        val limits = SpeedLimitRepository(dir, net::fetch) { time }.load(tile, setOf(tile)) as Limits.Ready
+        assertEquals(80, limits.stretches.single().kmh)
+        assertTrue(net.asked.isEmpty())
+    }
+
+    @Test
+    fun oldTileIsAskedForAgainButUsedWhileOffline() = runTest {
+        val dir = temporaryDir()
+        var time = 1_000L
+        SpeedLimitRepository(dir, { answer(1, 80, returned = 0) }) { time }.load(tile, setOf(tile))
+        time += FreshForMillis + 1
+        val net = FakeNet { null }
+        val limits = SpeedLimitRepository(dir, net::fetch) { time }.load(tile, setOf(tile)) as Limits.Ready
+        assertEquals(80, limits.stretches.single().kmh)
+        assertEquals(1, net.asked.size)
+    }
+
+    @Test
+    fun tileOlderThanAMonthIsNotUsed() = runTest {
+        val dir = temporaryDir()
+        var time = 1_000L
+        SpeedLimitRepository(dir, { answer(1, 80, returned = 0) }) { time }.load(tile, setOf(tile))
+        time += UsableForMillis + 1
+        assertEquals(Limits.Offline, SpeedLimitRepository(dir, { null }) { time }.load(tile, setOf(tile)))
+    }
+
+    @Test
+    fun failedTileIsNotAskedForAgainAtOnce() = runTest {
+        var time = 0L
+        val net = FakeNet { null }
+        val repository = SpeedLimitRepository(null, net::fetch) { time }
+        repository.load(tile, setOf(tile))
+        time += RetryAfterMillis - 1
+        repository.load(tile, setOf(tile))
+        assertEquals(1, net.asked.size)
+        time += 2
+        repository.load(tile, setOf(tile))
+        assertEquals(2, net.asked.size)
+    }
+
+    @Test
+    fun aStretchInTwoTilesIsCountedOnce() = runTest {
+        val repository = SpeedLimitRepository(null, { answer(7, 60, returned = 0) }) { 0L }
+        val limits = repository.load(tile, setOf(tile, Tile(3001, 250))) as Limits.Ready
+        assertEquals(1, limits.stretches.size)
+    }
+
+    @Test
+    fun damagedFileIsIgnored() {
+        assertEquals(null, decodeStretches(listOf("1;80;60.0 10.0,60.01")))
+        val text = encodeTile(5L, listOf(LimitStretch(1, 80, listOf(listOf(GeoPoint(60.0, 10.0), GeoPoint(60.01, 10.0))))))
+        assertEquals(80, decodeStretches(text.lines().drop(1))!!.single().kmh)
+    }
+}

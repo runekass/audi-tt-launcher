@@ -31,6 +31,7 @@ import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.maps.DestinationWidget
 import no.kasseth.ttlauncher.feature.maps.MapWidget
 import no.kasseth.ttlauncher.feature.radio.RadioWidget
+import no.kasseth.ttlauncher.feature.speed.SpeedLimitWidget
 import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.Tile
@@ -50,6 +51,7 @@ fun LauncherWidget(
             WidgetType.APP_SHORTCUT -> AppShortcutWidget(widget.config as? AppShortcutConfig, apps)
             WidgetType.MAP -> MapWidget()
             WidgetType.DESTINATION -> DestinationWidget(widget.config as? DestinationConfig)
+            WidgetType.SPEED_LIMIT -> SpeedLimitWidget()
         }
     }
 }
@@ -69,6 +71,7 @@ fun widgetName(type: WidgetType): String = stringResource(
         WidgetType.APP_SHORTCUT -> R.string.widget_app_shortcut
         WidgetType.MAP -> R.string.widget_map
         WidgetType.DESTINATION -> R.string.widget_destination
+        WidgetType.SPEED_LIMIT -> R.string.widget_speed_limit
     },
 )
 

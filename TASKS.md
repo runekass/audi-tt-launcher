@@ -127,9 +127,12 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 Guidance only: the driver's own reading of the signs always comes first.
 - [x] Traffic layer on the map widget, only while online; "No traffic: offline" otherwise. Checked on the
   emulator (2026-12-23), not yet on the XTRONS
-- [ ] Speed limit sign widget from NVDB (Statens vegvesen, NLOD, no key): object type 105, and 721 for
-  variable limits. Check the API version and how a GPS position is matched to a road before building
-- [ ] Store the limits for the road ahead, so the sign keeps working in tunnels and without coverage
+- [x] Speed limit sign widget from NVDB (API v4, type 105, NLOD, no key), matched on the unit by tiles.
+  Checked on the emulator with test positions (2026-12-23), not yet in the car. See DECISIONS.md
+- [ ] Variable limits (type 721) and limits that differ by direction
+- [x] Store the limits for the road ahead: tiles saved for up to 30 days, the next tile fetched 400 m before it
+- [x] Fixed: a car standing still was shown as "Position uncertain" after 10 s (map and sign)
+- [ ] The map misses its first zoom when the position comes before the map is ready; it zooms once the car moves
 - [ ] Over-limit warning: the sign turns red and a gentle sound plays, with a small margin. No pop-ups
 - [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user

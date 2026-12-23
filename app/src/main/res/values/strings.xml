@@ -28,6 +28,15 @@
     <string name="map_position_searching">Finding position…</string>
     <string name="map_position_uncertain">Position uncertain</string>
     <string name="map_traffic_offline">No traffic: offline</string>
+    <string name="widget_speed_limit">Speed limit</string>
+    <string name="speed_short">Speed</string>
+    <string name="speed_loading">Loading limits…</string>
+    <string name="speed_offline">No limits: offline</string>
+    <string name="speed_unavailable">Limits not available</string>
+    <string name="speed_unsure">Unsure which road</string>
+    <string name="speed_no_road">No limit known here</string>
+    <string name="speed_source">Statens vegvesen, NVDB</string>
+    <string name="speed_sign_description">Speed limit %1$d km/h</string>
     <string name="widget_destination">Destination</string>
     <string name="destination_directions_to">Directions to</string>
     <string name="destination_none">Tap to set an address</string>
