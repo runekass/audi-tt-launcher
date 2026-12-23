@@ -21,6 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.GlobalSettings
+import no.kasseth.ttlauncher.core.model.SpeedMarginMode
 import no.kasseth.ttlauncher.feature.home.LauncherButton
 import no.kasseth.ttlauncher.ui.theme.HomeButton
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
@@ -31,9 +32,13 @@ private const val CardsPerRow = 3
 
 private val StepButtonWidth = 72.dp
 
+/** The limits the examples are given for. */
+private val ExampleLimits = listOf(30, 50, 80, 110)
+
 /**
- * The over-limit warning's sound, how long the car must be over first, and how far over each limit it
- * starts. Only big buttons and no typing, so nothing here needs the "I am parked" question.
+ * The over-limit warning: its sound, how long the car must be over first, and how far over the limit it
+ * starts. By default the same km/h or the same percent for every limit; as an advanced choice, a margin
+ * for each sign. Only big buttons and no typing, so nothing here needs the "I am parked" question.
  * [onBack] returns to Settings.
  */
 @Composable
@@ -41,7 +46,10 @@ fun SpeedWarningScreen(
     settings: GlobalSettings,
     onSound: (Boolean) -> Unit,
     onDelay: (Int) -> Unit,
-    onMargin: (limit: Int, kmh: Int) -> Unit,
+    onMode: (SpeedMarginMode) -> Unit,
+    onKmh: (Int) -> Unit,
+    onPercent: (Int) -> Unit,
+    onSignMargin: (limit: Int, kmh: Int) -> Unit,
     onHome: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -85,29 +93,78 @@ fun SpeedWarningScreen(
                 modifier = Modifier.weight(1f),
             )
         }
-        Text(
-            stringResource(R.string.speed_settings_margins),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        GlobalSettings.SpeedLimitsWithMargin.chunked(CardsPerRow).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { limit ->
-                    LimitMargin(limit, settings.speedMarginFor(limit), onMargin, Modifier.weight(1f))
-                }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(
+                SpeedMarginMode.KMH to R.string.speed_mode_kmh,
+                SpeedMarginMode.PERCENT to R.string.speed_mode_percent,
+                SpeedMarginMode.EACH_SIGN to R.string.speed_mode_each,
+            ).forEach { (mode, label) ->
+                LauncherButton(
+                    stringResource(label),
+                    { onMode(mode) },
+                    Modifier.weight(1f),
+                    chosen = settings.speedMarginMode == mode,
+                )
             }
         }
+        when (settings.speedMarginMode) {
+            SpeedMarginMode.KMH -> SameForAll(
+                value = stringResource(R.string.speed_settings_margin_value, settings.speedMarginKmh),
+                current = settings.speedMarginKmh,
+                range = GlobalSettings.SpeedMargins,
+                onChange = onKmh,
+                settings = settings,
+            )
+            SpeedMarginMode.PERCENT -> SameForAll(
+                value = stringResource(R.string.speed_settings_percent_value, settings.speedMarginPercent),
+                current = settings.speedMarginPercent,
+                range = GlobalSettings.SpeedPercents,
+                onChange = onPercent,
+                settings = settings,
+            )
+            SpeedMarginMode.EACH_SIGN -> {
+                GlobalSettings.SpeedLimitsWithMargin.chunked(CardsPerRow).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { limit ->
+                            SignMargin(limit, settings.signMarginFor(limit), onSignMargin, Modifier.weight(1f))
+                        }
+                    }
+                }
+                Note(stringResource(R.string.speed_settings_each_note))
+            }
+        }
+        Note(stringResource(R.string.speed_settings_explanation))
+    }
+}
+
+/** One stepper for every limit, with what it means at a few of them. */
+@Composable
+private fun SameForAll(value: String, current: Int, range: IntRange, onChange: (Int) -> Unit, settings: GlobalSettings) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Stepper(
+            value = value,
+            detail = null,
+            onLess = { onChange((current - 1).coerceIn(range)) }.takeIf { current > range.first },
+            onMore = { onChange((current + 1).coerceIn(range)) }.takeIf { current < range.last },
+            modifier = Modifier.weight(1f),
+        )
+        val above = ExampleLimits.map { warningSpeed(it, settings.speedMarginFor(it)) }
         Text(
-            stringResource(R.string.speed_settings_explanation),
+            stringResource(R.string.speed_settings_examples, above[0], above[1], above[2], above[3]),
+            modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
 /** One limit's sign, its margin and the speed it warns above. */
 @Composable
-private fun LimitMargin(limit: Int, margin: Int, onMargin: (Int, Int) -> Unit, modifier: Modifier) {
+private fun SignMargin(limit: Int, margin: Int, onMargin: (Int, Int) -> Unit, modifier: Modifier) {
     val margins = GlobalSettings.SpeedMargins
     Row(
         modifier.height(72.dp),
@@ -155,15 +212,23 @@ private fun Stepper(value: String, detail: String?, onLess: (() -> Unit)?, onMor
     }
 }
 
+@Composable
+private fun Note(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 @Preview(widthDp = 1024, heightDp = 600, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedWarningPreview() {
     LauncherTheme {
         SpeedWarningScreen(
-            settings = GlobalSettings(speedWarningMargins = mapOf(30 to 3, 50 to 4, 60 to 5, 80 to 5, 90 to 6, 110 to 8)),
+            settings = GlobalSettings(speedMarginMode = SpeedMarginMode.PERCENT),
             onSound = {},
             onDelay = {},
-            onMargin = { _, _ -> },
+            onMode = {},
+            onKmh = {},
+            onPercent = {},
+            onSignMargin = { _, _ -> },
             onHome = {},
             onBack = {},
         )

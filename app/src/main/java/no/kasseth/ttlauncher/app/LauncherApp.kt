@@ -246,7 +246,10 @@ fun LauncherApp(
                         settings = settings,
                         onSound = profileViewModel::setSpeedWarningSound,
                         onDelay = profileViewModel::setSpeedWarningDelay,
-                        onMargin = profileViewModel::setSpeedWarningMargin,
+                        onMode = profileViewModel::setSpeedMarginMode,
+                        onKmh = profileViewModel::setSpeedMarginKmh,
+                        onPercent = profileViewModel::setSpeedMarginPercent,
+                        onSignMargin = profileViewModel::setSpeedWarningMargin,
                         onHome = goHome,
                         onBack = { destination = Destination.SETTINGS },
                     )

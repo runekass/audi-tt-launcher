@@ -48,12 +48,17 @@
     <string name="speed_settings_sound_off">Sound: Off</string>
     <string name="speed_settings_delay">Warn after %1$d s over</string>
     <string name="speed_settings_delay_none">Warn at once</string>
-    <string name="speed_settings_margins">How far over each limit before the warning:</string>
+    <string name="speed_mode_kmh">Same km/h for all</string>
+    <string name="speed_mode_percent" formatted="false">Same % for all</string>
+    <string name="speed_mode_each">Each sign (advanced)</string>
     <string name="speed_settings_margin_value">+%1$d km/h</string>
+    <string name="speed_settings_percent_value">+%1$d %%</string>
     <string name="speed_settings_margin_above">above %1$d</string>
+    <string name="speed_settings_examples">Warns at 30 above %1$d, at 50 above %2$d, at 80 above %3$d, at 110 above %4$d km/h.</string>
     <string name="speed_less">−</string>
     <string name="speed_more">+</string>
-    <string name="speed_settings_explanation">40, 70, 100 and 120 use the margin of the limit below them. GPS speed is the real speed; the speedometer reads a little high. The sign turns red whenever you are over, even with the sound off; the widget’s sound button is the same setting as here.</string>
+    <string name="speed_settings_each_note">40, 70, 100 and 120 use the sign below them.</string>
+    <string name="speed_settings_explanation">GPS speed is the real speed; the speedometer reads a little high. The sign turns red whenever you are over, even with the sound off; the widget’s sound button is the same setting as here.</string>
     <string name="widget_destination">Destination</string>
     <string name="destination_directions_to">Directions to</string>
     <string name="destination_none">Tap to set an address</string>

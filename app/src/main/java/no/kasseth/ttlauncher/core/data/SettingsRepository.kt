@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import no.kasseth.ttlauncher.core.model.GlobalSettings
+import no.kasseth.ttlauncher.core.model.SpeedMarginMode
 import no.kasseth.ttlauncher.core.model.StartupMode
 
 interface SettingsRepository {
@@ -21,6 +22,9 @@ interface SettingsRepository {
     suspend fun setDiscoveryTimeout(seconds: Int)
     suspend fun setLastProfile(id: String)
     suspend fun setSpeedWarningSound(on: Boolean)
+    suspend fun setSpeedMarginMode(mode: SpeedMarginMode)
+    suspend fun setSpeedMarginKmh(kmh: Int)
+    suspend fun setSpeedMarginPercent(percent: Int)
     /** [limit] is one of [GlobalSettings.SpeedLimitsWithMargin]. */
     suspend fun setSpeedWarningMargin(limit: Int, kmh: Int)
     suspend fun setSpeedWarningDelay(seconds: Int)
@@ -38,11 +42,14 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                     ?: defaults.discoveryTimeoutSeconds,
                 lastProfileId = saved[LastProfile],
                 speedWarningSound = saved[SpeedSound] ?: defaults.speedWarningSound,
-                speedWarningMargins = GlobalSettings.SpeedLimitsWithMargin.associateWith { limit ->
-                    // The single margin of the first version is the start for every limit.
-                    listOf(saved[marginKey(limit)], saved[OneMargin], GlobalSettings.DefaultSpeedMargin)
-                        .firstNotNullOf { it?.takeIf { kmh -> kmh in GlobalSettings.SpeedMargins } }
-                },
+                speedMarginMode = SpeedMarginMode.entries.find { it.name == saved[MarginMode] } ?: defaults.speedMarginMode,
+                // The single margin of the first version is the km/h for all signs.
+                speedMarginKmh = saved[OneMargin]?.takeIf { it in GlobalSettings.SpeedMargins } ?: defaults.speedMarginKmh,
+                speedMarginPercent = saved[MarginPercent]?.takeIf { it in GlobalSettings.SpeedPercents }
+                    ?: defaults.speedMarginPercent,
+                speedWarningMargins = GlobalSettings.SpeedLimitsWithMargin.mapNotNull { limit ->
+                    saved[marginKey(limit)]?.takeIf { it in GlobalSettings.SpeedMargins }?.let { limit to it }
+                }.toMap(),
                 speedWarningDelaySeconds = saved[SpeedDelay]?.takeIf { it in GlobalSettings.SpeedDelays }
                     ?: defaults.speedWarningDelaySeconds,
             )
@@ -64,6 +71,18 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         store.edit { it[SpeedSound] = on }
     }
 
+    override suspend fun setSpeedMarginMode(mode: SpeedMarginMode) {
+        store.edit { it[MarginMode] = mode.name }
+    }
+
+    override suspend fun setSpeedMarginKmh(kmh: Int) {
+        store.edit { it[OneMargin] = kmh.coerceIn(GlobalSettings.SpeedMargins) }
+    }
+
+    override suspend fun setSpeedMarginPercent(percent: Int) {
+        store.edit { it[MarginPercent] = percent.coerceIn(GlobalSettings.SpeedPercents) }
+    }
+
     override suspend fun setSpeedWarningMargin(limit: Int, kmh: Int) {
         require(limit in GlobalSettings.SpeedLimitsWithMargin) { "No margin of its own for $limit" }
         store.edit { it[marginKey(limit)] = kmh.coerceIn(GlobalSettings.SpeedMargins) }
@@ -79,6 +98,8 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         val LastProfile = stringPreferencesKey("last_profile_id")
         val SpeedSound = booleanPreferencesKey("speed_warning_sound")
         val OneMargin = intPreferencesKey("speed_warning_margin_kmh")
+        val MarginMode = stringPreferencesKey("speed_warning_margin_mode")
+        val MarginPercent = intPreferencesKey("speed_warning_margin_percent")
         val SpeedDelay = intPreferencesKey("speed_warning_delay_seconds")
 
         fun marginKey(limit: Int) = intPreferencesKey("speed_warning_margin_$limit")

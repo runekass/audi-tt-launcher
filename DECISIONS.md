@@ -411,3 +411,13 @@ number, only a faint ring and the reason, whenever it is not sure.
   Each limit has its own key, `speed_warning_margin_<limit>`.
 - Checked: unit tests for the tracker and the chime's samples; the red sign in a preview; the setting on the
   emulator. The emulator cannot fake a GPS speed from this shell, so no live run: first proper test in the car.
+
+## 2026-12-23: same km/h or same % for all signs, each sign as the advanced choice (Rune)
+- Settings > Speed warning has three choices: "Same km/h for all" (the default, +5, 0 to 20), "Same % for
+  all" (+10 %, 0 to 20 %, rounded to whole km/h, half up: 30 → 33, 50 → 55, 80 → 88, 110 → 121) and "Each
+  sign (advanced)", the six cards from before.
+- The simple choices show the speeds they warn above at 30, 50, 80 and 110, so the effect is plain.
+- A sign not yet set in "Each sign" starts at the km/h for all. Each choice keeps its own values, so
+  switching back and forth loses nothing. Keys: `speed_warning_margin_mode`, `speed_warning_margin_kmh`
+  (the old single margin, so an update keeps it), `speed_warning_margin_percent`, `speed_warning_margin_<limit>`.
+- Checked on the emulator: all three choices, the examples and the cards. Not yet tried at speed.

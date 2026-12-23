@@ -44,26 +44,50 @@ data class GlobalSettings(
     val lastProfileId: String? = null,
     /** A chime when going over the limit; the sign turns red either way. */
     val speedWarningSound: Boolean = true,
-    /** For each of [SpeedLimitsWithMargin]: the warning starts above the limit plus this many km/h. */
-    val speedWarningMargins: Map<Int, Int> = SpeedLimitsWithMargin.associateWith { DefaultSpeedMargin },
+    /** How the margin above the limit is set. */
+    val speedMarginMode: SpeedMarginMode = SpeedMarginMode.KMH,
+    /** [SpeedMarginMode.KMH]: the same km/h above every limit. */
+    val speedMarginKmh: Int = DefaultSpeedMargin,
+    /** [SpeedMarginMode.PERCENT]: the same share of every limit. */
+    val speedMarginPercent: Int = DefaultSpeedPercent,
+    /**
+     * [SpeedMarginMode.EACH_SIGN]: km/h for those of [SpeedLimitsWithMargin] that have been set; the others
+     * start at [speedMarginKmh].
+     */
+    val speedWarningMargins: Map<Int, Int> = emptyMap(),
     /** How long the car must be over before the warning. */
     val speedWarningDelaySeconds: Int = DefaultSpeedDelay,
 ) {
+    /** The margin in km/h for any limit, by [speedMarginMode]. */
+    fun speedMarginFor(limit: Int): Int = when (speedMarginMode) {
+        SpeedMarginMode.KMH -> speedMarginKmh
+        SpeedMarginMode.PERCENT -> percentOf(limit, speedMarginPercent)
+        SpeedMarginMode.EACH_SIGN -> signMarginFor(limit)
+    }
+
     /**
-     * The margin for any limit. Limits without their own (40, 70, 100, 120) use the one below them, so a
-     * 70 road gets the 60 margin; anything under 30 gets the 30 margin.
+     * Limits without their own sign (40, 70, 100, 120) use the one below them, so a 70 road gets the 60
+     * margin and never a larger one from a faster road; anything under 30 gets the 30 margin.
      */
-    fun speedMarginFor(limit: Int): Int {
+    fun signMarginFor(limit: Int): Int {
         val own = SpeedLimitsWithMargin.lastOrNull { it <= limit } ?: SpeedLimitsWithMargin.first()
-        return speedWarningMargins[own] ?: DefaultSpeedMargin
+        return speedWarningMargins[own] ?: speedMarginKmh
     }
 
     companion object {
         val DiscoveryTimeouts = listOf(5, 10, 15, 20)
         val SpeedLimitsWithMargin = listOf(30, 50, 60, 80, 90, 110)
         val SpeedMargins = 0..20
+        val SpeedPercents = 0..20
         val SpeedDelays = 0..10
         const val DefaultSpeedMargin = 5
+        const val DefaultSpeedPercent = 10
         const val DefaultSpeedDelay = 2
+
+        /** Rounded to whole km/h, halves up: 5 % of 30 is 2, 10 % of 80 is 8. */
+        fun percentOf(limit: Int, percent: Int): Int = (limit * percent + 50) / 100
     }
 }
+
+/** Names are stored in the settings: renaming one loses the user's choice. */
+enum class SpeedMarginMode { KMH, PERCENT, EACH_SIGN }

@@ -2,6 +2,7 @@ package no.kasseth.ttlauncher.feature.speed
 
 import kotlin.math.abs
 import no.kasseth.ttlauncher.core.model.GlobalSettings
+import no.kasseth.ttlauncher.core.model.SpeedMarginMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,8 +26,35 @@ class OverLimitTest {
     }
 
     @Test
+    fun sameKmhForAllIsTheDefault() {
+        val settings = GlobalSettings(speedMarginKmh = 7, speedWarningMargins = mapOf(80 to 1))
+        assertEquals(7, settings.speedMarginFor(30))
+        assertEquals(7, settings.speedMarginFor(80))
+    }
+
+    @Test
+    fun samePercentForAllIsRoundedToWholeKmh() {
+        val settings = GlobalSettings(speedMarginMode = SpeedMarginMode.PERCENT, speedMarginPercent = 5)
+        assertEquals(2, settings.speedMarginFor(30))
+        assertEquals(3, settings.speedMarginFor(50))
+        assertEquals(4, settings.speedMarginFor(80))
+        assertEquals(6, settings.speedMarginFor(110))
+        assertEquals(0, GlobalSettings.percentOf(80, 0))
+    }
+
+    @Test
+    fun eachSignNotYetSetStartsAtTheKmhForAll() {
+        val settings = GlobalSettings(speedMarginMode = SpeedMarginMode.EACH_SIGN, speedMarginKmh = 6, speedWarningMargins = mapOf(80 to 2))
+        assertEquals(2, settings.speedMarginFor(80))
+        assertEquals(6, settings.speedMarginFor(110))
+    }
+
+    @Test
     fun limitsWithoutTheirOwnMarginUseTheOneBelow() {
-        val settings = GlobalSettings(speedWarningMargins = mapOf(30 to 1, 50 to 2, 60 to 3, 80 to 4, 90 to 6, 110 to 8))
+        val settings = GlobalSettings(
+            speedMarginMode = SpeedMarginMode.EACH_SIGN,
+            speedWarningMargins = mapOf(30 to 1, 50 to 2, 60 to 3, 80 to 4, 90 to 6, 110 to 8),
+        )
         assertEquals(1, settings.speedMarginFor(20))
         assertEquals(1, settings.speedMarginFor(40))
         assertEquals(3, settings.speedMarginFor(70))

@@ -29,6 +29,7 @@ import no.kasseth.ttlauncher.core.model.GlobalSettings
 import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
 import no.kasseth.ttlauncher.core.model.Profile
+import no.kasseth.ttlauncher.core.model.SpeedMarginMode
 import no.kasseth.ttlauncher.core.model.StartupMode
 import no.kasseth.ttlauncher.core.model.ThemeId
 
@@ -183,6 +184,12 @@ class ProfileViewModel(
     fun setDiscoveryTimeout(seconds: Int) = save { settingsRepository.setDiscoveryTimeout(seconds) }
 
     fun setSpeedWarningSound(on: Boolean) = save { settingsRepository.setSpeedWarningSound(on) }
+
+    fun setSpeedMarginMode(mode: SpeedMarginMode) = save { settingsRepository.setSpeedMarginMode(mode) }
+
+    fun setSpeedMarginKmh(kmh: Int) = save { settingsRepository.setSpeedMarginKmh(kmh) }
+
+    fun setSpeedMarginPercent(percent: Int) = save { settingsRepository.setSpeedMarginPercent(percent) }
 
     fun setSpeedWarningMargin(limit: Int, kmh: Int) = save { settingsRepository.setSpeedWarningMargin(limit, kmh) }
 

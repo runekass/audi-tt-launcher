@@ -24,6 +24,7 @@ import no.kasseth.ttlauncher.core.model.LinkedPhone
 import no.kasseth.ttlauncher.core.model.Phone
 import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.Profile
+import no.kasseth.ttlauncher.core.model.SpeedMarginMode
 import no.kasseth.ttlauncher.core.model.StartupMode
 import no.kasseth.ttlauncher.core.model.ThemeId
 import org.junit.After
@@ -58,6 +59,9 @@ class ProfileViewModelTest {
         override suspend fun setDiscoveryTimeout(seconds: Int) = settings.update { it.copy(discoveryTimeoutSeconds = seconds) }
         override suspend fun setLastProfile(id: String) = settings.update { it.copy(lastProfileId = id) }
         override suspend fun setSpeedWarningSound(on: Boolean) = settings.update { it.copy(speedWarningSound = on) }
+        override suspend fun setSpeedMarginMode(mode: SpeedMarginMode) = settings.update { it.copy(speedMarginMode = mode) }
+        override suspend fun setSpeedMarginKmh(kmh: Int) = settings.update { it.copy(speedMarginKmh = kmh) }
+        override suspend fun setSpeedMarginPercent(percent: Int) = settings.update { it.copy(speedMarginPercent = percent) }
         override suspend fun setSpeedWarningMargin(limit: Int, kmh: Int) =
             settings.update { it.copy(speedWarningMargins = it.speedWarningMargins + (limit to kmh)) }
         override suspend fun setSpeedWarningDelay(seconds: Int) = settings.update { it.copy(speedWarningDelaySeconds = seconds) }
