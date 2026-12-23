@@ -32,7 +32,8 @@ enum class VariableKind(val code: String) {
 /**
  * When a variable limit applies, as NVDB gives it: days of the week, a span of dates in the year and a span
  * of time in the day, each optional. Text that cannot be read is kept as [unreadable], so the rule is
- * then never trusted. Dates are NVDB's "MM-DD".
+ * then never trusted. Dates are NVDB's "MM-DD". [workdays] marks days given as "hverdager", which by
+ * law are never public holidays.
  */
 data class VariableRule(
     val kind: VariableKind,
@@ -42,6 +43,7 @@ data class VariableRule(
     val timeFrom: LocalTime? = null,
     val timeTo: LocalTime? = null,
     val unreadable: Boolean = false,
+    val workdays: Boolean = false,
 ) {
     /**
      * True or false when the rule says, null when it cannot be known: an environmental limit switched on
@@ -52,6 +54,7 @@ data class VariableRule(
         if ((dateFrom == null) != (dateTo == null)) return null
         if (days == null && dateFrom == null && timeFrom == null && timeTo == null) return null
         if (days != null && time.dayOfWeek !in days) return false
+        if (workdays && isNorwegianHoliday(time.toLocalDate())) return false
         if (dateFrom != null && dateTo != null && !inSpan(MonthDay.from(time), dateFrom, dateTo)) return false
         if (timeFrom != null || timeTo != null) {
             // NVDB often gives only an end, such as summer limits "to 23:59": the day's start is then meant.
@@ -70,7 +73,7 @@ data class VariableRule(
     } else {
         listOf(
             kind.code,
-            days?.sorted()?.joinToString(".") { it.value.toString() } ?: "-",
+            days?.sorted()?.joinToString(".", postfix = if (workdays) "h" else "") { it.value.toString() } ?: "-",
             dateFrom?.let { String.format(Locale.ROOT, "%02d-%02d", it.monthValue, it.dayOfMonth) } ?: "-",
             dateTo?.let { String.format(Locale.ROOT, "%02d-%02d", it.monthValue, it.dayOfMonth) } ?: "-",
             timeFrom?.toString() ?: "-",
@@ -95,7 +98,8 @@ data class VariableRule(
             val end = timeTo?.let(::time)
             val unreadable = (weekday != null && days == null) || (dateFrom != null && from == null) ||
                 (dateTo != null && to == null) || (timeFrom != null && start == null) || (timeTo != null && end == null)
-            return VariableRule(kind, days, from, to, start, end, unreadable)
+            val workdays = days != null && weekday.trim().startsWith("Hverdager")
+            return VariableRule(kind, days, from, to, start, end, unreadable, workdays)
         }
 
         /** Null if the cache line is damaged. */
@@ -104,14 +108,16 @@ data class VariableRule(
             val kind = VariableKind.fromCode(parts[0]) ?: return null
             if (parts.size == 2 && parts[1] == "?") return VariableRule(kind, unreadable = true)
             if (parts.size != 6) return null
-            val days = parts[1].takeIf { it != "-" }?.let { value ->
+            val workdays = parts[1].endsWith('h')
+            val days = parts[1].takeIf { it != "-" }?.removeSuffix("h")?.let { value ->
                 value.split('.').map { day -> day.toIntOrNull()?.takeIf { it in 1..7 }?.let(DayOfWeek::of) ?: return null }.toSet()
             }
             val from = parts[2].takeIf { it != "-" }?.let { monthDay(it) ?: return null }
             val to = parts[3].takeIf { it != "-" }?.let { monthDay(it) ?: return null }
             val start = parts[4].takeIf { it != "-" }?.let { time(it) ?: return null }
             val end = parts[5].takeIf { it != "-" }?.let { time(it) ?: return null }
-            return VariableRule(kind, days, from, to, start, end)
+            if (workdays && days == null) return null
+            return VariableRule(kind, days, from, to, start, end, workdays = workdays)
         }
 
         /** NVDB's weekday choices. In Norwegian, "hverdager" are Monday to Saturday. */

@@ -24,9 +24,21 @@ class VariableLimitTest {
     fun schoolOnWeekdaysAtSchoolTimes() {
         val school = rule(weekday = "Hverdager u/ lørdag", timeFrom = "07:00", timeTo = "17:00")
         assertEquals(true, school.appliesAt(at(12, 21, 7, 0)))
-        assertEquals(true, school.appliesAt(at(12, 25, 16, 59)))
+        assertEquals(true, school.appliesAt(at(12, 23, 16, 59)))
         assertEquals(false, school.appliesAt(at(12, 21, 17, 0)))
         assertEquals(false, school.appliesAt(at(12, 26, 10, 0)))
+    }
+
+    @Test
+    fun hverdagerAreNeverPublicHolidays() {
+        // Ascension Day 2026 is Thursday 14 May; Boxing Day 2026 is a Saturday.
+        val school = rule(weekday = "Hverdager u/ lørdag", timeFrom = "07:00", timeTo = "17:00")
+        assertEquals(false, school.appliesAt(at(5, 14, 10, 0)))
+        assertEquals(true, school.appliesAt(at(5, 13, 10, 0)))
+        assertEquals(false, rule(weekday = "Hverdager").appliesAt(at(12, 26)))
+        assertEquals(true, rule(weekday = "Hverdager").appliesAt(at(12, 19)))
+        // A day named outright still holds on a holiday: Easter Monday 2026 is 6 April.
+        assertEquals(true, rule(weekday = "Mandag").appliesAt(at(4, 6)))
     }
 
     @Test
@@ -82,6 +94,9 @@ class VariableLimitTest {
             rule(weekday = "Hver dag"),
         )
         rules.forEach { assertEquals(it, VariableRule.decode(it.encode())) }
+        assertTrue(VariableRule.decode(rules[0].encode())!!.workdays)
+        assertEquals(false, VariableRule.decode("S/1.2.3.4.5/-/-/07:00/17:00")!!.workdays)
+        assertNull(VariableRule.decode("S/h/-/-/-/-"))
         assertTrue(VariableRule.decode(rules[3].encode())!!.unreadable)
         assertNull(VariableRule.decode("S/1.2"))
         assertNull(VariableRule.decode("X/-/-/-/-/-"))

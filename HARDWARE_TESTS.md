@@ -122,6 +122,7 @@ offers only **Preview**.
 | On a road whose directions differ (E6 at Mastemyr: 80 north, 90 south), each way shows its own limit once moving | |
 | Stopping on such a road (queue, red light) keeps the sign; it says "Unsure which road" only after moving off without a heading | |
 | Past a school at school times: the lower limit and "School zone now"; outside them the ordinary limit | |
+| Past the same school on a public holiday that falls on a weekday: the ordinary limit, with no note | |
 | Over the limit by more than its margin (default 3 km/h, the police's margin) for the set seconds (default 2): sign turns red, speed shows, one soft chime | |
 | After installing this version over the old one, Settings > Speed warning shows +3 km/h (older margins are reset once) | |
 | The margins and the delay feel right on real roads (note any to change, and at which limit) | |

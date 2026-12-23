@@ -470,8 +470,13 @@ number, only a faint ring and the reason, whenever it is not sure.
   test only, the permission row and Android's question, "No paired phones yet" and "Bluetooth is off".
   No phone was paired on the emulator.
 
-  limits) means from the start of the day. Public holidays are not known, so a school zone holds on a
-  weekday holiday too: the stricter reading.
+  limits) means from the start of the day.
+- Public holidays (added the same day): by law "hverdager" are never public holidays, so a limit given
+  as "Hverdager" or "Hverdager u/ lørdag" does not hold on one. The app knows Norway's holidays itself:
+  1 January, Maundy Thursday, Good Friday, Easter Sunday and Monday, 1 May, Ascension Day, 17 May, Whit
+  Sunday and Monday, 25 and 26 December. Christmas Eve and Easter Saturday are not holidays. A day named
+  outright, such as "Mandag", still holds on a holiday, the stricter reading. Tile files mark such days
+  with an "h"; a file saved before this has no mark and keeps the stricter reading until fetched again.
 - One-way limits: NVDB places a limit for one direction on lanes. Odd lanes run with the road link, even
   lanes against it, and the line runs with the link when placed MED and against it when placed MOT
   (both seen around Oslo: E6 at Mastemyr 80 north / 90 south, E18 60 / 80). Anything less certain, such
@@ -497,8 +502,13 @@ number, only a faint ring and the reason, whenever it is not sure.
   may apply". The warning is never made stricter on a guess.
 - "Hverdager" are Monday to Saturday, as in Norwegian law; "Hverdager u/ lørdag" Monday to Friday. Dates
   include both ends and may run over the new year. A time with only an end ("to 23:59", common on summer
-  limits) means from the start of the day. Public holidays are not known, so a school zone holds on a
-  weekday holiday too: the stricter reading.
+  limits) means from the start of the day.
+- Public holidays (added the same day): by law "hverdager" are never public holidays, so a limit given
+  as "Hverdager" or "Hverdager u/ lørdag" does not hold on one. The app knows Norway's holidays itself:
+  1 January, Maundy Thursday, Good Friday, Easter Sunday and Monday, 1 May, Ascension Day, 17 May, Whit
+  Sunday and Monday, 25 and 26 December. Christmas Eve and Easter Saturday are not holidays. A day named
+  outright, such as "Mandag", still holds on a holiday, the stricter reading. Tile files mark such days
+  with an "h"; a file saved before this has no mark and keeps the stricter reading until fetched again.
 - One-way limits: NVDB places a limit for one direction on lanes. Odd lanes run with the road link, even
   lanes against it, and the line runs with the link when placed MED and against it when placed MOT
   (both seen around Oslo: E6 at Mastemyr 80 north / 90 south, E18 60 / 80). Anything less certain, such
