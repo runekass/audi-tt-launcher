@@ -44,11 +44,26 @@ data class GlobalSettings(
     val lastProfileId: String? = null,
     /** A chime when going over the limit; the sign turns red either way. */
     val speedWarningSound: Boolean = true,
-    /** The warning starts above the limit plus this many km/h. */
-    val speedWarningMarginKmh: Int = 5,
+    /** For each of [SpeedLimitsWithMargin]: the warning starts above the limit plus this many km/h. */
+    val speedWarningMargins: Map<Int, Int> = SpeedLimitsWithMargin.associateWith { DefaultSpeedMargin },
+    /** How long the car must be over before the warning. */
+    val speedWarningDelaySeconds: Int = DefaultSpeedDelay,
 ) {
+    /**
+     * The margin for any limit. Limits without their own (40, 70, 100, 120) use the one below them, so a
+     * 70 road gets the 60 margin; anything under 30 gets the 30 margin.
+     */
+    fun speedMarginFor(limit: Int): Int {
+        val own = SpeedLimitsWithMargin.lastOrNull { it <= limit } ?: SpeedLimitsWithMargin.first()
+        return speedWarningMargins[own] ?: DefaultSpeedMargin
+    }
+
     companion object {
         val DiscoveryTimeouts = listOf(5, 10, 15, 20)
+        val SpeedLimitsWithMargin = listOf(30, 50, 60, 80, 90, 110)
         val SpeedMargins = 0..20
+        val SpeedDelays = 0..10
+        const val DefaultSpeedMargin = 5
+        const val DefaultSpeedDelay = 2
     }
 }

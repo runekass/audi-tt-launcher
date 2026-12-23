@@ -400,5 +400,14 @@ number, only a faint ring and the reason, whenever it is not sure.
   110. Plain km/h replaces the fixed "3 km/h or 5 %": easier to understand and to set. Only big buttons, no
   typing, so no "I am parked" question. Saved with the launcher's settings, the same for every profile.
 - A changed margin while over the limit is judged afresh, like a new limit.
+
+## 2026-12-23: a margin for each limit, and the delay (Rune)
+- Settings > Speed warning has one card per limit, 30, 50, 60, 80, 90 and 110, each with its sign, − and +,
+  the margin (0 to 20 km/h, default 5) and the speed it warns above.
+- Limits without a card use the one below: 40 the 30 margin, 70 the 60, 100 the 90, 120 the 110; under 30
+  the 30 margin. Chosen over the nearest card, so a limit never borrows a larger margin from a faster road.
+- "Warn after N s over": 0 to 10 s, default 2; 0 is "Warn at once", the first reading above.
+- The single margin of the version before is kept as the start for every card, so nothing changes on update.
+  Each limit has its own key, `speed_warning_margin_<limit>`.
 - Checked: unit tests for the tracker and the chime's samples; the red sign in a preview; the setting on the
   emulator. The emulator cannot fake a GPS speed from this shell, so no live run: first proper test in the car.

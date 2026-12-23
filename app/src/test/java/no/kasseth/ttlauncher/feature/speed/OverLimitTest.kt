@@ -1,14 +1,39 @@
 package no.kasseth.ttlauncher.feature.speed
 
 import kotlin.math.abs
+import no.kasseth.ttlauncher.core.model.GlobalSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverLimitTest {
-    /** A margin of 4 km/h: over above 84 at 80, back under at 82. */
-    private fun OverLimitTracker.at(time: Long, speed: Float?, limit: Int?) = update(time, speed, limit, marginKmh = 4)
+    /** A margin of 4 km/h and 2 s: over above 84 at 80 for 2 s, back under at 82. */
+    private fun OverLimitTracker.at(time: Long, speed: Float?, limit: Int?) =
+        update(time, speed, limit, marginKmh = 4, delayMillis = 2_000)
+
+    @Test
+    fun noDelayWarnsAtTheFirstReading() {
+        assertTrue(OverLimitTracker().update(0, 85f, 80, marginKmh = 4, delayMillis = 0).over)
+    }
+
+    @Test
+    fun longerDelayWaits() {
+        val tracker = OverLimitTracker()
+        (0..4).forEach { assertFalse(tracker.update(it * 1_000L, 90f, 80, 4, delayMillis = 5_000).over) }
+        assertTrue(tracker.update(5_000, 90f, 80, 4, delayMillis = 5_000).over)
+    }
+
+    @Test
+    fun limitsWithoutTheirOwnMarginUseTheOneBelow() {
+        val settings = GlobalSettings(speedWarningMargins = mapOf(30 to 1, 50 to 2, 60 to 3, 80 to 4, 90 to 6, 110 to 8))
+        assertEquals(1, settings.speedMarginFor(20))
+        assertEquals(1, settings.speedMarginFor(40))
+        assertEquals(3, settings.speedMarginFor(70))
+        assertEquals(4, settings.speedMarginFor(80))
+        assertEquals(6, settings.speedMarginFor(100))
+        assertEquals(8, settings.speedMarginFor(120))
+    }
 
     @Test
     fun warningSpeedIsTheLimitPlusTheMargin() {
@@ -20,9 +45,9 @@ class OverLimitTest {
     @Test
     fun aLargerMarginWhileOverIsJudgedAfresh() {
         val tracker = OverLimitTracker()
-        tracker.update(0, 88f, 80, marginKmh = 4)
-        assertTrue(tracker.update(2_000, 88f, 80, marginKmh = 4).over)
-        assertFalse(tracker.update(3_000, 88f, 80, marginKmh = 10).over)
+        tracker.update(0, 88f, 80, marginKmh = 4, delayMillis = 2_000)
+        assertTrue(tracker.update(2_000, 88f, 80, marginKmh = 4, delayMillis = 2_000).over)
+        assertFalse(tracker.update(3_000, 88f, 80, marginKmh = 10, delayMillis = 2_000).over)
     }
 
     @Test

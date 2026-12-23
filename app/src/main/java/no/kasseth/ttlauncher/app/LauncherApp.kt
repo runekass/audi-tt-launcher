@@ -243,9 +243,9 @@ fun LauncherApp(
                 destination == Destination.SPEED_WARNING -> {
                     val settings by profileViewModel.settings.collectAsStateWithLifecycle()
                     SpeedWarningScreen(
-                        soundOn = settings.speedWarningSound,
-                        marginKmh = settings.speedWarningMarginKmh,
+                        settings = settings,
                         onSound = profileViewModel::setSpeedWarningSound,
+                        onDelay = profileViewModel::setSpeedWarningDelay,
                         onMargin = profileViewModel::setSpeedWarningMargin,
                         onHome = goHome,
                         onBack = { destination = Destination.SETTINGS },

@@ -137,14 +137,15 @@ fun SpeedLimitWidget() {
     val speed = location?.takeIf { status == PositionStatus.GOOD }?.speedKmh()
     val warning = rememberSpeedWarning()
     val soundOn = warning.settings.speedWarningSound
-    val margin = warning.settings.speedWarningMarginKmh
+    val margin = kmh?.let { warning.settings.speedMarginFor(it) } ?: 0
+    val delayMillis = warning.settings.speedWarningDelaySeconds * 1_000L
     val chime = remember { Chime(context) }
     DisposableEffect(chime) { onDispose { chime.release() } }
     val tracker = remember { OverLimitTracker() }
     var over by remember { mutableStateOf(false) }
     // Runs for every new position and whenever the limit or the position's status changes.
-    LaunchedEffect(location, kmh, margin) {
-        val state = tracker.update(SystemClock.elapsedRealtime(), speed, kmh, margin)
+    LaunchedEffect(location, kmh, margin, delayMillis) {
+        val state = tracker.update(SystemClock.elapsedRealtime(), speed, kmh, margin, delayMillis)
         over = state.over
         if (state.chime && soundOn) chime.play()
     }
@@ -276,7 +277,7 @@ private fun SignAndNotes(kmh: Int?, note: String?, overAt: Int?) {
  * limit the whole sign turns red, steady and without blinking.
  */
 @Composable
-private fun SpeedSign(kmh: Int?, over: Boolean, modifier: Modifier) {
+internal fun SpeedSign(kmh: Int?, over: Boolean, modifier: Modifier) {
     val description = kmh?.let {
         stringResource(if (over) R.string.speed_over_description else R.string.speed_sign_description, it)
     }

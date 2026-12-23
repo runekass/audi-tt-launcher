@@ -1,8 +1,5 @@
 package no.kasseth.ttlauncher.feature.speed
 
-/** Over the limit only after this long above it, so a GPS blip or a short overtake does not count. */
-const val OverAfterMillis = 2_000L
-
 /** Back under only this far below the warning speed, so the sign does not flicker at the edge. */
 const val UnderByKmh = 2
 
@@ -25,7 +22,11 @@ class OverLimitTracker {
     private var lastChimeAt: Long? = null
     private var lastChimeLimit: Int? = null
 
-    fun update(timeMillis: Long, speedKmh: Float?, limit: Int?, marginKmh: Int): OverLimitState {
+    /**
+     * [delayMillis] is how long the car must stay above the warning speed first, so a GPS blip or a short
+     * overtake does not count. With 0 the first reading above it warns.
+     */
+    fun update(timeMillis: Long, speedKmh: Float?, limit: Int?, marginKmh: Int, delayMillis: Long): OverLimitState {
         if (speedKmh == null || limit == null) {
             aboveSince = null
             over = false
@@ -49,7 +50,7 @@ class OverLimitTracker {
             return OverLimitState(over = false, chime = false)
         }
         val since = aboveSince ?: timeMillis.also { aboveSince = it }
-        if (timeMillis - since < OverAfterMillis) return OverLimitState(over = false, chime = false)
+        if (timeMillis - since < delayMillis) return OverLimitState(over = false, chime = false)
         over = true
         overWarning = warning
         val chimedLately = lastChimeAt?.let { timeMillis - it < ChimeAgainAfterMillis } == true

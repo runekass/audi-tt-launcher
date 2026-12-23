@@ -21,7 +21,9 @@ interface SettingsRepository {
     suspend fun setDiscoveryTimeout(seconds: Int)
     suspend fun setLastProfile(id: String)
     suspend fun setSpeedWarningSound(on: Boolean)
-    suspend fun setSpeedWarningMargin(kmh: Int)
+    /** [limit] is one of [GlobalSettings.SpeedLimitsWithMargin]. */
+    suspend fun setSpeedWarningMargin(limit: Int, kmh: Int)
+    suspend fun setSpeedWarningDelay(seconds: Int)
 }
 
 class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -36,8 +38,13 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                     ?: defaults.discoveryTimeoutSeconds,
                 lastProfileId = saved[LastProfile],
                 speedWarningSound = saved[SpeedSound] ?: defaults.speedWarningSound,
-                speedWarningMarginKmh = saved[SpeedMargin]?.takeIf { it in GlobalSettings.SpeedMargins }
-                    ?: defaults.speedWarningMarginKmh,
+                speedWarningMargins = GlobalSettings.SpeedLimitsWithMargin.associateWith { limit ->
+                    // The single margin of the first version is the start for every limit.
+                    listOf(saved[marginKey(limit)], saved[OneMargin], GlobalSettings.DefaultSpeedMargin)
+                        .firstNotNullOf { it?.takeIf { kmh -> kmh in GlobalSettings.SpeedMargins } }
+                },
+                speedWarningDelaySeconds = saved[SpeedDelay]?.takeIf { it in GlobalSettings.SpeedDelays }
+                    ?: defaults.speedWarningDelaySeconds,
             )
         }
 
@@ -57,8 +64,13 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         store.edit { it[SpeedSound] = on }
     }
 
-    override suspend fun setSpeedWarningMargin(kmh: Int) {
-        store.edit { it[SpeedMargin] = kmh.coerceIn(GlobalSettings.SpeedMargins) }
+    override suspend fun setSpeedWarningMargin(limit: Int, kmh: Int) {
+        require(limit in GlobalSettings.SpeedLimitsWithMargin) { "No margin of its own for $limit" }
+        store.edit { it[marginKey(limit)] = kmh.coerceIn(GlobalSettings.SpeedMargins) }
+    }
+
+    override suspend fun setSpeedWarningDelay(seconds: Int) {
+        store.edit { it[SpeedDelay] = seconds.coerceIn(GlobalSettings.SpeedDelays) }
     }
 
     private companion object {
@@ -66,6 +78,9 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         val Timeout = intPreferencesKey("discovery_timeout_seconds")
         val LastProfile = stringPreferencesKey("last_profile_id")
         val SpeedSound = booleanPreferencesKey("speed_warning_sound")
-        val SpeedMargin = intPreferencesKey("speed_warning_margin_kmh")
+        val OneMargin = intPreferencesKey("speed_warning_margin_kmh")
+        val SpeedDelay = intPreferencesKey("speed_warning_delay_seconds")
+
+        fun marginKey(limit: Int) = intPreferencesKey("speed_warning_margin_$limit")
     }
 }

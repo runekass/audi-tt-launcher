@@ -137,6 +137,8 @@ Guidance only: the driver's own reading of the signs always comes first.
   No pop-ups (2026-12-23). Not yet tried at speed
 - [x] Mute button on the widget, and Settings > Speed warning with sound on/off and the margin, 0 to 20 km/h
   (Rune, 2026-12-23)
+- [x] A margin for each of 30, 50, 60, 80, 90 and 110, and the seconds over before the warning, 0 to 10
+  (Rune, 2026-12-23)
 - [ ] Later, if wanted: the warning on every screen, not only while the speed limit widget is shown
 - [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user

@@ -101,7 +101,8 @@ offers only **Preview**.
 | **Add widget > Speed limit**: the sign matches the road signs on a drive (note any wrong ones, with place) | |
 | Speed limit on a motorway with ramps, and on a road beside a parallel road | |
 | Speed limit through a tunnel: stays, or says the position is uncertain | |
-| Over the limit by more than the margin (default 5 km/h): sign turns red, speed shows, one soft chime | |
+| Over the limit by more than its margin (default 5 km/h) for the set seconds (default 2): sign turns red, speed shows, one soft chime | |
+| The margins and the delay feel right on real roads (note any to change, and at which limit) | |
 | The widget's sound button is easy to hit, and muting there shows in Settings > Speed warning | |
 | The chime is heard over the radio, the radio dips and comes back, and it is not startling | |
 | GPS speed under the sign compared with the speedometer (expect the speedometer a little higher) | |

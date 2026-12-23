@@ -184,7 +184,9 @@ class ProfileViewModel(
 
     fun setSpeedWarningSound(on: Boolean) = save { settingsRepository.setSpeedWarningSound(on) }
 
-    fun setSpeedWarningMargin(kmh: Int) = save { settingsRepository.setSpeedWarningMargin(kmh) }
+    fun setSpeedWarningMargin(limit: Int, kmh: Int) = save { settingsRepository.setSpeedWarningMargin(limit, kmh) }
+
+    fun setSpeedWarningDelay(seconds: Int) = save { settingsRepository.setSpeedWarningDelay(seconds) }
 
     fun add(name: String) = save { repository.add(name) }
 
