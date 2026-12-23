@@ -1,6 +1,7 @@
 package no.kasseth.ttlauncher.feature.home
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +32,8 @@ import no.kasseth.ttlauncher.feature.editor.namesPage
 import no.kasseth.ttlauncher.feature.editor.title
 import no.kasseth.ttlauncher.feature.maps.rememberLocationRequest
 import no.kasseth.ttlauncher.ui.theme.BarDivider
-import no.kasseth.ttlauncher.ui.theme.BarTextButton
+import no.kasseth.ttlauncher.ui.theme.BarIconButton
+import no.kasseth.ttlauncher.ui.theme.ListButtonWidth
 import no.kasseth.ttlauncher.ui.theme.ListRow
 
 @Composable
@@ -140,15 +142,28 @@ private fun PageList(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Icons, as in the Profiles list; TalkBack reads what each does to which page.
                 BarDivider()
-                BarTextButton(stringResource(R.string.page_move_up), { onMove(page.id, -1) }, enabled = index > 0)
+                PageIcon(R.drawable.ic_arrow_up, stringResource(R.string.page_move_up, page.name), enabled = index > 0) {
+                    onMove(page.id, -1)
+                }
                 BarDivider()
-                BarTextButton(stringResource(R.string.page_move_down), { onMove(page.id, 1) }, enabled = index < pages.lastIndex)
+                PageIcon(R.drawable.ic_arrow_down, stringResource(R.string.page_move_down, page.name), enabled = index < pages.lastIndex) {
+                    onMove(page.id, 1)
+                }
                 BarDivider()
-                BarTextButton(stringResource(R.string.page_rename), { onRename(page.id) })
+                PageIcon(R.drawable.ic_edit, stringResource(R.string.page_rename, page.name)) { onRename(page.id) }
                 BarDivider()
-                BarTextButton(stringResource(R.string.page_delete), { onDelete(page.id) }, enabled = pages.size > 1)
+                PageIcon(R.drawable.ic_delete, stringResource(R.string.page_delete_named, page.name), enabled = pages.size > 1) {
+                    onDelete(page.id)
+                }
             }
         }
     }
+}
+
+/** A button at the end of a page's row; dimmed when it cannot be used, such as Up on the first page. */
+@Composable
+private fun PageIcon(@DrawableRes icon: Int, description: String, enabled: Boolean = true, onClick: () -> Unit) {
+    BarIconButton(icon, description, onClick, enabled = enabled, width = ListButtonWidth)
 }

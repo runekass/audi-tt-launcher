@@ -498,3 +498,6 @@ number, only a faint ring and the reason, whenever it is not sure.
 - TalkBack reads what each does to which profile, such as "Rename Driver" or "Theme for Guest".
 - Delete still asks first, so a mistaken tap on the bin does no harm.
 - The instrumented tests now find these buttons, and the phone and music icons, by description.
+- The Pages list got the same: up and down chevrons (as in the radio station list), pencil and bin.
+  TalkBack reads "Move Home down", "Rename Page 2" and so on. Buttons that cannot be used are dimmed,
+  such as Up on the first page and Delete when only one page is left.

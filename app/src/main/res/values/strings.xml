@@ -7,10 +7,11 @@
     <string name="pages_title">Pages</string>
     <string name="pages_add">Add page</string>
     <string name="pages_done">Done</string>
-    <string name="page_move_up">Up</string>
-    <string name="page_move_down">Down</string>
-    <string name="page_rename">Rename</string>
+    <string name="page_move_up">Move %1$s up</string>
+    <string name="page_move_down">Move %1$s down</string>
+    <string name="page_rename">Rename %1$s</string>
     <string name="page_delete">Delete</string>
+    <string name="page_delete_named">Delete %1$s</string>
     <string name="page_delete_question">Delete “%1$s” and its widgets?</string>
     <string name="page_name_label">Page name</string>
     <string name="action_save">Save</string>

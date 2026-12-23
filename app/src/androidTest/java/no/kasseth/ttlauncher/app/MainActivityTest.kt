@@ -116,7 +116,7 @@ class MainActivityTest {
         openWhenParked("Pages")
         addEmptyPage()
         waitForText("Page 2")
-        compose.onAllNodesWithText("Rename")[1].performClick()
+        compose.onNodeWithContentDescription("Rename Page 2").performClick()
         compose.onNode(hasSetTextAction()).performTextReplacement("Music")
         compose.onNodeWithText("Save").performClick()
         waitForText("Music")
@@ -136,16 +136,16 @@ class MainActivityTest {
     @Test
     fun deletingAsksFirstAndBackCancels() {
         openWhenParked("Pages")
-        compose.onNodeWithText("Delete").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Delete Home").assertIsNotEnabled()
         addEmptyPage()
         waitForText("Page 2")
 
-        compose.onAllNodesWithText("Delete")[1].performClick()
+        compose.onNodeWithContentDescription("Delete Page 2").performClick()
         Espresso.pressBack()
         waitForText("Add page")
         compose.onNodeWithText("Page 2").assertIsDisplayed()
 
-        compose.onAllNodesWithText("Delete")[1].performClick()
+        compose.onNodeWithContentDescription("Delete Page 2").performClick()
         compose.onNodeWithText("Delete").performClick()
         waitForText("Add page")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Page 2").fetchSemanticsNodes().isEmpty() }
