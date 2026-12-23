@@ -132,7 +132,10 @@ fun BarSegment(
     )
 }
 
-/** An icon button in a [Bar]; [description] is what TalkBack reads. */
+/**
+ * An icon button in a [Bar] or a [ListRow]; [description] is what TalkBack reads. [chosen] is only for
+ * on/off choices: when true the icon is in the accent colour, and TalkBack says whether it is selected.
+ */
 @Composable
 fun BarIconButton(
     @DrawableRes icon: Int,
@@ -141,18 +144,28 @@ fun BarIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     width: Dp = 120.dp,
+    chosen: Boolean? = null,
 ) {
-    BarSegment(onClick, modifier.width(width), enabled) {
-        Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(32.dp))
+    BarSegment(onClick, modifier.width(width).choice(chosen), enabled) {
+        Icon(
+            painterResource(icon),
+            contentDescription = description,
+            modifier = Modifier.size(32.dp),
+            tint = if (chosen == true) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+        )
     }
 }
+
+/** Only on/off buttons say whether they are selected; plain buttons say nothing about it. */
+private fun Modifier.choice(chosen: Boolean?): Modifier =
+    if (chosen == null) this else semantics { selected = chosen }
 
 /** Buttons at the end of a [ListRow] are at least this wide, so they line up from row to row. */
 val ListButtonWidth = 120.dp
 
 /**
- * A word as a button in a [Bar] or at the end of a [ListRow]. When [chosen], for an on/off choice, the
- * word is in the accent colour and TalkBack says it is selected.
+ * A word as a button in a [Bar] or at the end of a [ListRow]. [chosen] is only for on/off choices: when
+ * true the word is in the accent colour, and TalkBack says whether it is selected.
  */
 @Composable
 fun BarTextButton(
@@ -160,14 +173,14 @@ fun BarTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    chosen: Boolean = false,
+    chosen: Boolean? = null,
     minWidth: Dp = ListButtonWidth,
 ) {
-    BarSegment(onClick, modifier.widthIn(min = minWidth).semantics { selected = chosen }, enabled) {
+    BarSegment(onClick, modifier.widthIn(min = minWidth).choice(chosen), enabled) {
         Text(
             label,
             style = MaterialTheme.typography.titleLarge,
-            color = if (chosen) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            color = if (chosen == true) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             maxLines = 1,
         )
     }

@@ -46,6 +46,12 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [x] Theme per profile
 - [x] Radio favorites and last station per profile (done in Milestone 4)
 - [ ] Real phone detection: feasibility test in Milestone 5
+- [x] Pair a new phone and link real paired phones, MBUX style: a pair row first, then a phone and a
+  music icon per phone (Rune, 2026-12-23). Lists Android's paired phones; not yet tried on the XTRONS
+  (HARDWARE_TESTS 5a)
+- [ ] Tell which paired phone is connected, for Automatic startup: only after 5a shows the XTRONS pairs
+  through Android
+- [ ] Maybe later: a "…" button per phone, as in MBUX, if there turns out to be something to put there
 
 ## Milestone 3: themes, templates, apps
 - [x] Audi-inspired, Mercedes-inspired and neutral skins

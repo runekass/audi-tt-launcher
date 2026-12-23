@@ -49,7 +49,7 @@ class SettingsRepositoryTest {
     @Test
     fun simulatedPhoneDelaysAreKept() = runTest {
         val phones = SimulatedPhoneSource(newStore())
-        val id = phones.knownPhones[1].id
+        val id = phones.phones[1].id
         assertEquals(emptyMap<String, Int>(), phones.delays.first())
         phones.setDelay(id, 4)
         assertEquals(mapOf(id to 4), phones.delays.first())

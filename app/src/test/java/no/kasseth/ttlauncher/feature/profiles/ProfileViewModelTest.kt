@@ -68,7 +68,8 @@ class ProfileViewModelTest {
     }
 
     private class FakePhones(override val isAvailable: Boolean = true) : PhoneSource {
-        override val knownPhones = emptyList<Phone>()
+        override val knownPhones = MutableStateFlow(KnownPhones())
+        override val canLink = true
         override val connected = MutableStateFlow(emptySet<String>())
     }
 
@@ -262,7 +263,8 @@ class ProfileViewModelTest {
     @Test
     fun `failing phone search ends as no phone`() = runTest {
         val failing = object : PhoneSource {
-            override val knownPhones = emptyList<Phone>()
+            override val knownPhones = MutableStateFlow(KnownPhones())
+            override val canLink = true
             override val connected = flow<Set<String>> { throw IllegalStateException("bluetooth off") }
             override val isAvailable = true
         }

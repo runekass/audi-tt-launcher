@@ -48,7 +48,8 @@ before making it the home app; it includes the way back to the original launcher
 | Selectable as home app | Working on the emulator; not confirmed on the head unit |
 | Widget editor: add, move, resize, remove, undo, save, cancel | Working; asks whether you are parked |
 | Profiles with their own pages; startup modes Always ask and Last active | Working |
-| Automatic startup by connected phone | SIMULATED phones in debug builds only |
+| Pairing a phone and linking paired phones to a profile (phone and music) | Built; not yet tried on the XTRONS |
+| Automatic startup by connected phone | SIMULATED phones on the emulator only |
 | Themes per profile: Neutral, Sport, Elegance | Working |
 | Starter layouts for new and existing pages | Working |
 | Apps screen: all apps, navigation, video, Play Store | Working; video asks whether you are parked |

@@ -447,3 +447,25 @@ number, only a faint ring and the reason, whenever it is not sure.
 - Converted: Speed warning > Advanced (one row per sign, only the list scrolls, the rest stays put),
   Pages, Profiles and a profile's Phones. Framed buttons stay for the few top choices and header actions.
 - Checked on the emulator: all four lists, + and − on a sign, Phone/Music chosen.
+
+## 2026-12-23: pairing a phone, as in MBUX's "My devices" (Rune)
+- Profiles > Phones is laid out like MBUX's device list: a "Pair a new phone" row first, in the accent
+  colour, then one row per phone with a phone and a music icon at the end that light up when chosen.
+  MBUX's "…" button is left out until there is something to put behind it.
+- Pairing stays with the system: the row opens Android's Bluetooth settings (Android's settings if a unit
+  has no such page). The launcher does not pair phones itself; the system already handles PIN codes and
+  contact access, and a second pairing screen would only drift from it.
+- The launcher lists the phones paired with Android (major device class PHONE only), read again each time
+  the Phones screen comes back, so a phone paired a moment ago shows up. Phones linked earlier but no
+  longer paired stay listed, marked, so they can be unlinked.
+- Phone identifiers are private: the link stores `bt-` and the first 16 bytes of a SHA-256 of the
+  address, never the address. Nothing about phones is logged.
+- Permission: BLUETOOTH_CONNECT, asked for only from the Phones screen's "Allow" row; after it has been
+  turned down once, the row opens the app's settings instead. BLUETOOTH up to Android 11.
+- Simulated phones only in a debug build on the emulator, so a debug APK on the XTRONS shows real phones.
+- Which phone is connected is not read yet, so Automatic startup stays unavailable with real phones. That
+  waits for HARDWARE_TESTS 5a: the XTRONS may pair through a Bluetooth chip of its own, which Android
+  (and so the launcher) cannot see.
+- Checked on the emulator: the simulated list and its icons; with the real source switched in for the
+  test only, the permission row and Android's question, "No paired phones yet" and "Bluetooth is off".
+  No phone was paired on the emulator.

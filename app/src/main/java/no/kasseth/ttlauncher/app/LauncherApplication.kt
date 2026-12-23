@@ -2,6 +2,8 @@ package no.kasseth.ttlauncher.app
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -26,6 +28,7 @@ import no.kasseth.ttlauncher.core.data.RoomProfileRepository
 import no.kasseth.ttlauncher.core.data.SettingsRepository
 import no.kasseth.ttlauncher.feature.apps.AndroidAppCatalog
 import no.kasseth.ttlauncher.feature.apps.AppCatalog
+import no.kasseth.ttlauncher.feature.profiles.BluetoothPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.PhoneSource
 import no.kasseth.ttlauncher.feature.radio.RadioPlayer
 import no.kasseth.ttlauncher.feature.profiles.SimulatedPhoneSource
@@ -63,11 +66,21 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
         )
     }
 
-    /** Simulated phones must never reach a release build. */
+    /**
+     * Real paired phones on real hardware, in debug builds too, since that is what goes on the XTRONS.
+     * Simulated phones only in a debug build on the emulator, and never in a release build.
+     */
     val phoneSource: PhoneSource by lazy {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (debuggable) SimulatedPhoneSource(settingsStore) else UnavailablePhoneSource
+        when {
+            debuggable && isEmulator() -> SimulatedPhoneSource(settingsStore)
+            packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH) -> BluetoothPhoneSource(this)
+            else -> UnavailablePhoneSource
+        }
     }
+
+    private fun isEmulator(): Boolean =
+        Build.HARDWARE in setOf("ranchu", "goldfish") || Build.FINGERPRINT.startsWith("generic")
 
     val appCatalog: AppCatalog by lazy { AndroidAppCatalog(this) }
 

@@ -71,6 +71,24 @@ Install the new APK over the old one; do not uninstall first, since that erases 
 ## 5. Bluetooth calls and music
 Use the original XTRONS Bluetooth app. Photograph its screens, with phone names covered.
 
+### 5a. Pairing a phone and seeing it in the launcher (do this first)
+The big unknown: whether the XTRONS pairs phones through Android's own Bluetooth, which the launcher can
+read, or through a Bluetooth chip of its own, which it cannot. Everything else about phones depends on it.
+Write only Yes/No and what you saw here, never a phone's name or address.
+
+| Check | Result |
+|---|---|
+| Settings > Profiles > Manage > I am parked > **Phones** on Driver: the screen opens with **Pair a new phone** at the top | |
+| **Allow** in the first row: Android asks about "nearby devices"; after Allow the row goes away | |
+| **Pair a new phone** opens a Bluetooth page: Android's own, the XTRONS Bluetooth app, or Android settings (note which) | |
+| A phone paired earlier in the XTRONS Bluetooth app is listed in the launcher's Phones screen | |
+| Pair a phone from **Pair a new phone**, come back: the phone is listed without restarting the launcher | |
+| Tapping the phone and music icons lights them red, and they are still lit after a restart | |
+| After forgetting the phone in Bluetooth settings, it stays listed as "Not paired with the head unit now" and can be unlinked | |
+| If no phone is ever listed: does Android's Bluetooth page (Settings > Android settings > Bluetooth) show the phone? (Yes means a launcher bug; No means the XTRONS uses its own chip) | |
+
+### 5b. What the head unit itself can do
+
 | Check | Result |
 |---|---|
 | A connected phone has separate options for calls and music | |

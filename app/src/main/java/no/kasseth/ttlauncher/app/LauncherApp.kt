@@ -196,7 +196,9 @@ fun LauncherApp(
                 }
                 destination == Destination.MANAGE_PROFILES -> ManageProfilesScreen(
                     profiles = profiles,
-                    knownPhones = profileViewModel.knownPhones,
+                    knownPhones = profileViewModel.knownPhones.collectAsStateWithLifecycle().value,
+                    canLinkPhones = profileViewModel.canLinkPhones,
+                    onRefreshPhones = profileViewModel::refreshPhones,
                     simulated = simulated,
                     onAdd = profileViewModel::add,
                     onCopy = profileViewModel::copy,
@@ -211,7 +213,7 @@ fun LauncherApp(
                     settings = profileViewModel.settings.collectAsStateWithLifecycle().value,
                     automaticAvailable = profileViewModel.automaticAvailable,
                     simulated = simulatedDelays?.let {
-                        SimulatedPhones(profileViewModel.knownPhones, it, profileViewModel::setSimulatedDelay)
+                        SimulatedPhones(profileViewModel.simulatedPhones, it, profileViewModel::setSimulatedDelay)
                     },
                     onMode = profileViewModel::setStartupMode,
                     onTimeout = profileViewModel::setDiscoveryTimeout,

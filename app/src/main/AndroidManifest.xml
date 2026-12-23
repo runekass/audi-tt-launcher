@@ -16,6 +16,13 @@
          Granted on install. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- To list the phones paired with the head unit, so they can be linked to a profile. Asked for on
+         the Phones screen only. Pairing itself happens in the system's Bluetooth settings. Android 11
+         and older grant the old permission on install. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+
     <!-- Lets the app see which other apps can be opened. No permission is needed. -->
     <queries>
         <intent>

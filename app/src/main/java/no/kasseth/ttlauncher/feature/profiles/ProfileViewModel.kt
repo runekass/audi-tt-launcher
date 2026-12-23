@@ -101,9 +101,20 @@ class ProfileViewModel(
     val saveFailures: Flow<Unit> = failures.receiveAsFlow()
 
     val automaticAvailable: Boolean = phones.isAvailable
-    val knownPhones: List<Phone> = phones.knownPhones
+
+    /** Phones paired with the head unit, or why there are none. */
+    val knownPhones: StateFlow<KnownPhones> = phones.knownPhones
+
+    /** Whether the Phones screen is offered at all. */
+    val canLinkPhones: Boolean = phones.canLink
+
+    /** Reads the paired phones again: when the Phones screen comes back, as after pairing one. */
+    fun refreshPhones() = phones.refresh()
 
     private val simulator = phones as? SimulatedPhoneSource
+
+    /** The simulated phones, for setting when each connects; empty if the phones are real. */
+    val simulatedPhones: List<Phone> = simulator?.phones.orEmpty()
 
     /** Seconds until each simulated phone connects, or null if the phones are real. */
     val simulatedDelays: StateFlow<Map<String, Int>>? = simulator?.delays
