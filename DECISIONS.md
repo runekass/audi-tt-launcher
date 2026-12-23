@@ -470,25 +470,15 @@ number, only a faint ring and the reason, whenever it is not sure.
   test only, the permission row and Android's question, "No paired phones yet" and "Bluetooth is off".
   No phone was paired on the emulator.
 
-  limits) means from the start of the day.
-- Public holidays (added the same day): by law "hverdager" are never public holidays, so a limit given
-  as "Hverdager" or "Hverdager u/ lørdag" does not hold on one. The app knows Norway's holidays itself:
-  1 January, Maundy Thursday, Good Friday, Easter Sunday and Monday, 1 May, Ascension Day, 17 May, Whit
-  Sunday and Monday, 25 and 26 December. Christmas Eve and Easter Saturday are not holidays. A day named
-  outright, such as "Mandag", still holds on a holiday, the stricter reading. Tile files mark such days
-  with an "h"; a file saved before this has no mark and keeps the stricter reading until fetched again.
-- One-way limits: NVDB places a limit for one direction on lanes. Odd lanes run with the road link, even
-  lanes against it, and the line runs with the link when placed MED and against it when placed MOT
-  (both seen around Oslo: E6 at Mastemyr 80 north / 90 south, E18 60 / 80). Anything less certain, such
-  as mixed lanes or several links, holds both ways.
-- A one-way limit is used only with a trusted heading within 40° of its direction. Without a heading the
-  two directions are rivals and the sign says "Unsure which road". The last trusted heading is kept
-  while the car stays within 25 m of where it was taken, so a red light does not blank the sign.
-- Tile files have a new format (`2;time`, then `id;kmh;travel;rule;lines`). Files of the first format
-  are still used offline but count as stale and are fetched again when online.
-- Checked on the emulator: on E6 at Mastemyr heading north, 80; with no heading, Unsure; on
-  Blindernveien (ordinary 40) on a Wednesday at 13:53, 30 with "School zone now". The emulator always
-  reports heading 0°, so southbound was checked only by unit tests.
+## 2026-12-23: icons instead of words in the Profiles list (Rune)
+- Each profile row ends in icons: phone (Phones), palette (Theme), pencil (Rename), bin (Delete) and
+  two sheets (Copy), Material shapes. Shorter rows, and the same look as the icons on the Phones screen.
+- TalkBack reads what each does to which profile, such as "Rename Driver" or "Theme for Guest".
+- Delete still asks first, so a mistaken tap on the bin does no harm.
+- The instrumented tests now find these buttons, and the phone and music icons, by description.
+- The Pages list got the same: up and down chevrons (as in the radio station list), pencil and bin.
+  TalkBack reads "Move Home down", "Rename Page 2" and so on. Buttons that cannot be used are dimmed,
+  such as Up on the first page and Delete when only one page is left.
 
 ## 2026-12-23: variable limits and limits that differ by direction (Rune chose "Speed limit accuracy")
 - Variable limits are NVDB type 721 (56 in all of Norway: school zones, environmental, summer and winter
