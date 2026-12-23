@@ -2,13 +2,11 @@ package no.kasseth.ttlauncher.feature.speed
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -26,14 +24,15 @@ import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.GlobalSettings
 import no.kasseth.ttlauncher.core.model.SpeedMarginMode
 import no.kasseth.ttlauncher.feature.home.LauncherButton
+import no.kasseth.ttlauncher.ui.theme.BarDivider
+import no.kasseth.ttlauncher.ui.theme.BarTextButton
 import no.kasseth.ttlauncher.ui.theme.HomeButton
+import no.kasseth.ttlauncher.ui.theme.ListRow
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.TabTitle
 
-/** Limits per row of cards: three fit the head unit's width; the 11 signs make four rows, so the page scrolls. */
-private const val CardsPerRow = 3
-
 private val StepButtonWidth = 72.dp
+
 
 /** The limits the examples are given for. */
 private val ExampleLimits = listOf(30, 50, 80, 110)
@@ -60,7 +59,7 @@ fun SpeedWarningScreen(
     val delays = GlobalSettings.SpeedDelays
     val delay = settings.speedWarningDelaySeconds
     Column(
-        modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier.safeDrawingPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -90,7 +89,6 @@ fun SpeedWarningScreen(
                 } else {
                     stringResource(R.string.speed_settings_delay, delay)
                 },
-                detail = null,
                 onLess = { onDelay((delay - 1).coerceIn(delays)) }.takeIf { delay > delays.first },
                 onMore = { onDelay((delay + 1).coerceIn(delays)) }.takeIf { delay < delays.last },
                 modifier = Modifier.weight(1f),
@@ -125,19 +123,17 @@ fun SpeedWarningScreen(
                 onChange = onPercent,
                 settings = settings,
             )
-            SpeedMarginMode.EACH_SIGN -> {
-                GlobalSettings.SpeedLimitsWithMargin.chunked(CardsPerRow).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { limit ->
-                            SignMargin(limit, settings.signMarginFor(limit), onSignMargin, Modifier.weight(1f))
-                        }
-                        // A short last row keeps its cards in their columns.
-                        repeat(CardsPerRow - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
+            // A list like the podcasts: one row per sign, and only the list scrolls.
+            SpeedMarginMode.EACH_SIGN -> LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                items(GlobalSettings.SpeedLimitsWithMargin, key = { it }) { limit ->
+                    SignRow(limit, settings.signMarginFor(limit), onSignMargin)
+                }
+                item(key = "explanation") {
+                    Note(stringResource(R.string.speed_settings_explanation), Modifier.padding(top = 12.dp))
                 }
             }
         }
-        Note(stringResource(R.string.speed_settings_explanation))
+        if (settings.speedMarginMode != SpeedMarginMode.EACH_SIGN) Note(stringResource(R.string.speed_settings_explanation))
     }
 }
 
@@ -151,7 +147,6 @@ private fun SameForAll(value: String, current: Int, range: IntRange, onChange: (
     ) {
         Stepper(
             value = value,
-            detail = null,
             onLess = { onChange((current - 1).coerceIn(range)) }.takeIf { current > range.first },
             onMore = { onChange((current + 1).coerceIn(range)) }.takeIf { current < range.last },
             modifier = Modifier.weight(1f),
@@ -166,59 +161,67 @@ private fun SameForAll(value: String, current: Int, range: IntRange, onChange: (
     }
 }
 
-/** One limit's sign, its margin and the speed it warns above. */
+/**
+ * One limit in the list, laid out like a podcast row: the sign, its margin and the speed it warns above,
+ * then − and + at the end, divided like a bar. The ends of the range dim their button.
+ */
 @Composable
-private fun SignMargin(limit: Int, margin: Int, onMargin: (Int, Int) -> Unit, modifier: Modifier) {
+private fun SignRow(limit: Int, margin: Int, onMargin: (Int, Int) -> Unit) {
     val margins = GlobalSettings.SpeedMargins
-    Row(
-        modifier.height(72.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SpeedSign(limit, over = false, Modifier.size(56.dp))
-        Stepper(
-            value = stringResource(R.string.speed_settings_margin_value, margin),
-            detail = stringResource(R.string.speed_settings_margin_above, warningSpeed(limit, margin)),
-            onLess = { onMargin(limit, (margin - 1).coerceIn(margins)) }.takeIf { margin > margins.first },
-            onMore = { onMargin(limit, (margin + 1).coerceIn(margins)) }.takeIf { margin < margins.last },
+    ListRow(Modifier.fillMaxWidth()) {
+        SpeedSign(limit, over = false, Modifier.padding(horizontal = 4.dp).size(44.dp))
+        Text(
+            stringResource(R.string.speed_settings_margin_value, margin),
+            modifier = Modifier.padding(start = 16.dp).width(120.dp),
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+        )
+        Text(
+            stringResource(R.string.speed_settings_margin_above, warningSpeed(limit, margin)),
             modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        BarDivider()
+        BarTextButton(
+            stringResource(R.string.speed_less),
+            { onMargin(limit, (margin - 1).coerceIn(margins)) },
+            enabled = margin > margins.first,
+        )
+        BarDivider()
+        BarTextButton(
+            stringResource(R.string.speed_more),
+            { onMargin(limit, (margin + 1).coerceIn(margins)) },
+            enabled = margin < margins.last,
         )
     }
 }
 
 /** − value + with big buttons; a null action dims its button at the end of the range. */
 @Composable
-private fun Stepper(value: String, detail: String?, onLess: (() -> Unit)?, onMore: (() -> Unit)?, modifier: Modifier) {
+private fun Stepper(value: String, onLess: (() -> Unit)?, onMore: (() -> Unit)?, modifier: Modifier) {
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LauncherButton(stringResource(R.string.speed_less), { onLess?.invoke() }, Modifier.width(StepButtonWidth), enabled = onLess != null)
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                value,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
-            if (detail != null) {
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
+        Text(
+            value,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
         LauncherButton(stringResource(R.string.speed_more), { onMore?.invoke() }, Modifier.width(StepButtonWidth), enabled = onMore != null)
     }
 }
 
 @Composable
-private fun Note(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Note(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Preview(widthDp = 1024, heightDp = 600, showBackground = true, backgroundColor = 0xFF101114)

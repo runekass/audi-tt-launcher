@@ -28,6 +28,9 @@ import no.kasseth.ttlauncher.core.model.ThemeId
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.LauncherButton
 import no.kasseth.ttlauncher.feature.home.NameEditor
+import no.kasseth.ttlauncher.ui.theme.BarDivider
+import no.kasseth.ttlauncher.ui.theme.BarTextButton
+import no.kasseth.ttlauncher.ui.theme.ListRow
 
 private enum class Task { RENAME, DELETE, PHONES, THEME }
 
@@ -126,32 +129,32 @@ private fun ProfileList(
         LauncherButton(stringResource(R.string.profiles_add), { onAdd(newName) })
         LauncherButton(stringResource(R.string.pages_done), onDone)
     }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // A list like the podcasts: plain rows with a line under each, the buttons at the end.
+    LazyColumn {
         items(profiles, key = { it.id }) { profile ->
             val copyName = stringResource(R.string.profile_copy_name, profile.name)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            ListRow(Modifier.fillMaxWidth()) {
                 Text(
                     profile.name,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!profile.isGuest) {
-                    if (canLinkPhones) {
-                        LauncherButton(stringResource(R.string.profile_phones), { onTask(Task.PHONES, profile.id) })
-                    }
+                if (!profile.isGuest && canLinkPhones) {
+                    BarDivider()
+                    BarTextButton(stringResource(R.string.profile_phones), { onTask(Task.PHONES, profile.id) })
                 }
-                LauncherButton(stringResource(R.string.profile_theme), { onTask(Task.THEME, profile.id) })
+                BarDivider()
+                BarTextButton(stringResource(R.string.profile_theme), { onTask(Task.THEME, profile.id) })
                 if (!profile.isGuest) {
-                    LauncherButton(stringResource(R.string.page_rename), { onTask(Task.RENAME, profile.id) })
-                    LauncherButton(stringResource(R.string.page_delete), { onTask(Task.DELETE, profile.id) })
+                    BarDivider()
+                    BarTextButton(stringResource(R.string.page_rename), { onTask(Task.RENAME, profile.id) })
+                    BarDivider()
+                    BarTextButton(stringResource(R.string.page_delete), { onTask(Task.DELETE, profile.id) })
                 }
-                LauncherButton(stringResource(R.string.profile_copy), { onCopy(profile.id, copyName) })
+                BarDivider()
+                BarTextButton(stringResource(R.string.profile_copy), { onCopy(profile.id, copyName) })
             }
         }
     }
@@ -186,16 +189,12 @@ private fun ProfilePhones(
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn {
         items(knownPhones, key = { it.id }) { phone ->
             val linked = profile.phones.find { it.id == phone.id }
             val sharedWith = others.filter { other -> other.phones.any { it.id == phone.id } }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
+            ListRow(Modifier.fillMaxWidth(), height = PhoneRowHeight) {
+                Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text(phone.name, style = MaterialTheme.typography.titleLarge)
                     val detail = if (linked != null && sharedWith.isNotEmpty()) {
                         stringResource(R.string.phone_also_linked, sharedWith.joinToString { it.name })
@@ -212,12 +211,17 @@ private fun ProfilePhones(
                 }
                 val calls = linked?.calls == true
                 val music = linked?.music == true
-                LauncherButton(stringResource(R.string.phone_calls), { onSetUse(phone, !calls, music) }, chosen = calls)
-                LauncherButton(stringResource(R.string.phone_music), { onSetUse(phone, calls, !music) }, chosen = music)
+                BarDivider()
+                BarTextButton(stringResource(R.string.phone_calls), { onSetUse(phone, !calls, music) }, chosen = calls)
+                BarDivider()
+                BarTextButton(stringResource(R.string.phone_music), { onSetUse(phone, calls, !music) }, chosen = music)
             }
         }
     }
 }
+
+/** Room for a phone's name and the line under it saying which other profiles have it. */
+private val PhoneRowHeight = 72.dp
 
 @Composable
 internal fun SimulatedNote(text: String) =

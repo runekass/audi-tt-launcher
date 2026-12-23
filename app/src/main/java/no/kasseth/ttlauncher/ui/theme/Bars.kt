@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -143,6 +144,32 @@ fun BarIconButton(
 ) {
     BarSegment(onClick, modifier.width(width), enabled) {
         Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(32.dp))
+    }
+}
+
+/** Buttons at the end of a [ListRow] are at least this wide, so they line up from row to row. */
+val ListButtonWidth = 120.dp
+
+/**
+ * A word as a button in a [Bar] or at the end of a [ListRow]. When [chosen], for an on/off choice, the
+ * word is in the accent colour and TalkBack says it is selected.
+ */
+@Composable
+fun BarTextButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    chosen: Boolean = false,
+    minWidth: Dp = ListButtonWidth,
+) {
+    BarSegment(onClick, modifier.widthIn(min = minWidth).semantics { selected = chosen }, enabled) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleLarge,
+            color = if (chosen) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            maxLines = 1,
+        )
     }
 }
 

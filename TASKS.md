@@ -142,6 +142,8 @@ Guidance only: the driver's own reading of the signs always comes first.
 - [x] By default the same km/h or the same % for all signs; each sign is the advanced choice (Rune, 2026-12-23)
 - [x] Default is the Norwegian police margin, 3 km/h (3 % above 100); Advanced has every Norwegian limit,
   5, 20 and 30 to 110 (Rune, 2026-12-23)
+- [x] Lists look like the podcast list everywhere: Speed warning > Advanced, Pages, Profiles, Phones
+  (Rune, 2026-12-23)
 - [ ] Later, if wanted: the warning on every screen, not only while the speed limit widget is shown
 - [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user

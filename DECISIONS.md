@@ -438,3 +438,12 @@ number, only a faint ring and the reason, whenever it is not sure.
   delay and the chosen mode are kept. The old keys are removed on the next margin change.
 - Checked: unit tests, including the reset with a real DataStore; all three choices on the emulator,
   after an update that had +5 saved. Not yet tried at speed.
+
+## 2026-12-23: every list of many things looks like the podcast list (Rune)
+- Lists use `ListRow`: a plain row with a thin line under it, the actions at the end divided like a bar,
+  as in Podcasts and Radio. Rows or cards of framed buttons were too busy.
+- New `BarTextButton` in ui/theme/Bars.kt: a word as a button, at least 120 dp wide so the buttons line
+  up from row to row; `chosen` turns the word the accent colour and tells TalkBack it is selected.
+- Converted: Speed warning > Advanced (one row per sign, only the list scrolls, the rest stays put),
+  Pages, Profiles and a profile's Phones. Framed buttons stay for the few top choices and header actions.
+- Checked on the emulator: all four lists, + and − on a sign, Phone/Music chosen.

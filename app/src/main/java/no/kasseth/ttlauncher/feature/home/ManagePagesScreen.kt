@@ -30,6 +30,9 @@ import no.kasseth.ttlauncher.feature.editor.TemplatePicker
 import no.kasseth.ttlauncher.feature.editor.namesPage
 import no.kasseth.ttlauncher.feature.editor.title
 import no.kasseth.ttlauncher.feature.maps.rememberLocationRequest
+import no.kasseth.ttlauncher.ui.theme.BarDivider
+import no.kasseth.ttlauncher.ui.theme.BarTextButton
+import no.kasseth.ttlauncher.ui.theme.ListRow
 
 @Composable
 fun ManagePagesScreen(
@@ -126,32 +129,25 @@ private fun PageList(
         LauncherButton(stringResource(R.string.pages_add), onAdd)
         LauncherButton(stringResource(R.string.pages_done), onDone)
     }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // A list like the podcasts: plain rows with a line under each, the buttons at the end.
+    LazyColumn {
         itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            ListRow(Modifier.fillMaxWidth()) {
                 Text(
                     page.name,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                LauncherButton(stringResource(R.string.page_move_up), { onMove(page.id, -1) }, enabled = index > 0)
-                LauncherButton(
-                    stringResource(R.string.page_move_down),
-                    { onMove(page.id, 1) },
-                    enabled = index < pages.lastIndex,
-                )
-                LauncherButton(stringResource(R.string.page_rename), { onRename(page.id) })
-                LauncherButton(
-                    stringResource(R.string.page_delete),
-                    { onDelete(page.id) },
-                    enabled = pages.size > 1,
-                )
+                BarDivider()
+                BarTextButton(stringResource(R.string.page_move_up), { onMove(page.id, -1) }, enabled = index > 0)
+                BarDivider()
+                BarTextButton(stringResource(R.string.page_move_down), { onMove(page.id, 1) }, enabled = index < pages.lastIndex)
+                BarDivider()
+                BarTextButton(stringResource(R.string.page_rename), { onRename(page.id) })
+                BarDivider()
+                BarTextButton(stringResource(R.string.page_delete), { onDelete(page.id) }, enabled = pages.size > 1)
             }
         }
     }
