@@ -619,3 +619,15 @@ it on for his Google Cloud project and has a key (2026-12-24).
   Navigation Connect API item in TASKS). Home shows the ordinary map; starting the route again in the
   launcher counts as a new route.
 - Without Google Maps installed, a message says so and the route goes on in the launcher.
+
+## 2026-12-24: Map layers, and a bolt on the speed sign
+
+- A layers button at the bottom of the map's buttons opens two 64 dp choices beside it: **Default** and
+  **Satellite** (Google's hybrid map, photos with road names, as in Google Maps' own satellite view). One
+  tap chooses and closes; it closes by itself after 8 s. The choice is kept and used by the live map
+  and the guidance map. Terrain is left out: the Maps SDK has deprecated it.
+- On the speed sign, the green tick and the amber icon are replaced by one bolt, always shown: green
+  when the limit is known for this road, yellow while the last known limit stays (loading, position
+  uncertain, road unclear), red with no GPS position or when limits must be fetched and NVDB cannot be
+  reached. Limits already on the unit keep it green without a network, since they still hold; so green
+  means "known", not "online".

@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -102,6 +103,9 @@ val LocalMapControls = compositionLocalOf<MapControls?> { null }
 
 private val MapButtonSize = 64.dp
 
+/** The kinds of map close by themselves after this, so the choice never stays over the map. */
+private const val LayerChoiceMillis = 8_000L
+
 /** Norway, until a position is known. */
 private val Overview = CameraPosition.fromLatLngZoom(LatLng(64.5, 12.0), 4f)
 
@@ -160,7 +164,19 @@ fun MapWidget() {
             remember { MapsInitializer.initialize(context.applicationContext, MapsInitializer.Renderer.LATEST, null) }
             val guidance = remember { (context.applicationContext as? LauncherApplication)?.guidance }
             val state = guidance?.state?.collectAsStateWithLifecycle()?.value ?: GuidanceState.Idle
-            if (guidance != null && state != GuidanceState.Idle) GuidanceMap(guidance, state) else LiveMap()
+            val settings = remember { (context.applicationContext as? LauncherApplication)?.navigationSettings }
+            val layer = settings?.layer?.collectAsStateWithLifecycle(null)?.value
+            val scope = rememberCoroutineScope()
+            val look = MapLook(layer ?: MapLayer.DEFAULT) { chosen ->
+                scope.launch {
+                    try {
+                        settings?.setLayer(chosen)
+                    } catch (_: java.io.IOException) {
+                        // The map stays as it was; the button can be tried again.
+                    }
+                }
+            }
+            if (guidance != null && state != GuidanceState.Idle) GuidanceMap(guidance, state, look) else LiveMap(look)
         }
         MapAvailability.NO_PLAY_SERVICES -> MapMessage(stringResource(R.string.map_no_play_services))
         MapAvailability.NO_KEY -> MapMessage(stringResource(R.string.map_no_key))
@@ -168,8 +184,11 @@ fun MapWidget() {
     }
 }
 
+/** The kind of map shown, and how to change it. */
+private class MapLook(val layer: MapLayer, val onLayer: (MapLayer) -> Unit)
+
 @Composable
-private fun LiveMap() {
+private fun LiveMap(look: MapLook) {
     val context = LocalContext.current
     val permitted = remember { hasLocationPermission(context) }
     val location = if (permitted) rememberLocation() else null
@@ -206,7 +225,11 @@ private fun LiveMap() {
         GoogleMap(
             modifier = Modifier.matchParentSize(),
             cameraPositionState = camera,
-            properties = MapProperties(isMyLocationEnabled = permitted, isTrafficEnabled = online),
+            properties = MapProperties(
+                isMyLocationEnabled = permitted,
+                isTrafficEnabled = online,
+                mapType = look.layer.composeType,
+            ),
             uiSettings = MapUiSettings(
                 compassEnabled = false,
                 indoorLevelPickerEnabled = false,
@@ -237,20 +260,47 @@ private fun LiveMap() {
                 notes.forEach { MapNote(it) }
             }
         }
-        MapButtons(guidance = null, Modifier.align(Alignment.BottomEnd))
+        MapButtons(guidance = null, look)
     }
 }
 
 /**
- * Round buttons at the bottom right, clear of Google's logo, its copyright line and its compass: full
- * screen and back, and while guiding, the voice on and off and the route on in Google Maps. Big enough to
- * hit while driving.
+ * Round buttons at the bottom right, clear of Google's logo, its copyright line and its compass: the kind
+ * of map, full screen and back, and while guiding, the voice on and off and the route on in Google Maps.
+ * Big enough to hit while driving. The kinds of map open beside the layers button, one tap each.
  */
 @Composable
-private fun MapButtons(guidance: Guidance?, modifier: Modifier, guiding: Boolean = false) {
+private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boolean = false) {
     val controls = LocalMapControls.current
     val scope = rememberCoroutineScope()
-    Column(modifier.padding(end = 12.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var choosing by remember { mutableStateOf(false) }
+    LaunchedEffect(choosing) {
+        if (choosing) {
+            delay(LayerChoiceMillis)
+            choosing = false
+        }
+    }
+    if (choosing && controls != null) {
+        Row(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 12.dp + MapButtonSize + 12.dp, bottom = 40.dp)
+                .background(Color.Black.copy(alpha = 0.85f), MaterialTheme.shapes.medium)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MapLayer.entries.forEach { option ->
+                LayerChoice(option, chosen = option == look.layer) {
+                    look.onLayer(option)
+                    choosing = false
+                }
+            }
+        }
+    }
+    Column(
+        Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         if (guiding && controls != null) {
             MapButton(
                 R.drawable.ic_open_in_new,
@@ -272,7 +322,30 @@ private fun MapButtons(guidance: Guidance?, modifier: Modifier, guiding: Boolean
                 stringResource(if (controls.fullscreen) R.string.map_fullscreen_exit else R.string.map_fullscreen),
                 onClick = controls.onToggleFullscreen,
             )
+            MapButton(R.drawable.ic_layers, stringResource(R.string.map_layers), highlighted = choosing) {
+                choosing = !choosing
+            }
         }
+    }
+}
+
+/** One kind of map, 64 dp high like the round buttons; the one shown is in the accent colour. */
+@Composable
+private fun LayerChoice(layer: MapLayer, chosen: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(width = 132.dp, height = MapButtonSize)
+            .clip(MaterialTheme.shapes.small)
+            .background(if (chosen) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.12f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(layer.label),
+            style = MaterialTheme.typography.titleMedium,
+            color = if (chosen) MaterialTheme.colorScheme.onPrimary else Color.White,
+            maxLines = 1,
+        )
     }
 }
 
@@ -302,7 +375,7 @@ private fun MapButton(@DrawableRes icon: Int, description: String, highlighted: 
  * cannot be touched, except for its own round buttons.
  */
 @Composable
-private fun GuidanceMap(guidance: Guidance, state: GuidanceState) {
+private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val view = remember {
@@ -320,6 +393,9 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState) {
         }
     }
     val next by guidance.nextTurn.collectAsStateWithLifecycle()
+    LaunchedEffect(view, look.layer) {
+        view.getMapAsync { map -> map.mapType = look.layer.googleType }
+    }
     DisposableEffect(lifecycle, view) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -359,7 +435,7 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState) {
             Arrival(turn, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 40.dp))
         }
         // The route is ended from the dock's Navigation button, which reads End route meanwhile.
-        MapButtons(guidance, Modifier.align(Alignment.BottomEnd), guiding = state is GuidanceState.Guiding)
+        MapButtons(guidance, look, guiding = state is GuidanceState.Guiding)
     }
 }
 

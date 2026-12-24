@@ -81,6 +81,7 @@ private val SignRed = Color(0xFFD0101E)
 private val SignBlack = Color(0xFF111111)
 private val LiveGreen = Color(0xFF4CAF50)
 private val HeldAmber = Color(0xFFFFB300)
+private val NoSignalRed = Color(0xFFF44336)
 
 /** Below this height the source is left out. */
 private val SourceHeight = 150.dp
@@ -94,7 +95,7 @@ private val SourceHeight = 150.dp
 @Composable
 fun SpeedLimitWidget() {
     if (LocalInspectionMode.current) {
-        SpeedLimitContent(SignState(80, live = true), note = null, speed = 72, over = false, soundOn = true, onToggleSound = {})
+        SpeedLimitContent(SignState(80, live = true), SyncStatus.LIVE, note = null, speed = 72, over = false, soundOn = true, onToggleSound = {})
         return
     }
     val context = LocalContext.current
@@ -184,6 +185,7 @@ fun SpeedLimitWidget() {
     }
     SpeedLimitContent(
         sign = sign,
+        sync = syncStatus(live = kmh != null, position = status, unreachable = limits is Limits.Offline),
         note = if (sign == null) reason else variableNote.takeIf { sign.live },
         speed = speed?.roundToInt(),
         over = over && kmh != null,
@@ -261,6 +263,7 @@ private class BearingMemory {
 @Composable
 private fun SpeedLimitContent(
     sign: SignState?,
+    sync: SyncStatus,
     note: String?,
     speed: Int?,
     over: Boolean,
@@ -269,25 +272,29 @@ private fun SpeedLimitContent(
 ) {
     Box(Modifier.fillMaxSize()) {
         SignAndNotes(sign?.kmh, note, speed, over)
-        if (sign != null) SignStatus(sign, Modifier.align(Alignment.TopStart))
+        SignStatus(sync, sign?.reason ?: note, Modifier.align(Alignment.TopStart))
         if (onToggleSound != null) SoundButton(soundOn, onToggleSound, Modifier.align(Alignment.TopEnd))
     }
 }
 
-/** A small icon: a tick when the limit is known for this road, the sync-problem icon when it is the last known one. */
+/** A bolt, always shown: green when the limit is known for this road, yellow while finding it, red without a signal. */
 @Composable
-private fun SignStatus(sign: SignState, modifier: Modifier) {
-    val description = if (sign.live) {
-        stringResource(R.string.speed_live)
-    } else {
-        stringResource(R.string.speed_held, sign.reason.orEmpty()).trimEnd(' ', ':')
+private fun SignStatus(sync: SyncStatus, reason: String?, modifier: Modifier) {
+    val description = when (sync) {
+        SyncStatus.LIVE -> stringResource(R.string.speed_live)
+        SyncStatus.SYNCING -> stringResource(R.string.speed_syncing, reason.orEmpty()).trimEnd(' ', ':')
+        SyncStatus.NO_SIGNAL -> stringResource(R.string.speed_no_signal, reason.orEmpty()).trimEnd(' ', ':')
     }
     Box(modifier.size(SoundButtonSize), contentAlignment = Alignment.Center) {
         Icon(
-            painterResource(if (sign.live) R.drawable.ic_sync_done else R.drawable.ic_sync_problem),
+            painterResource(R.drawable.ic_bolt),
             contentDescription = description,
-            modifier = Modifier.size(22.dp),
-            tint = if (sign.live) LiveGreen else HeldAmber,
+            modifier = Modifier.size(28.dp),
+            tint = when (sync) {
+                SyncStatus.LIVE -> LiveGreen
+                SyncStatus.SYNCING -> HeldAmber
+                SyncStatus.NO_SIGNAL -> NoSignalRed
+            },
         )
     }
 }
@@ -403,7 +410,7 @@ internal fun SpeedSign(kmh: Int?, over: Boolean, modifier: Modifier) {
 @Composable
 private fun SpeedLimitPreview() {
     LauncherTheme {
-        SpeedLimitContent(SignState(80, live = true), note = null, speed = 76, over = false, soundOn = true, onToggleSound = {})
+        SpeedLimitContent(SignState(80, live = true), SyncStatus.LIVE, note = null, speed = 76, over = false, soundOn = true, onToggleSound = {})
     }
 }
 
@@ -411,7 +418,7 @@ private fun SpeedLimitPreview() {
 @Composable
 private fun SpeedLimitOverPreview() {
     LauncherTheme {
-        SpeedLimitContent(SignState(80, live = true), note = null, speed = 91, over = true, soundOn = false, onToggleSound = {})
+        SpeedLimitContent(SignState(80, live = true), SyncStatus.LIVE, note = null, speed = 91, over = true, soundOn = false, onToggleSound = {})
     }
 }
 
@@ -421,6 +428,7 @@ private fun SpeedLimitUnsurePreview() {
     LauncherTheme {
         SpeedLimitContent(
             SignState(80, live = false, reason = "Unsure which road"),
+            SyncStatus.SYNCING,
             note = null,
             speed = 78,
             over = false,
@@ -434,6 +442,6 @@ private fun SpeedLimitUnsurePreview() {
 @Composable
 private fun SpeedLimitNothingYetPreview() {
     LauncherTheme {
-        SpeedLimitContent(null, note = "Finding position…", speed = null, over = false, soundOn = true, onToggleSound = {})
+        SpeedLimitContent(null, SyncStatus.NO_SIGNAL, note = "Finding position…", speed = null, over = false, soundOn = true, onToggleSound = {})
     }
 }

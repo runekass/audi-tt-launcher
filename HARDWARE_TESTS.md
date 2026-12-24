@@ -125,8 +125,8 @@ offers only **Preview**.
 | On a road whose directions differ (E6 at Mastemyr: 80 north, 90 south), each way shows its own limit once moving | |
 | Stopping on such a road (queue, red light) keeps the sign | |
 | 2026-12-23 drive: the limits were right, but the sign often went grey (Rune) | Grey often |
-| With this version the sign stays on: green tick when known for the road, amber icon when it is the last known limit. Note how often the amber icon shows, and any place where the held limit was wrong | |
-| Passing a ramp on the motorway keeps the motorway's limit with the tick; taking the ramp gives the ramp's limit | |
+| With this version the sign stays on with a bolt: green when known for the road, yellow when it is the last known limit while finding the current one, red with no GPS position or no way to fetch limits. Note how often it is yellow or red, and any place where the held limit was wrong | |
+| Passing a ramp on the motorway keeps the motorway's limit with the green bolt; taking the ramp gives the ramp's limit | |
 | The car's speed shows under the sign all the time, and is close to the speedometer (which reads a little high) | |
 | Past a school at school times: the lower limit and "School zone now"; outside them the ordinary limit | |
 | Past the same school on a public holiday that falls on a weekday: the ordinary limit, with no note | |
@@ -161,6 +161,7 @@ SDK. Accept Google's terms yourself, parked: it says Google collects the GPS pos
 | A wrong turn gives a new route without a new count on the Navigation screen | |
 | The round speaker button on the map mutes Google's voice at once, and **Spoken directions** on the Navigation screen shows the same; the next route stays muted | |
 | The full-screen button puts the map over the whole screen above the dock and back, during a route too; Back and Home also put it back | |
+| The layers button opens Default and Satellite beside it; the choice shows at once, also during a route, and is kept after a restart. Satellite stays readable in sunlight (note if not) | |
 | During a route, the top map button opens Google Maps already navigating to the same place; only Google Maps speaks, and Home shows the ordinary map with the dock reading Navigation | |
 | While guiding, the dock button reads **End route**; it asks once, and ending brings the ordinary map back | |
 | Arriving ends the route by itself, and the dock button reads Navigation again | |

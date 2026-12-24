@@ -42,7 +42,7 @@ data class RouteBudget(val month: String, val used: Int = 0) {
 }
 
 /**
- * The month's route count and the recent places, kept in the settings file. Each route asked for counts,
+ * The month's route count, the recent places, the voice and the kind of map, kept in the settings file. Each route asked for counts,
  * even one Google does not bill, so the count can only be on the safe side. Recent places stay on the
  * unit and are never logged.
  */
@@ -58,6 +58,13 @@ class NavigationSettings(private val store: DataStore<Preferences>, private val 
 
     suspend fun setVoice(on: Boolean) {
         store.edit { it[Voice] = on }
+    }
+
+    /** The kind of map, from the map's layers button. */
+    val layer: Flow<MapLayer> = saved.map { mapLayerOf(it[Layer]) }
+
+    suspend fun setLayer(layer: MapLayer) {
+        store.edit { it[Layer] = layer.name }
     }
 
     /** Counts one route and returns the new budget, or null without counting when none are left. */
@@ -90,5 +97,6 @@ class NavigationSettings(private val store: DataStore<Preferences>, private val 
         val Used = intPreferencesKey("navigation_routes_used")
         val Recent = stringPreferencesKey("navigation_recent_places")
         val Voice = booleanPreferencesKey("navigation_voice")
+        val Layer = stringPreferencesKey("map_layer")
     }
 }

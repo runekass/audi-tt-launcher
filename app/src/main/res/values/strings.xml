@@ -67,6 +67,9 @@
     <string name="navigation_maps_missing">Google Maps is not installed. The route goes on here.</string>
     <string name="navigation_unmute">Turn spoken directions on</string>
     <string name="map_fullscreen">Map on the whole screen</string>
+    <string name="map_layers">Kind of map</string>
+    <string name="map_layer_default">Default</string>
+    <string name="map_layer_satellite">Satellite</string>
     <string name="map_fullscreen_exit">Map back on the page</string>
     <string name="navigation_searching">Searching…</string>
     <string name="navigation_search_none">Nothing found. Try another name or a street address.</string>
@@ -87,7 +90,8 @@
     <string name="navigation_arrival_distance">Arrive %1$s · %2$s</string>
     <string name="navigation_routing">Finding the route to %1$s…</string>
     <string name="speed_live">Limit known for this road</string>
-    <string name="speed_held">Last known limit, not confirmed here: %1$s</string>
+    <string name="speed_syncing">Finding the limit: %1$s</string>
+    <string name="speed_no_signal">No signal: %1$s</string>
     <string name="speed_mute">Mute the speed warning</string>
     <string name="speed_unmute">Unmute the speed warning</string>
     <string name="speed_sound_on">Warning sound on</string>

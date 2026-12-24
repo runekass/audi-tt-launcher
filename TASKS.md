@@ -75,6 +75,7 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
   screen above the dock and back (Rune, 2026-12-24)
 - [x] Map button during a route: continue in the Google Maps app, which ends the launcher's route (Rune,
   2026-12-24)
+- [x] Map layers button: Default or Satellite, kept for the live map and guidance (Rune, 2026-12-24)
 - [ ] Maybe: the destination buttons on the pages also listed on the Navigation screen
 - [ ] Maybe: the speed sign over the map while it is on the full screen
 - [ ] Maybe later: Navigation Connect API, so the Google Maps app's own route and arrival time show in
@@ -177,6 +178,8 @@ Guidance only: the driver's own reading of the signs always comes first.
 - [x] The sign stays on with the last known limit and an amber icon while the limit cannot be known; a
   green tick when it is known for the road. The GPS speed always shows. Passing a ramp keeps the road's
   limit (Rune, 2026-12-24). Not yet tried in the car
+- [x] The tick and the amber icon are now one bolt, always shown: green known, yellow finding, red no
+  signal (Rune, 2026-12-24)
 - [ ] Later, if wanted: the warning on every screen, not only while the speed limit widget is shown
 - [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user
