@@ -575,3 +575,20 @@ it on for his Google Cloud project and has a key (2026-12-24).
 - On the emulator in debug builds the SDK's simulator drives the route, as the emulator cannot. Never
   on real hardware.
 - The APK grew from 54 MB to 128 MB, mostly the SDK's native code for four processor types.
+
+## 2026-12-24: Navigation from the dock button
+
+- Rune found starting a route from a Destination widget alone too hard. The dock's Navigation button now
+  opens a Navigation screen instead of the navigation apps: the route under way with End, Google's terms
+  when not yet accepted, **Search for a place**, **Navigation apps** (the old dock action) and the recent
+  places, as podcast-style rows. The month's route count sits in its header.
+- Guidance in the launcher is no longer a choice: Settings > Navigation is gone. Google Maps opens only
+  when the launcher cannot guide: the free routes are used up, no route is found, or the SDK does not
+  start. Without Google's terms, or for an address not found, a short message says so and nothing opens.
+- Searching asks "I am parked" first, as typing does elsewhere. It uses Android's own Geocoder (free, no
+  key, up to six results). Search results and recent places keep their position, so no second lookup.
+  The last 8 places driven to are kept in the settings file on the unit, never logged.
+- While a route runs, the dock button reads **End route** with a cross and asks once ("End the route
+  to ...?" Keep going / End route), as a slip would cost a new route. The End route button on the map is
+  gone, which also leaves more of the map clear.
+- Ending a route while Google is still finding it ends quietly, without the "No route" message.

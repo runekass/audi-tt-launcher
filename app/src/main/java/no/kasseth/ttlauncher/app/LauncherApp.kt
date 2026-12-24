@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -30,7 +31,6 @@ import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppHub
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
-import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.ThemeId
@@ -58,10 +58,10 @@ import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.radio.RadioHandle
 import no.kasseth.ttlauncher.feature.radio.RadioScreen
 import no.kasseth.ttlauncher.feature.speed.SpeedWarningScreen
-import no.kasseth.ttlauncher.feature.maps.NavigationSettings
-import no.kasseth.ttlauncher.feature.maps.NavigationSettingsScreen
-import android.content.Context
-import java.io.IOException
+import no.kasseth.ttlauncher.feature.maps.GuidanceState
+import no.kasseth.ttlauncher.feature.maps.NavigationScreen
+import no.kasseth.ttlauncher.feature.maps.Place
+import no.kasseth.ttlauncher.feature.maps.PlaceSearchScreen
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
@@ -69,7 +69,7 @@ import no.kasseth.ttlauncher.ui.theme.screenBackground
 
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
-    SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, RADIO
+    SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, CONFIRM_SEARCH, SEARCH, CONFIRM_END_ROUTE, RADIO
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -81,11 +81,20 @@ fun LauncherApp(
     podcastViewModel: PodcastViewModel,
     homePresses: Flow<Unit>,
     onOpenApp: (InstalledApp?, AppShortcutConfig) -> Unit,
-    onNavigate: (DestinationConfig) -> Unit,
+    onNavigate: (Place) -> Unit,
     onOpenSettings: () -> Unit,
     onChooseHomeApp: () -> Unit,
 ) {
     val context = LocalContext.current
+    val launcher = context.applicationContext as LauncherApplication
+    val guidance = launcher.guidance
+    val route by guidance.state.collectAsStateWithLifecycle()
+    val routeName = when (val current = route) {
+        GuidanceState.Idle -> null
+        is GuidanceState.Routing -> current.name
+        is GuidanceState.Guiding -> current.name
+    }
+    var termsAccepted by remember { mutableStateOf(guidance.termsAccepted()) }
     LaunchedEffect(viewModel, profileViewModel, radioViewModel) {
         merge(viewModel.saveFailures, profileViewModel.saveFailures, radioViewModel.saveFailures).collect {
             Toast.makeText(context, R.string.pages_save_failed, Toast.LENGTH_LONG).show()
@@ -245,46 +254,82 @@ fun LauncherApp(
                     onPages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed || pages == null },
                     onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
                     onSpeedWarning = { destination = Destination.SPEED_WARNING },
-                    onNavigation = { destination = Destination.NAVIGATION },
                     onClose = goHome,
                 )
                 destination == Destination.NAVIGATION -> {
-                    val launcher = context.applicationContext as LauncherApplication
                     val navigation = launcher.navigationSettings
-                    val inLauncher by navigation.inLauncher.collectAsStateWithLifecycle(false)
+                    val recent by navigation.recent.collectAsStateWithLifecycle(emptyList())
                     val budget by navigation.budget.collectAsStateWithLifecycle(null)
-                    NavigationSettingsScreen(
-                        inLauncher = inLauncher,
+                    val go = { place: Place ->
+                        onNavigate(place)
+                        goHome()
+                    }
+                    NavigationScreen(
+                        route = routeName,
+                        recent = recent,
                         budget = budget,
-                        onChoose = { on ->
-                            if (on && !launcher.guidance.termsAccepted()) {
-                                destination = Destination.CONFIRM_NAVIGATION_TERMS
-                            } else {
-                                scope.launch { saveNavigationChoice(navigation, on, context) }
-                            }
+                        termsAccepted = termsAccepted,
+                        onGo = go,
+                        onEnd = guidance::stop,
+                        onSearch = {
+                            destination =
+                                if (termsAccepted) Destination.CONFIRM_SEARCH else Destination.CONFIRM_NAVIGATION_TERMS
+                        },
+                        onTerms = { destination = Destination.CONFIRM_NAVIGATION_TERMS },
+                        onApps = {
+                            appsHub = AppHub.NAVIGATION
+                            destination = Destination.APPS
                         },
                         onHome = goHome,
-                        onBack = { destination = Destination.SETTINGS },
                     )
                 }
                 destination == Destination.CONFIRM_NAVIGATION_TERMS -> {
                     val activity = LocalActivity.current
-                    val launcher = context.applicationContext as LauncherApplication
                     val title = stringResource(R.string.navigation_terms_title)
                     ConfirmParked(
+                        question = stringResource(R.string.parked_question_navigation),
                         onConfirm = {
                             destination = Destination.NAVIGATION
                             if (activity != null) {
-                                launcher.guidance.showTerms(activity, title) { accepted ->
-                                    if (accepted) {
-                                        scope.launch { saveNavigationChoice(launcher.navigationSettings, true, context) }
-                                    } else {
+                                guidance.showTerms(activity, title) { accepted ->
+                                    termsAccepted = guidance.termsAccepted()
+                                    if (!accepted) {
                                         Toast.makeText(context, R.string.navigation_terms_declined, Toast.LENGTH_LONG).show()
                                     }
                                 }
                             }
                         },
                         onCancel = { destination = Destination.NAVIGATION },
+                    )
+                }
+                destination == Destination.CONFIRM_SEARCH -> ConfirmParked(
+                    question = stringResource(R.string.parked_question_navigation),
+                    onConfirm = { destination = Destination.SEARCH },
+                    onCancel = { destination = Destination.NAVIGATION },
+                )
+                destination == Destination.SEARCH -> PlaceSearchScreen(
+                    search = guidance::search,
+                    onGo = { place ->
+                        onNavigate(place)
+                        goHome()
+                    },
+                    onBack = { destination = Destination.NAVIGATION },
+                    onHome = goHome,
+                )
+                destination == Destination.CONFIRM_END_ROUTE -> {
+                    BackHandler(onBack = goHome)
+                    // The route may end by itself, at the destination, while this is shown.
+                    LaunchedEffect(routeName) { if (routeName == null) goHome() }
+                    ConfirmPanel(
+                        question = stringResource(R.string.navigation_end_question, routeName.orEmpty()),
+                        confirmLabel = stringResource(R.string.navigation_end),
+                        onConfirm = {
+                            guidance.stop()
+                            goHome()
+                        },
+                        onCancel = goHome,
+                        modifier = Modifier.safeDrawingPadding().padding(16.dp),
+                        cancelLabel = stringResource(R.string.navigation_keep_route),
                     )
                 }
                 destination == Destination.SPEED_WARNING -> {
@@ -341,7 +386,7 @@ fun LauncherApp(
                         apps = apps,
                         now = now,
                         onOpenApp = { onOpenApp(apps?.find(it), it) },
-                        onNavigate = onNavigate,
+                        onNavigate = { onNavigate(Place.of(it)) },
                         onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
                         onProfile = { destination = Destination.PROFILE }.takeUnless { loadFailed || activeProfile == null },
                         onApps = {
@@ -349,9 +394,9 @@ fun LauncherApp(
                             destination = Destination.APPS
                         },
                         onNavigation = {
-                            appsHub = AppHub.NAVIGATION
-                            destination = Destination.APPS
+                            destination = if (routeName != null) Destination.CONFIRM_END_ROUTE else Destination.NAVIGATION
                         },
+                        routeActive = routeName != null,
                         onMedia = { destination = Destination.RADIO },
                         // Calls come with Bluetooth, in Milestone 5.
                         onPhone = null,
@@ -405,20 +450,16 @@ fun LauncherApp(
     }
 }
 
-private suspend fun saveNavigationChoice(settings: NavigationSettings, inLauncher: Boolean, context: Context) {
-    try {
-        settings.setInLauncher(inLauncher)
-    } catch (_: IOException) {
-        Toast.makeText(context, R.string.pages_save_failed, Toast.LENGTH_LONG).show()
-    }
-}
-
 /** Stands in for a real parked signal, which the car has not been shown to provide. */
 @Composable
-private fun ConfirmParked(onConfirm: () -> Unit, onCancel: () -> Unit) {
+private fun ConfirmParked(
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    question: String = stringResource(R.string.parked_question),
+) {
     BackHandler(onBack = onCancel)
     ConfirmPanel(
-        question = stringResource(R.string.parked_question),
+        question = question,
         confirmLabel = stringResource(R.string.parked_confirm),
         onConfirm = onConfirm,
         onCancel = onCancel,

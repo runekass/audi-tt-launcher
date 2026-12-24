@@ -2,7 +2,6 @@ package no.kasseth.ttlauncher.feature.maps
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -19,7 +18,7 @@ import kotlinx.coroutines.flow.map
 /** Google's free Navigation SDK routes a month (the "Navigation Request" SKU). */
 const val FreeRoutesPerMonth = 1_000
 
-/** From here on, the Navigation page and each new route say that few free routes are left. */
+/** From here on, the Navigation screen and each new route say that few free routes are left. */
 const val WarnRoutesFrom = 900
 
 /** Google bills by the month in Pacific time, so the count starts again when that month does. */
@@ -42,19 +41,16 @@ data class RouteBudget(val month: String, val used: Int = 0) {
 }
 
 /**
- * Whether directions run in the launcher, and the month's route count, kept in the settings file. Each
- * route asked for counts, even one Google does not bill, so the count can only be on the safe side.
+ * The month's route count and the recent places, kept in the settings file. Each route asked for counts,
+ * even one Google does not bill, so the count can only be on the safe side. Recent places stay on the
+ * unit and are never logged.
  */
 class NavigationSettings(private val store: DataStore<Preferences>, private val clock: () -> Instant = Instant::now) {
     private val saved = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
 
-    val inLauncher: Flow<Boolean> = saved.map { it[InLauncher] ?: false }
-
     val budget: Flow<RouteBudget> = saved.map { budgetOf(it) }
 
-    suspend fun setInLauncher(on: Boolean) {
-        store.edit { it[InLauncher] = on }
-    }
+    val recent: Flow<List<Place>> = saved.map { decodePlaces(it[Recent]) }
 
     /** Counts one route and returns the new budget, or null without counting when none are left. */
     suspend fun takeRoute(): RouteBudget? {
@@ -71,6 +67,10 @@ class NavigationSettings(private val store: DataStore<Preferences>, private val 
 
     suspend fun currentBudget(): RouteBudget = budget.first()
 
+    suspend fun addRecent(place: Place) {
+        store.edit { it[Recent] = encodePlaces(decodePlaces(it[Recent]).withRecent(place)) }
+    }
+
     private fun budgetOf(prefs: Preferences): RouteBudget {
         val month = billingMonth(clock())
         val stored = prefs[Month]?.let { RouteBudget(it, prefs[Used] ?: 0) } ?: RouteBudget(month)
@@ -78,8 +78,8 @@ class NavigationSettings(private val store: DataStore<Preferences>, private val 
     }
 
     private companion object {
-        val InLauncher = booleanPreferencesKey("navigation_in_launcher")
         val Month = stringPreferencesKey("navigation_routes_month")
         val Used = intPreferencesKey("navigation_routes_used")
+        val Recent = stringPreferencesKey("navigation_recent_places")
     }
 }

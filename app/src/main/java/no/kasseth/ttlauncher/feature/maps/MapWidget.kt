@@ -58,7 +58,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.libraries.navigation.NavigationView
 import no.kasseth.ttlauncher.app.LauncherApplication
-import no.kasseth.ttlauncher.feature.home.LauncherButton
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.MapsInitializer
@@ -279,11 +278,7 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState) {
             // Above Google's logo and copyright line, which must stay visible.
             Arrival(turn, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 40.dp))
         }
-        LauncherButton(
-            stringResource(R.string.navigation_end),
-            guidance::stop,
-            Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 12.dp),
-        )
+        // The route is ended from the dock's Navigation button, which reads End route meanwhile.
     }
 }
 

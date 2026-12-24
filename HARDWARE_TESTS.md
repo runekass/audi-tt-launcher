@@ -144,22 +144,25 @@ offers only **Preview**.
 | The small window can be moved off the dock buttons | |
 
 ### 6a. Guidance in the map widget (Navigation SDK)
-Works on the emulator with the SDK's simulated drive (2026-12-24). Needs the key to allow the Navigation
+Works on the emulator with the SDK's simulated drive (2026-12-24), including searching and ending a route
+from the dock. Needs the key to allow the Navigation
 SDK. Accept Google's terms yourself, parked: it says Google collects the GPS position and the route.
 
 | Check | Result |
 |---|---|
 | The map still shows, dark and with traffic, after installing this version (it now runs on the Navigation SDK) | |
-| Settings > Navigation > **Directions in the launcher** asks "I am parked", then shows Google's terms | |
+| The dock's **Navigation** opens the Navigation screen; **Read** beside the terms line asks "I am parked", then shows Google's terms | |
+| **Search for a place** asks "I am parked"; a place name and a street address both give results, with the keyboard gone after searching | |
+| **Go** on a result starts guidance and the place shows under Recent places next time | |
 | A destination button starts guidance in the Live map widget: route line, turn arrow, distance, instruction | |
 | The instruction is in Norwegian (it follows the unit's language) | |
 | "Arrive" with the time and distance shows at the bottom left, and Google's logo stays visible | |
 | Voice guidance is heard, and how it mixes with the radio (note if it is too loud or cut off) | |
-| A wrong turn gives a new route without a new count in Settings > Navigation | |
-| **End route** is easy to hit and brings the ordinary map back | |
-| Arriving ends the route by itself | |
-| Settings > Navigation counts one route per destination tapped | |
-| With **Directions in Google Maps** chosen, destination buttons open Google Maps as before | |
+| A wrong turn gives a new route without a new count on the Navigation screen | |
+| While guiding, the dock button reads **End route**; it asks once, and ending brings the ordinary map back | |
+| Arriving ends the route by itself, and the dock button reads Navigation again | |
+| The Navigation screen counts one route per route started | |
+| **Navigation apps** lists Google Maps and Waze as the dock button did before | |
 | The unit has 2 GB of memory or more (Android settings > About), which the SDK needs | |
 | The app is not slow to start with the bigger APK (128 MB) | |
 

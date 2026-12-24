@@ -61,6 +61,7 @@ private val GoogleMapsApp = AppShortcutConfig(GOOGLE_MAPS, "com.google.android.m
  * [onEdit] (a long press on the page) and [onProfile] are null when saved data cannot be used. [onPhone] is
  * null until calls are implemented, and its button is then dimmed.
  * [banner] is shown over the top of the page, so the page does not move under the user's finger.
+ * While [routeActive], the dock's Navigation button reads End route.
  */
 @Composable
 fun HomeScreen(
@@ -81,6 +82,7 @@ fun HomeScreen(
     onEdit: (() -> Unit)?,
     notice: String? = null,
     banner: (@Composable () -> Unit)? = null,
+    routeActive: Boolean = false,
 ) {
     Column(
         modifier = Modifier.safeDrawingPadding().padding(vertical = 8.dp),
@@ -105,7 +107,7 @@ fun HomeScreen(
             }
             if (banner != null) Box(Modifier.padding(horizontal = ScreenMargin)) { banner() }
         }
-        Dock(onApps, onNavigation, onMedia, onPhone, onSettings)
+        Dock(onApps, onNavigation, onMedia, onPhone, onSettings, routeActive)
     }
 }
 
@@ -120,10 +122,11 @@ private fun Dock(
     onMedia: () -> Unit,
     onPhone: (() -> Unit)?,
     onSettings: () -> Unit,
+    routeActive: Boolean,
 ) {
     val labels = listOf(
         stringResource(R.string.dock_apps),
-        stringResource(R.string.dock_navigation),
+        stringResource(if (routeActive) R.string.navigation_end else R.string.dock_navigation),
         stringResource(R.string.dock_media),
         stringResource(R.string.dock_phone),
         stringResource(R.string.dock_settings),
@@ -134,7 +137,13 @@ private fun Dock(
         Bar(Modifier.fillMaxWidth(), height = DockHeight) {
             BarLabelButton(R.drawable.ic_apps, labels[0], onApps, Modifier.weight(1f), stacked = stacked)
             BarDivider()
-            BarLabelButton(R.drawable.ic_navigation, labels[1], onNavigation, Modifier.weight(1f), stacked = stacked)
+            BarLabelButton(
+                if (routeActive) R.drawable.ic_close else R.drawable.ic_navigation,
+                labels[1],
+                onNavigation,
+                Modifier.weight(1f),
+                stacked = stacked,
+            )
             BarDivider()
             BarLabelButton(R.drawable.ic_media, labels[2], onMedia, Modifier.weight(1f), stacked = stacked)
             BarDivider()

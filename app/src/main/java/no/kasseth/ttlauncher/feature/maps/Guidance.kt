@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import no.kasseth.ttlauncher.core.model.DestinationConfig
+
+/** Search results asked of Android's address lookup at a time. */
+private const val MaxResults = 6
 
 sealed interface GuidanceState {
     data object Idle : GuidanceState
@@ -29,9 +31,9 @@ sealed interface GuidanceState {
     data class Guiding(val name: String) : GuidanceState
 }
 
-/** Why a route was not started in the launcher; directions then go to the Google Maps app. */
+/** Why a route was not started in the launcher. */
 enum class GuidanceProblem {
-    /** Google's terms for navigation have not been accepted, in Settings > Navigation. */
+    /** Google's terms for navigation have not been accepted, on the Navigation screen. */
     TERMS,
 
     /** The month's free routes are used up. */
@@ -45,6 +47,9 @@ enum class GuidanceProblem {
 
     /** The Navigation SDK could not start, such as when the key is not allowed. */
     UNAVAILABLE,
+
+    /** The route was ended while Google was still finding it. */
+    CANCELLED,
 }
 
 /**
@@ -83,13 +88,13 @@ class Guidance(
     }
 
     /**
-     * Starts guidance to [destination]. Returns null once it runs, or why it did not, in which case
-     * nothing is left running. Call on the main thread.
+     * Starts guidance to [destination], and keeps it first among the recent places. Returns null once it
+     * runs, or why it did not, in which case nothing is left running. Call on the main thread.
      */
-    suspend fun start(activity: Activity, destination: DestinationConfig): GuidanceProblem? {
+    suspend fun start(activity: Activity, destination: Place): GuidanceProblem? {
         if (!termsAccepted()) return GuidanceProblem.TERMS
         stop()
-        val position = positionOf(destination.address) ?: return GuidanceProblem.NOT_FOUND
+        val position = destination.position() ?: positionOf(destination.address) ?: return GuidanceProblem.NOT_FOUND
         settings.takeRoute() ?: return GuidanceProblem.BUDGET
         current.value = GuidanceState.Routing(destination.name)
         val nav = navigator ?: navigatorFor(activity)?.also {
@@ -107,6 +112,7 @@ class Guidance(
         val status = suspendCancellableCoroutine { done ->
             nav.setDestination(waypoint) { description -> done.resume(description.routeStatus) }
         }
+        if (current.value !is GuidanceState.Routing) return GuidanceProblem.CANCELLED
         if (status != Navigator.RouteStatus.OK) {
             nav.clearDestinations()
             current.value = GuidanceState.Idle
@@ -125,7 +131,22 @@ class Guidance(
         )
         if (simulate) nav.simulator.simulateLocationsAlongExistingRoute()
         current.value = GuidanceState.Guiding(destination.name)
+        try {
+            settings.addRecent(destination.copy(lat = position.latitude, lon = position.longitude))
+        } catch (_: IOException) {
+            // The route runs; it is only missing from the recent places.
+        }
         return null
+    }
+
+    /**
+     * Places matching [query], best first, from Android's address lookup; free, and needs no key. Null when
+     * the lookup cannot be reached, such as without a network.
+     */
+    suspend fun search(query: String): List<Place>? {
+        if (!Geocoder.isPresent()) return null
+        val found = withContext(Dispatchers.IO) { lookUp(Geocoder(app), query, MaxResults) } ?: return null
+        return found.map { it.toPlace(query) }.distinctBy { it.address }
     }
 
     fun stop() {
@@ -158,18 +179,20 @@ class Guidance(
     private suspend fun positionOf(address: String): LatLng? {
         positions[address]?.let { return it }
         if (!Geocoder.isPresent()) return null
-        val found = withContext(Dispatchers.IO) { lookUp(Geocoder(app), address) } ?: return null
+        val found = withContext(Dispatchers.IO) { lookUp(Geocoder(app), address, 1) }?.firstOrNull() ?: return null
         return LatLng(found.latitude, found.longitude).also { positions[address] = it }
     }
 
-    private suspend fun lookUp(geocoder: Geocoder, address: String): Address? =
+    private fun Place.position(): LatLng? = if (lat != null && lon != null) LatLng(lat, lon) else null
+
+    private suspend fun lookUp(geocoder: Geocoder, query: String, max: Int): List<Address>? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             suspendCancellableCoroutine { done ->
                 geocoder.getFromLocationName(
-                    address,
-                    1,
+                    query,
+                    max,
                     object : Geocoder.GeocodeListener {
-                        override fun onGeocode(addresses: MutableList<Address>) = done.resume(addresses.firstOrNull())
+                        override fun onGeocode(addresses: MutableList<Address>) = done.resume(addresses.toList())
 
                         override fun onError(errorMessage: String?) = done.resume(null)
                     },
@@ -178,13 +201,21 @@ class Guidance(
         } else {
             try {
                 @Suppress("DEPRECATION")
-                geocoder.getFromLocationName(address, 1)?.firstOrNull()
+                geocoder.getFromLocationName(query, max)
             } catch (_: IOException) {
                 null
             } catch (_: IllegalArgumentException) {
                 null
             }
         }
+
+    /** The first line names the place; the rest of the address says where it is. */
+    private fun Address.toPlace(query: String): Place {
+        val lines = (0..maxAddressLineIndex).mapNotNull { getAddressLine(it) }.flatMap { it.split(", ") }
+        val name = featureName?.takeIf { it.isNotBlank() && it.any(Char::isLetter) } ?: lines.firstOrNull() ?: query
+        val address = lines.joinToString(", ").ifBlank { query }
+        return Place(name, address, latitude, longitude)
+    }
 
     private companion object {
         /** Shown in Google's terms dialog. */
