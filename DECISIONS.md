@@ -530,3 +530,27 @@ it is up to date, and for the car's speed always to show.
 - The car's speed (GPS) shows under the sign whenever the GPS trusts it, not only when over the limit.
 - Checked on the emulator: on E6 at Mastemyr, 80 with the tick; off the road, 80 held with the amber
   icon.
+
+## 2026-12-24: navigation inside the map widget with Google's Navigation SDK is possible
+This replaces the 2026-12-22 note that the Navigation SDK needs a contract with Google. Rune has turned
+it on for his Google Cloud project and has a key (2026-12-24).
+- Pay-as-you-go with billing on. The SKU is "Navigation Request": 1,000 destinations a month are free.
+  Each destination of a new route counts; reroutes for traffic, closed roads or a wrong turn, and
+  starting guidance, do not.
+  (developers.google.com/maps/documentation/navigation/android-sdk/usage-and-billing)
+- Rune asked for usage monitoring: notify when the free amount is near and stop at it. The app counts
+  its own route requests per month on the unit, warns near the limit and at 1,000 stops and hands
+  destinations to the Google Maps app as before. As a backstop, Rune sets a daily quota of 32 in the
+  Cloud console (Google's advice for a monthly free cap: divide by 31), so requests over it fail and
+  cost nothing, and a budget alert.
+- Terms: with a Norwegian billing address the EEA terms apply (cloud.google.com/terms/maps-platform/eea
+  and .../eea/maps-service-terms, read 2026-12-24). They have no ban on apps embedded in a vehicle; the
+  non-EEA terms do (3.2.3(f)). The Safety Requirements apply (cloud.google.com/terms/maps-platform/
+  eea-safety-requirements): no extraneous information that draws the driver's attention, complex input
+  locked out or simplified while moving, a clear sign when GPS accuracy drops, nothing stale shown as
+  live, and the active route clearly told apart. Google's attribution must not be hidden, and Google
+  content must not be read aloud by another text-to-speech engine. Our reading, not legal advice.
+- The Navigation SDK replaces the Maps SDK in the app: the two cannot be used together, so the map
+  widget moves over to it. It needs Google Play services, 2 GB of memory or more and targetSdk 36 or
+  higher (the app has 37).
+- The route is the launcher's own: a route started in the Google Maps app still cannot be shown.
