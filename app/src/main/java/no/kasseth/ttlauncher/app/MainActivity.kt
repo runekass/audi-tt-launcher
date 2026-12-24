@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
                     homePresses = homePressFlow,
                     onOpenApp = ::openApp,
                     onNavigate = ::navigate,
+                    onContinueInMaps = ::continueInMaps,
                     onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
                     onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
                 )
@@ -163,6 +165,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Hands the running route to the Google Maps app, which finds its own route there, and ends the
+     * launcher's, so the two do not both speak. Without Google Maps the route goes on in the launcher.
+     */
+    private fun continueInMaps() {
+        val guidance = launcher.guidance
+        val place = guidance.destination ?: return
+        val directions = Intent(Intent.ACTION_VIEW, navigationUri(place).toUri())
+            .setPackage(GOOGLE_MAPS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(directions)
+        } catch (_: ActivityNotFoundException) {
+            toast(getString(R.string.navigation_maps_missing))
+            return
+        }
+        guidance.stop()
     }
 
     private fun fallbackText(problem: GuidanceProblem) = when (problem) {

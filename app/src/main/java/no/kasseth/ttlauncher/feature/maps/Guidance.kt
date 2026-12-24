@@ -79,6 +79,10 @@ class Guidance(
     }
 
     private var navigator: Navigator? = null
+
+    /** Where the running route goes, with its position; null when no route runs. */
+    var destination: Place? = null
+        private set
     private val positions = mutableMapOf<String, LatLng>()
     private val arrival = Navigator.ArrivalListener { stop() }
 
@@ -133,9 +137,11 @@ class Guidance(
                 .build(),
         )
         if (simulate) nav.simulator.simulateLocationsAlongExistingRoute()
+        val found = destination.copy(lat = position.latitude, lon = position.longitude)
+        this.destination = found
         current.value = GuidanceState.Guiding(destination.name)
         try {
-            settings.addRecent(destination.copy(lat = position.latitude, lon = position.longitude))
+            settings.addRecent(found)
         } catch (_: IOException) {
             // The route runs; it is only missing from the recent places.
         }
@@ -183,6 +189,7 @@ class Guidance(
         }
         current.value = GuidanceState.Idle
         turn.value = null
+        destination = null
     }
 
     private suspend fun navigatorFor(activity: Activity): Navigator? {

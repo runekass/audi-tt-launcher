@@ -161,6 +161,7 @@ SDK. Accept Google's terms yourself, parked: it says Google collects the GPS pos
 | A wrong turn gives a new route without a new count on the Navigation screen | |
 | The round speaker button on the map mutes Google's voice at once, and **Spoken directions** on the Navigation screen shows the same; the next route stays muted | |
 | The full-screen button puts the map over the whole screen above the dock and back, during a route too; Back and Home also put it back | |
+| During a route, the top map button opens Google Maps already navigating to the same place; only Google Maps speaks, and Home shows the ordinary map with the dock reading Navigation | |
 | While guiding, the dock button reads **End route**; it asks once, and ending brings the ordinary map back | |
 | Arriving ends the route by itself, and the dock button reads Navigation again | |
 | The Navigation screen counts one route per route started | |

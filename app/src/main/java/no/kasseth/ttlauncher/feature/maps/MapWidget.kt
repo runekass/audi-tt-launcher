@@ -88,10 +88,15 @@ const val STALE_AFTER_MILLIS = 10_000L
 private const val FollowZoom = 15f
 
 /**
- * The map's own buttons on the home screen: [fullscreen] is whether it fills the screen above the dock.
- * Null in the editor, where the map has no buttons.
+ * The map's own buttons on the home screen: [fullscreen] is whether it fills the screen above the dock;
+ * [onContinueInMaps] hands the running route to the Google Maps app. Null in the editor, where the map
+ * has no buttons.
  */
-class MapControls(val fullscreen: Boolean, val onToggleFullscreen: () -> Unit)
+class MapControls(
+    val fullscreen: Boolean,
+    val onToggleFullscreen: () -> Unit,
+    val onContinueInMaps: () -> Unit,
+)
 
 val LocalMapControls = compositionLocalOf<MapControls?> { null }
 
@@ -238,13 +243,21 @@ private fun LiveMap() {
 
 /**
  * Round buttons at the bottom right, clear of Google's logo, its copyright line and its compass: full
- * screen and back, and while guiding, the voice on and off. Big enough to hit while driving.
+ * screen and back, and while guiding, the voice on and off and the route on in Google Maps. Big enough to
+ * hit while driving.
  */
 @Composable
-private fun MapButtons(guidance: Guidance?, modifier: Modifier) {
+private fun MapButtons(guidance: Guidance?, modifier: Modifier, guiding: Boolean = false) {
     val controls = LocalMapControls.current
     val scope = rememberCoroutineScope()
     Column(modifier.padding(end = 12.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (guiding && controls != null) {
+            MapButton(
+                R.drawable.ic_open_in_new,
+                stringResource(R.string.navigation_continue_in_maps),
+                onClick = controls.onContinueInMaps,
+            )
+        }
         if (guidance != null) {
             val voice by guidance.voice.collectAsStateWithLifecycle(true)
             MapButton(
@@ -346,7 +359,7 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState) {
             Arrival(turn, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 40.dp))
         }
         // The route is ended from the dock's Navigation button, which reads End route meanwhile.
-        MapButtons(guidance, Modifier.align(Alignment.BottomEnd))
+        MapButtons(guidance, Modifier.align(Alignment.BottomEnd), guiding = state is GuidanceState.Guiding)
     }
 }
 

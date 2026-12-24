@@ -606,3 +606,16 @@ it on for his Google Cloud project and has a key (2026-12-24).
   Maps, as there is no page around it. Google's map view is made anew when it moves; the route goes on,
   and the map takes a few seconds to follow the car again.
 - The speed sign is on the page, so it is hidden while the map fills the screen.
+
+## 2026-12-24: Handing a route to the Google Maps app
+
+- Rune asked for a map button that continues the route in Google Maps. It shows above the speaker button
+  once the route runs (not while Google is still finding it).
+- It opens Google Maps' own driving navigation (`google.navigation:q=lat,lon`) to the place's position,
+  so Maps does not look the address up again, and then ends the launcher's route. Both running would mean
+  two voices and two routes. Google Maps finds its own route; that costs nothing against the launcher's
+  count, and the route already counted is not given back.
+- There is no way back with the route: the launcher cannot read what Google Maps is doing (see the
+  Navigation Connect API item in TASKS). Home shows the ordinary map; starting the route again in the
+  launcher counts as a new route.
+- Without Google Maps installed, a message says so and the route goes on in the launcher.

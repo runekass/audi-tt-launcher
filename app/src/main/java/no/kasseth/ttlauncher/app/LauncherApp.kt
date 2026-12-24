@@ -84,6 +84,7 @@ fun LauncherApp(
     homePresses: Flow<Unit>,
     onOpenApp: (InstalledApp?, AppShortcutConfig) -> Unit,
     onNavigate: (Place) -> Unit,
+    onContinueInMaps: () -> Unit,
     onOpenSettings: () -> Unit,
     onChooseHomeApp: () -> Unit,
 ) {
@@ -386,7 +387,14 @@ fun LauncherApp(
                 // Also for the profile page while no profile is loaded.
                 loadFailed || destination == Destination.HOME || destination == Destination.PROFILE -> {
                     val offer by profileViewModel.offer.collectAsStateWithLifecycle()
-                    val mapControls = MapControls(mapFullscreen) { mapFullscreen = !mapFullscreen }
+                    val mapControls = MapControls(
+        fullscreen = mapFullscreen,
+        onToggleFullscreen = { mapFullscreen = !mapFullscreen },
+        onContinueInMaps = {
+            mapFullscreen = false
+            onContinueInMaps()
+        },
+    )
                     CompositionLocalProvider(LocalRadio provides radio, LocalMapControls provides mapControls) {
                     HomeScreen(
                         profileName = activeProfile?.name.orEmpty(),

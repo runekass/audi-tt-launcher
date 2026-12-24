@@ -73,6 +73,8 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
   Navigation and the End route button on the map are gone
 - [x] Map buttons: mute Google's voice (kept for the next route, also on the Navigation screen) and full
   screen above the dock and back (Rune, 2026-12-24)
+- [x] Map button during a route: continue in the Google Maps app, which ends the launcher's route (Rune,
+  2026-12-24)
 - [ ] Maybe: the destination buttons on the pages also listed on the Navigation screen
 - [ ] Maybe: the speed sign over the map while it is on the full screen
 - [ ] Maybe later: Navigation Connect API, so the Google Maps app's own route and arrival time show in

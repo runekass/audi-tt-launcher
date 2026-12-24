@@ -43,6 +43,14 @@ private fun encode(text: String) = URLEncoder.encode(text.trim(), "UTF-8").repla
 /** Starts driving directions in Google Maps. */
 fun navigationUri(address: String) = "google.navigation:q=${encode(address)}&mode=d"
 
+/** Driving directions in Google Maps to the place itself, so it does not look the address up again. */
+fun navigationUri(place: Place): String =
+    if (place.lat != null && place.lon != null) {
+        "google.navigation:q=${place.lat},${place.lon}&mode=d"
+    } else {
+        navigationUri(place.address)
+    }
+
 /** Shows the place in any map app, for when Google Maps is missing. */
 fun searchUri(address: String) = "geo:0,0?q=${encode(address)}"
 

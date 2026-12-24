@@ -12,6 +12,12 @@ class DestinationTest {
     }
 
     @Test
+    fun `a route handed to Google Maps goes to the place itself when its position is known`() {
+        assertEquals("google.navigation:q=59.9633,10.6681&mode=d", navigationUri(Place("Holmenkollen", "Oslo", 59.9633, 10.6681)))
+        assertEquals("google.navigation:q=Storgata%201&mode=d", navigationUri(Place("Home", "Storgata 1")))
+    }
+
+    @Test
     fun `the address is the name when none is given`() {
         assertEquals(DestinationConfig("Storgata 1", "Storgata 1"), destinationOf("  ", " Storgata 1 "))
         assertEquals(DestinationConfig("Home", "Storgata 1"), destinationOf(" Home", "Storgata 1"))

@@ -63,6 +63,8 @@
     <string name="navigation_voice_on">On</string>
     <string name="navigation_voice_off">Off</string>
     <string name="navigation_mute">Mute spoken directions</string>
+    <string name="navigation_continue_in_maps">Continue the route in Google Maps</string>
+    <string name="navigation_maps_missing">Google Maps is not installed. The route goes on here.</string>
     <string name="navigation_unmute">Turn spoken directions on</string>
     <string name="map_fullscreen">Map on the whole screen</string>
     <string name="map_fullscreen_exit">Map back on the page</string>
