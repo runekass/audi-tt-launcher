@@ -2,6 +2,7 @@ package no.kasseth.ttlauncher.feature.maps
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -52,6 +53,13 @@ class NavigationSettings(private val store: DataStore<Preferences>, private val 
 
     val recent: Flow<List<Place>> = saved.map { decodePlaces(it[Recent]) }
 
+    /** Whether Google's voice reads the directions; on until turned off, and kept for the next route. */
+    val voice: Flow<Boolean> = saved.map { it[Voice] ?: true }
+
+    suspend fun setVoice(on: Boolean) {
+        store.edit { it[Voice] = on }
+    }
+
     /** Counts one route and returns the new budget, or null without counting when none are left. */
     suspend fun takeRoute(): RouteBudget? {
         var taken: RouteBudget? = null
@@ -81,5 +89,6 @@ class NavigationSettings(private val store: DataStore<Preferences>, private val 
         val Month = stringPreferencesKey("navigation_routes_month")
         val Used = intPreferencesKey("navigation_routes_used")
         val Recent = stringPreferencesKey("navigation_recent_places")
+        val Voice = booleanPreferencesKey("navigation_voice")
     }
 }

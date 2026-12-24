@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +39,9 @@ import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
+import no.kasseth.ttlauncher.feature.maps.MapWidget
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
+import no.kasseth.ttlauncher.ui.theme.Tile
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
 import no.kasseth.ttlauncher.feature.widgets.formatTime
 import no.kasseth.ttlauncher.ui.theme.Bar
@@ -61,7 +64,8 @@ private val GoogleMapsApp = AppShortcutConfig(GOOGLE_MAPS, "com.google.android.m
  * [onEdit] (a long press on the page) and [onProfile] are null when saved data cannot be used. [onPhone] is
  * null until calls are implemented, and its button is then dimmed.
  * [banner] is shown over the top of the page, so the page does not move under the user's finger.
- * While [routeActive], the dock's Navigation button reads End route.
+ * While [routeActive], the dock's Navigation button reads End route. With [mapFullscreen] the map fills
+ * the screen above the dock instead of the pages; Back puts it back with [onExitMapFullscreen].
  */
 @Composable
 fun HomeScreen(
@@ -83,11 +87,20 @@ fun HomeScreen(
     notice: String? = null,
     banner: (@Composable () -> Unit)? = null,
     routeActive: Boolean = false,
+    mapFullscreen: Boolean = false,
+    onExitMapFullscreen: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier.safeDrawingPadding().padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (mapFullscreen) {
+            BackHandler(onBack = onExitMapFullscreen)
+            // The dock stays, so End route is still one tap away.
+            Tile(Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenMargin)) { MapWidget() }
+            Dock(onApps, onNavigation, onMedia, onPhone, onSettings, routeActive)
+            return@Column
+        }
         StatusBar(profileName, pages, pagerState.currentPage, notice, now, onHome, onProfile)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(

@@ -59,6 +59,13 @@
     <string name="navigation_keep_route">Keep going</string>
     <string name="navigation_search_field">Place or address</string>
     <string name="navigation_search_button">Search</string>
+    <string name="navigation_voice">Spoken directions</string>
+    <string name="navigation_voice_on">On</string>
+    <string name="navigation_voice_off">Off</string>
+    <string name="navigation_mute">Mute spoken directions</string>
+    <string name="navigation_unmute">Turn spoken directions on</string>
+    <string name="map_fullscreen">Map on the whole screen</string>
+    <string name="map_fullscreen_exit">Map back on the page</string>
     <string name="navigation_searching">Searching…</string>
     <string name="navigation_search_none">Nothing found. Try another name or a street address.</string>
     <string name="navigation_search_failed">The search could not be reached. Check the network.</string>

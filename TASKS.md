@@ -71,7 +71,10 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [x] The dock's Navigation button opens a Navigation screen: search for a place (parked), recent places,
   Navigation apps and the route count; while guiding it reads End route (Rune, 2026-12-24). Settings >
   Navigation and the End route button on the map are gone
+- [x] Map buttons: mute Google's voice (kept for the next route, also on the Navigation screen) and full
+  screen above the dock and back (Rune, 2026-12-24)
 - [ ] Maybe: the destination buttons on the pages also listed on the Navigation screen
+- [ ] Maybe: the speed sign over the map while it is on the full screen
 - [ ] Maybe later: Navigation Connect API, so the Google Maps app's own route and arrival time show in
   the widget. Needs a server, OAuth and Google's review (2026-12-24)
 - [ ] Maybe later: only the arm64 native code in the APK, once the XTRONS's processor type is known

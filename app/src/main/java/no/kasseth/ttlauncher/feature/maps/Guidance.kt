@@ -6,6 +6,7 @@ import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.libraries.navigation.AudioGuidanceSettings
 import com.google.android.libraries.navigation.NavigationApi
 import com.google.android.libraries.navigation.NavigationUpdatesOptions
 import com.google.android.libraries.navigation.Navigator
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
@@ -118,6 +120,7 @@ class Guidance(
             current.value = GuidanceState.Idle
             return if (status == Navigator.RouteStatus.QUOTA_CHECK_FAILED) GuidanceProblem.BUDGET else GuidanceProblem.NO_ROUTE
         }
+        applyVoice(nav, settings.voice.first())
         nav.startGuidance()
         // The launcher draws the next turn itself, from these updates, in its own style.
         nav.registerServiceForNavUpdates(
@@ -147,6 +150,28 @@ class Guidance(
         if (!Geocoder.isPresent()) return null
         val found = withContext(Dispatchers.IO) { lookUp(Geocoder(app), query, MaxResults) } ?: return null
         return found.map { it.toPlace(query) }.distinctBy { it.address }
+    }
+
+    /** Whether Google's voice reads the directions. */
+    val voice: kotlinx.coroutines.flow.Flow<Boolean> get() = settings.voice
+
+    /** Turns Google's spoken directions on or off, for this route and the next ones. Call on the main thread. */
+    suspend fun setVoice(on: Boolean) {
+        navigator?.let { applyVoice(it, on) }
+        try {
+            settings.setVoice(on)
+        } catch (_: IOException) {
+            // This route still follows the choice; the next one may not.
+        }
+    }
+
+    private fun applyVoice(nav: Navigator, on: Boolean) {
+        val mode = if (on) {
+            AudioGuidanceSettings.GuidanceMode.VOICE_ALERTS_AND_GUIDANCE
+        } else {
+            AudioGuidanceSettings.GuidanceMode.SILENT
+        }
+        nav.setAudioGuidanceSettings(AudioGuidanceSettings.builder().setGuidanceMode(mode).build())
     }
 
     fun stop() {

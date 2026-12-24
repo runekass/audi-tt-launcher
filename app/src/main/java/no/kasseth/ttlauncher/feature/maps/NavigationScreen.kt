@@ -60,6 +60,8 @@ fun NavigationScreen(
     recent: List<Place>,
     budget: RouteBudget?,
     termsAccepted: Boolean,
+    voice: Boolean,
+    onVoice: (Boolean) -> Unit,
     onGo: (Place) -> Unit,
     onEnd: () -> Unit,
     onSearch: () -> Unit,
@@ -108,6 +110,15 @@ fun NavigationScreen(
                 ListRow(Modifier.fillMaxWidth().clickable(onClick = onApps)) {
                     RowIcon(R.drawable.ic_apps)
                     RowText(stringResource(R.string.navigation_apps), Modifier.weight(1f))
+                }
+            }
+            item {
+                // The same as the voice button on the map while a route runs.
+                ListRow(Modifier.fillMaxWidth()) {
+                    RowIcon(if (voice) R.drawable.ic_volume_on else R.drawable.ic_volume_off)
+                    RowText(stringResource(R.string.navigation_voice), Modifier.weight(1f))
+                    BarTextButton(stringResource(R.string.navigation_voice_on), { onVoice(true) }, chosen = voice)
+                    BarTextButton(stringResource(R.string.navigation_voice_off), { onVoice(false) }, chosen = !voice)
                 }
             }
             item {
@@ -260,6 +271,8 @@ private fun NavigationScreenPreview() {
             ),
             budget = RouteBudget("2026-12", used = 12),
             termsAccepted = false,
+            voice = true,
+            onVoice = {},
             onGo = {},
             onEnd = {},
             onSearch = {},
@@ -279,6 +292,8 @@ private fun NavigationScreenEmptyPreview() {
             recent = emptyList(),
             budget = RouteBudget("2026-12", used = 950),
             termsAccepted = true,
+            voice = false,
+            onVoice = {},
             onGo = {},
             onEnd = {},
             onSearch = {},

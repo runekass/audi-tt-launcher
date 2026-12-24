@@ -59,6 +59,8 @@ import no.kasseth.ttlauncher.feature.radio.RadioHandle
 import no.kasseth.ttlauncher.feature.radio.RadioScreen
 import no.kasseth.ttlauncher.feature.speed.SpeedWarningScreen
 import no.kasseth.ttlauncher.feature.maps.GuidanceState
+import no.kasseth.ttlauncher.feature.maps.LocalMapControls
+import no.kasseth.ttlauncher.feature.maps.MapControls
 import no.kasseth.ttlauncher.feature.maps.NavigationScreen
 import no.kasseth.ttlauncher.feature.maps.Place
 import no.kasseth.ttlauncher.feature.maps.PlaceSearchScreen
@@ -132,6 +134,8 @@ fun LauncherApp(
             var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
             // The tab the Apps screen opens on: the dock's Navigation opens it on navigation apps.
             var appsHub by rememberSaveable { mutableStateOf<AppHub?>(null) }
+            // The map on the whole screen above the dock, from the map's own button.
+            var mapFullscreen by rememberSaveable { mutableStateOf(false) }
             // Each profile starts on its first page.
             val pagerState = key(session.activeId) { rememberPagerState { pages.orEmpty().size } }
             val scope = rememberCoroutineScope()
@@ -140,6 +144,7 @@ fun LauncherApp(
             LaunchedEffect(homePresses, pagerState) {
                 homePresses.collect {
                     goHome()
+                    mapFullscreen = false
                     viewModel.discardEditing()
                     pagerState.scrollToPage(0)
                 }
@@ -260,6 +265,7 @@ fun LauncherApp(
                     val navigation = launcher.navigationSettings
                     val recent by navigation.recent.collectAsStateWithLifecycle(emptyList())
                     val budget by navigation.budget.collectAsStateWithLifecycle(null)
+                    val voice by navigation.voice.collectAsStateWithLifecycle(true)
                     val go = { place: Place ->
                         onNavigate(place)
                         goHome()
@@ -269,6 +275,8 @@ fun LauncherApp(
                         recent = recent,
                         budget = budget,
                         termsAccepted = termsAccepted,
+                        voice = voice,
+                        onVoice = { on -> scope.launch { guidance.setVoice(on) } },
                         onGo = go,
                         onEnd = guidance::stop,
                         onSearch = {
@@ -378,7 +386,8 @@ fun LauncherApp(
                 // Also for the profile page while no profile is loaded.
                 loadFailed || destination == Destination.HOME || destination == Destination.PROFILE -> {
                     val offer by profileViewModel.offer.collectAsStateWithLifecycle()
-                    CompositionLocalProvider(LocalRadio provides radio) {
+                    val mapControls = MapControls(mapFullscreen) { mapFullscreen = !mapFullscreen }
+                    CompositionLocalProvider(LocalRadio provides radio, LocalMapControls provides mapControls) {
                     HomeScreen(
                         profileName = activeProfile?.name.orEmpty(),
                         pages = pages,
@@ -397,6 +406,8 @@ fun LauncherApp(
                             destination = if (routeName != null) Destination.CONFIRM_END_ROUTE else Destination.NAVIGATION
                         },
                         routeActive = routeName != null,
+                        mapFullscreen = mapFullscreen && !loadFailed,
+                        onExitMapFullscreen = { mapFullscreen = false },
                         onMedia = { destination = Destination.RADIO },
                         // Calls come with Bluetooth, in Milestone 5.
                         onPhone = null,

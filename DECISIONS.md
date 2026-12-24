@@ -592,3 +592,17 @@ it on for his Google Cloud project and has a key (2026-12-24).
   to ...?" Keep going / End route), as a slip would cost a new route. The End route button on the map is
   gone, which also leaves more of the map clear.
 - Ending a route while Google is still finding it ends quietly, without the "No route" message.
+
+## 2026-12-24: Map buttons for the voice and the full screen
+
+- Rune asked for a mute button on the map and a full-screen button. Both are round, dark, 64 dp, at the
+  bottom right of the map: clear of Google's logo and copyright line (bottom left and bottom) and its
+  compass (top right).
+- The speaker button shows only during a route. It switches Google's voice between silent and full
+  guidance (`AudioGuidanceSettings`), at once. The choice is one setting, kept for the next routes, and
+  the Navigation screen's **Spoken directions** On / Off is the same setting. Red when muted.
+- Full screen puts the map over the pages and the status bar, but keeps the dock, so End route stays one
+  tap away. Its button, Back and Home put the map back. The full-screen map is not a button for Google
+  Maps, as there is no page around it. Google's map view is made anew when it moves; the route goes on,
+  and the map takes a few seconds to follow the car again.
+- The speed sign is on the page, so it is hidden while the map fills the screen.

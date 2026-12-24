@@ -22,6 +22,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.annotation.DrawableRes
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +86,16 @@ import no.kasseth.ttlauncher.R
 const val UNCERTAIN_METERS = 50f
 const val STALE_AFTER_MILLIS = 10_000L
 private const val FollowZoom = 15f
+
+/**
+ * The map's own buttons on the home screen: [fullscreen] is whether it fills the screen above the dock.
+ * Null in the editor, where the map has no buttons.
+ */
+class MapControls(val fullscreen: Boolean, val onToggleFullscreen: () -> Unit)
+
+val LocalMapControls = compositionLocalOf<MapControls?> { null }
+
+private val MapButtonSize = 64.dp
 
 /** Norway, until a position is known. */
 private val Overview = CameraPosition.fromLatLngZoom(LatLng(64.5, 12.0), 4f)
@@ -213,13 +232,61 @@ private fun LiveMap() {
                 notes.forEach { MapNote(it) }
             }
         }
+        MapButtons(guidance = null, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+/**
+ * Round buttons at the bottom right, clear of Google's logo, its copyright line and its compass: full
+ * screen and back, and while guiding, the voice on and off. Big enough to hit while driving.
+ */
+@Composable
+private fun MapButtons(guidance: Guidance?, modifier: Modifier) {
+    val controls = LocalMapControls.current
+    val scope = rememberCoroutineScope()
+    Column(modifier.padding(end = 12.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (guidance != null) {
+            val voice by guidance.voice.collectAsStateWithLifecycle(true)
+            MapButton(
+                if (voice) R.drawable.ic_volume_on else R.drawable.ic_volume_off,
+                stringResource(if (voice) R.string.navigation_mute else R.string.navigation_unmute),
+                highlighted = !voice,
+            ) { scope.launch { guidance.setVoice(!voice) } }
+        }
+        if (controls != null) {
+            MapButton(
+                if (controls.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                stringResource(if (controls.fullscreen) R.string.map_fullscreen_exit else R.string.map_fullscreen),
+                onClick = controls.onToggleFullscreen,
+            )
+        }
+    }
+}
+
+/** Dark and round, so it reads on both the light and the dark map; [highlighted] is for a muted voice. */
+@Composable
+private fun MapButton(@DrawableRes icon: Int, description: String, highlighted: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(MapButtonSize)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.75f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = description,
+            modifier = Modifier.size(34.dp),
+            tint = if (highlighted) MaterialTheme.colorScheme.primary else Color.White,
+        )
     }
 }
 
 /**
  * Google's navigation map while a route runs, with the launcher's own banner for the next turn and the
  * time of arrival (Google's banner stayed blank inside the widget on the emulator). Like the live map it
- * cannot be touched; only End route can, which is big enough to hit.
+ * cannot be touched, except for its own round buttons.
  */
 @Composable
 private fun GuidanceMap(guidance: Guidance, state: GuidanceState) {
@@ -279,6 +346,7 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState) {
             Arrival(turn, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 40.dp))
         }
         // The route is ended from the dock's Navigation button, which reads End route meanwhile.
+        MapButtons(guidance, Modifier.align(Alignment.BottomEnd))
     }
 }
 
