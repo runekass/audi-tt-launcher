@@ -42,6 +42,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Required by the Navigation SDK.
+        isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures {
         compose = true
@@ -56,6 +58,11 @@ fun localProperty(name: String): String? {
     val file = rootProject.file("local.properties")
     if (!file.exists()) return null
     return Properties().apply { file.inputStream().use { load(it) } }.getProperty(name)?.trim()
+}
+
+// The Navigation SDK brings its own copy of the Maps SDK; the two cannot be in the app together.
+configurations.configureEach {
+    exclude(group = "com.google.android.gms", module = "play-services-maps")
 }
 
 room {
@@ -75,6 +82,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.room.ktx)
     implementation(libs.google.maps.compose)
+    implementation(libs.google.navigation)
+    // Came with the Maps SDK before; used to check that Google Play services is there.
+    implementation(libs.play.services.base)
+    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.coil.compose)
