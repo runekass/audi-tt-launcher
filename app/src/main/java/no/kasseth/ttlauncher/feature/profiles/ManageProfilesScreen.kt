@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.text.style.TextOverflow
@@ -262,7 +263,16 @@ private fun ProfilePhones(
                 }
             }
             null -> if (paired.isEmpty() && linkedOnly.isEmpty()) {
-                item(key = "none") { MessageRow(stringResource(R.string.phones_none), action = null, onAction = {}) }
+                item(key = "none") {
+                    // How many other devices Android's Bluetooth has paired tells whether pairing reaches Android at all.
+                    val others = knownPhones.otherDevices
+                    val text = if (others == 0) {
+                        stringResource(R.string.phones_none_at_all)
+                    } else {
+                        pluralStringResource(R.plurals.phones_none_others, others, others)
+                    }
+                    MessageRow(text, action = null, onAction = {})
+                }
             }
         }
         items(paired + linkedOnly, key = { it.id }) { phone ->

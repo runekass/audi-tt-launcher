@@ -79,18 +79,22 @@ private val SoundButtonSize = 52.dp
 private val SignWhite = Color(0xFFF2F2F2)
 private val SignRed = Color(0xFFD0101E)
 private val SignBlack = Color(0xFF111111)
+private val LiveGreen = Color(0xFF4CAF50)
+private val HeldAmber = Color(0xFFFFB300)
 
 /** Below this height the source is left out. */
 private val SourceHeight = 150.dp
 
 /**
- * The speed limit of the road the car is on, from NVDB. Guidance only: the signs by the road always win,
- * and the widget shows no number whenever the position or the road is uncertain.
+ * The speed limit of the road the car is on, from NVDB. Guidance only: the signs by the road always win.
+ * When the limit cannot be known for the moment (the position is uncertain, two roads compete, the next
+ * tile is loading), the last known limit stays on the sign with an icon saying it is not confirmed here.
+ * Only a confirmed limit turns the sign red and plays the chime.
  */
 @Composable
 fun SpeedLimitWidget() {
     if (LocalInspectionMode.current) {
-        SpeedLimitContent(kmh = 80, note = null, overAt = null, soundOn = true, onToggleSound = {})
+        SpeedLimitContent(SignState(80, live = true), note = null, speed = 72, over = false, soundOn = true, onToggleSound = {})
         return
     }
     val context = LocalContext.current
@@ -120,9 +124,13 @@ fun SpeedLimitWidget() {
 
     val status = positionStatus(permitted, location?.accuracy, location?.let { now - it.elapsedRealtimeMillis() })
     val bearings = remember { BearingMemory() }
-    val match = remember(location, limits) {
+    // The last limit known for sure, as shown, and the ordinary limit of its road, used to stay on that road.
+    var held by remember { mutableStateOf<Int?>(null) }
+    var road by remember { mutableStateOf<Int?>(null) }
+    val match = remember(location, limits, road) {
         val ready = limits as? Limits.Ready
-        if (location == null || ready == null) null else matchLimit(bearings.fixOf(location), ready.stretches)
+        if (location == null || ready == null) null
+        else matchLimit(bearings.fixOf(location), ready.stretches, previous = road)
     }
     val (kmh, note) = when (status) {
         PositionStatus.OFF -> null to R.string.map_position_off
@@ -136,6 +144,16 @@ fun SpeedLimitWidget() {
                 Match.Unsure -> null to R.string.speed_unsure
                 Match.NoRoad, null -> null to R.string.speed_no_road
             }
+        }
+    }
+    val roadKmh = (match as? Match.Limit)?.roadKmh?.takeIf { kmh != null }
+    LaunchedEffect(kmh, roadKmh, status) {
+        if (kmh != null) {
+            held = kmh
+            road = roadKmh
+        } else if (status == PositionStatus.OFF) {
+            held = null
+            road = null
         }
     }
     val speed = location?.takeIf { status == PositionStatus.GOOD }?.speedKmh()
@@ -157,14 +175,28 @@ fun SpeedLimitWidget() {
     val variableNote = variable?.let {
         stringResource(if (it.active == true) R.string.speed_variable_active else R.string.speed_variable_possible, stringResource(it.kind.label()))
     }
+    val reason = note?.let { stringResource(it) }
+    val last = held
+    val sign = when {
+        kmh != null -> SignState(kmh, live = true)
+        last != null -> SignState(last, live = false, reason = reason)
+        else -> null
+    }
     SpeedLimitContent(
-        kmh = kmh,
-        note = note?.let { stringResource(it) } ?: variableNote,
-        overAt = speed?.roundToInt()?.takeIf { over && kmh != null },
+        sign = sign,
+        note = if (sign == null) reason else variableNote.takeIf { sign.live },
+        speed = speed?.roundToInt(),
+        over = over && kmh != null,
         soundOn = soundOn,
         onToggleSound = warning.setSound?.let { set -> { set(!soundOn) } },
     )
 }
+
+/**
+ * The limit on the sign. [live] is false for the last known limit, kept while the current one cannot be
+ * known; [reason] says why.
+ */
+private data class SignState(val kmh: Int, val live: Boolean, val reason: String? = null)
 
 /** GPS speed, only when the GPS itself trusts it to within about 7 km/h. */
 private fun Location.speedKmh(): Float? {
@@ -225,18 +257,38 @@ private class BearingMemory {
     }
 }
 
-/** [overAt] is the car's speed while it is over the limit, else null. */
+/** [sign] is null when no limit has been known yet; [speed] is the car's speed when the GPS trusts it. */
 @Composable
 private fun SpeedLimitContent(
-    kmh: Int?,
+    sign: SignState?,
     note: String?,
-    overAt: Int?,
+    speed: Int?,
+    over: Boolean,
     soundOn: Boolean,
     onToggleSound: (() -> Unit)?,
 ) {
     Box(Modifier.fillMaxSize()) {
-        SignAndNotes(kmh, note, overAt)
+        SignAndNotes(sign?.kmh, note, speed, over)
+        if (sign != null) SignStatus(sign, Modifier.align(Alignment.TopStart))
         if (onToggleSound != null) SoundButton(soundOn, onToggleSound, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+/** A small icon: a tick when the limit is known for this road, the sync-problem icon when it is the last known one. */
+@Composable
+private fun SignStatus(sign: SignState, modifier: Modifier) {
+    val description = if (sign.live) {
+        stringResource(R.string.speed_live)
+    } else {
+        stringResource(R.string.speed_held, sign.reason.orEmpty()).trimEnd(' ', ':')
+    }
+    Box(modifier.size(SoundButtonSize), contentAlignment = Alignment.Center) {
+        Icon(
+            painterResource(if (sign.live) R.drawable.ic_sync_done else R.drawable.ic_sync_problem),
+            contentDescription = description,
+            modifier = Modifier.size(22.dp),
+            tint = if (sign.live) LiveGreen else HeldAmber,
+        )
     }
 }
 
@@ -263,7 +315,7 @@ private fun SoundButton(on: Boolean, onClick: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun SignAndNotes(kmh: Int?, note: String?, overAt: Int?) {
+private fun SignAndNotes(kmh: Int?, note: String?, speed: Int?, over: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(10.dp)) {
         val showSource = maxHeight >= SourceHeight
         Column(
@@ -271,12 +323,13 @@ private fun SignAndNotes(kmh: Int?, note: String?, overAt: Int?) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
-            SpeedSign(kmh, over = overAt != null, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
-            if (overAt != null) {
+            SpeedSign(kmh, over = over, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
+            if (speed != null) {
                 Text(
-                    stringResource(R.string.speed_current, overAt),
+                    stringResource(R.string.speed_current, speed),
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (over) FontWeight.Bold else null,
+                    color = if (over) SignRed else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
             }
@@ -290,7 +343,7 @@ private fun SignAndNotes(kmh: Int?, note: String?, overAt: Int?) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (showSource && overAt == null) {
+            if (showSource && speed == null && note == null) {
                 Text(
                     stringResource(R.string.speed_source),
                     style = MaterialTheme.typography.labelSmall,
@@ -349,19 +402,38 @@ internal fun SpeedSign(kmh: Int?, over: Boolean, modifier: Modifier) {
 @Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedLimitPreview() {
-    LauncherTheme { SpeedLimitContent(kmh = 80, note = null, overAt = null, soundOn = true, onToggleSound = {}) }
+    LauncherTheme {
+        SpeedLimitContent(SignState(80, live = true), note = null, speed = 76, over = false, soundOn = true, onToggleSound = {})
+    }
 }
 
 @Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedLimitOverPreview() {
-    LauncherTheme { SpeedLimitContent(kmh = 80, note = null, overAt = 91, soundOn = false, onToggleSound = {}) }
+    LauncherTheme {
+        SpeedLimitContent(SignState(80, live = true), note = null, speed = 91, over = true, soundOn = false, onToggleSound = {})
+    }
 }
 
 @Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
 @Composable
 private fun SpeedLimitUnsurePreview() {
     LauncherTheme {
-        SpeedLimitContent(kmh = null, note = "Unsure which road", overAt = null, soundOn = true, onToggleSound = {})
+        SpeedLimitContent(
+            SignState(80, live = false, reason = "Unsure which road"),
+            note = null,
+            speed = 78,
+            over = false,
+            soundOn = true,
+            onToggleSound = {},
+        )
+    }
+}
+
+@Preview(widthDp = 220, heightDp = 200, showBackground = true, backgroundColor = 0xFF101114)
+@Composable
+private fun SpeedLimitNothingYetPreview() {
+    LauncherTheme {
+        SpeedLimitContent(null, note = "Finding position…", speed = null, over = false, soundOn = true, onToggleSound = {})
     }
 }

@@ -49,6 +49,10 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [x] Pair a new phone and link real paired phones, MBUX style: a pair row first, then a phone and a
   music icon per phone (Rune, 2026-12-23). Lists Android's paired phones; not yet tried on the XTRONS
   (HARDWARE_TESTS 5a)
+- [ ] An iPhone paired in the car was not listed (Rune, 2026-12-23). The Phones screen now says how many
+  other devices Android's Bluetooth has paired, and phones that report no device class count too.
+  Next: Rune reads that line and Android's Bluetooth page; if Android has nothing, the XTRONS pairs
+  through its own chip and its Bluetooth app would have to be read some other way
 - [ ] Tell which paired phone is connected, for Automatic startup: only after 5a shows the XTRONS pairs
   through Android
 - [ ] Maybe later: a "…" button per phone, as in MBUX, if there turns out to be something to put there
@@ -155,6 +159,9 @@ Guidance only: the driver's own reading of the signs always comes first.
   5, 20 and 30 to 110 (Rune, 2026-12-23)
 - [x] Lists look like the podcast list everywhere: Speed warning > Advanced, Pages, Profiles, Phones
   (Rune, 2026-12-23)
+- [x] The sign stays on with the last known limit and an amber icon while the limit cannot be known; a
+  green tick when it is known for the road. The GPS speed always shows. Passing a ramp keeps the road's
+  limit (Rune, 2026-12-24). Not yet tried in the car
 - [ ] Later, if wanted: the warning on every screen, not only while the speed limit widget is shown
 - [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user

@@ -27,8 +27,15 @@ enum class PhoneProblem {
     BLUETOOTH_OFF,
 }
 
-/** The phones that can be linked to a profile, or why there are none. */
-data class KnownPhones(val phones: List<Phone> = emptyList(), val problem: PhoneProblem? = null)
+/**
+ * The phones that can be linked to a profile, or why there are none. [otherDevices] counts the other paired
+ * devices, such as headsets, only so the screen can tell whether pairing reaches Android's Bluetooth at all.
+ */
+data class KnownPhones(
+    val phones: List<Phone> = emptyList(),
+    val problem: PhoneProblem? = null,
+    val otherDevices: Int = 0,
+)
 
 /** Lists phones and tells which are connected. */
 interface PhoneSource {

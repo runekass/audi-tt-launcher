@@ -29,7 +29,13 @@ data class Fix(val lat: Double, val lon: Double, val accuracyMeters: Float, val 
 data class VariableNote(val kind: VariableKind, val active: Boolean?)
 
 sealed interface Match {
-    data class Limit(val kmh: Int, val distanceMeters: Double, val variable: VariableNote? = null) : Match
+    /** [roadKmh] is the road's ordinary limit, which differs from [kmh] while a variable limit holds. */
+    data class Limit(
+        val kmh: Int,
+        val distanceMeters: Double,
+        val variable: VariableNote? = null,
+        val roadKmh: Int = kmh,
+    ) : Match
 
     /** No road with a known limit near enough. */
     data object NoRoad : Match
@@ -46,19 +52,37 @@ sealed interface Match {
  * heading the two directions of a road are rivals, so the answer is unsure. A variable limit (type 721) on
  * the same road replaces the ordinary one while its schedule holds; when the schedule cannot be known, the
  * ordinary limit is kept and the note says another may apply.
+ *
+ * [previous] is the ordinary limit of the road the car was just on. When roads with different limits compete and
+ * one of them has that limit, the car is taken to still be on its road, as when it passes a ramp beside
+ * the motorway; once it takes the ramp, the ramp's road is the only one near and wins.
  */
-fun matchLimit(fix: Fix, stretches: Collection<LimitStretch>, now: LocalDateTime = LocalDateTime.now()): Match {
+fun matchLimit(
+    fix: Fix,
+    stretches: Collection<LimitStretch>,
+    now: LocalDateTime = LocalDateTime.now(),
+    previous: Int? = null,
+): Match {
     val reach = fix.accuracyMeters.toDouble().coerceIn(MinReachMeters, MaxReachMeters)
     val candidates = stretches.mapNotNull { stretch -> candidate(fix, stretch, reach) }
     val ordinary = candidates.filter { it.stretch.rule == null }
-    val best = ordinary.minByOrNull { it.distance } ?: return Match.NoRoad
-    val rival = ordinary.any { it.stretch.kmh != best.stretch.kmh && it.distance - best.distance < AmbiguousMeters }
-    if (rival) return Match.Unsure
+    val nearest = ordinary.minByOrNull { it.distance } ?: return Match.NoRoad
+    val competing = ordinary.filter { it.distance - nearest.distance < AmbiguousMeters }
+    val best = if (competing.all { it.stretch.kmh == nearest.stretch.kmh }) {
+        nearest
+    } else {
+        competing.filter { it.stretch.kmh == previous }.minByOrNull { it.distance } ?: return Match.Unsure
+    }
 
     val variable = candidates.filter { it.stretch.rule != null && it.distance - best.distance < AmbiguousMeters }
     val active = variable.filter { it.stretch.rule!!.appliesAt(now) == true }.minByOrNull { it.stretch.kmh }
     if (active != null) {
-        return Match.Limit(active.stretch.kmh, best.distance, VariableNote(active.stretch.rule!!.kind, true))
+        return Match.Limit(
+            active.stretch.kmh,
+            best.distance,
+            VariableNote(active.stretch.rule!!.kind, true),
+            roadKmh = best.stretch.kmh,
+        )
     }
     val possible = variable.firstOrNull { it.stretch.rule!!.appliesAt(now) == null }
     return Match.Limit(best.stretch.kmh, best.distance, possible?.let { VariableNote(it.stretch.rule!!.kind, null) })

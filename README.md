@@ -69,7 +69,9 @@ Then build again. Without it the map widget says that a key is needed. Never com
 ## Speed limits
 The speed limit widget uses NVDB from Statens vegvesen. It needs no key or account. Contains data under
 the Norwegian licence for public data (NLOD), made available by Statens vegvesen. The signs by the road
-always come first: the widget shows no number when the position or the road is uncertain.
+always come first. When the limit cannot be known for the moment, the last known limit stays with an
+amber icon; a green tick means the limit is known for this road. Only a limit known for the road warns.
+The car's GPS speed shows under the sign.
 School zones and other variable limits (NVDB type 721) are used when their schedule holds; a limit that
 holds one way only is used once the car is moving and its heading is known.
 

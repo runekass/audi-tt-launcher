@@ -50,12 +50,13 @@ class BluetoothPhoneSource(private val context: Context) : PhoneSource {
         if (adapter == null || !adapter.isEnabled) return KnownPhones(problem = PhoneProblem.BLUETOOTH_OFF)
         return try {
             val unnamed = context.getString(R.string.phone_unnamed)
-            val phones = adapter.bondedDevices.orEmpty()
-                .filter { isPhone(it.bluetoothClass?.majorDeviceClass) }
+            val (phoneDevices, others) = adapter.bondedDevices.orEmpty()
+                .partition { isPhone(it.bluetoothClass?.majorDeviceClass) }
+            val phones = phoneDevices
                 .map { Phone(phoneId(it.address), nameOf(it) ?: unnamed) }
                 .distinctBy { it.id }
                 .sortedBy { it.name.lowercase() }
-            KnownPhones(phones)
+            KnownPhones(phones, otherDevices = others.size)
         } catch (_: SecurityException) {
             KnownPhones(problem = PhoneProblem.PERMISSION)
         }
@@ -77,8 +78,13 @@ class BluetoothPhoneSource(private val context: Context) : PhoneSource {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
         } ?: true
 
-        /** Only phones: not the car's own units, headsets or watches. */
-        fun isPhone(majorDeviceClass: Int?): Boolean = majorDeviceClass == BluetoothClass.Device.Major.PHONE
+        /**
+         * Only phones: not the car's own units, headsets or watches. A device that does not say what it is
+         * counts as a phone, as some Bluetooth stacks report no class for a phone paired from the phone's side.
+         */
+        fun isPhone(majorDeviceClass: Int?): Boolean = majorDeviceClass == null ||
+            majorDeviceClass == BluetoothClass.Device.Major.PHONE ||
+            majorDeviceClass == BluetoothClass.Device.Major.UNCATEGORIZED
 
         /**
          * A stable id for a phone that does not reveal its Bluetooth address: a hash of it, the same every

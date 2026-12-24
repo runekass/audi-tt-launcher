@@ -48,6 +48,28 @@ class SpeedMatchTest {
     }
 
     @Test
+    fun passingTheRampKeepsTheLimitOfTheRoadTheCarWasOn() {
+        val roads = listOf(northSouth(1, 110, 2.0), northSouth(2, 60, 7.0))
+        val onMotorway = matchLimit(Fix(lat, lon, 5f), roads, previous = 110) as Match.Limit
+        assertEquals(110, onMotorway.kmh)
+        assertEquals(2.0, onMotorway.distanceMeters, 0.5)
+        // Coming off the ramp, the ramp's limit is kept even though the motorway is nearer.
+        assertEquals(60, (matchLimit(Fix(lat, lon, 5f), roads, previous = 60) as Match.Limit).kmh)
+    }
+
+    @Test
+    fun aPreviousLimitNoRoadNearHasIsStillUnsure() {
+        val roads = listOf(northSouth(1, 110, 2.0), northSouth(2, 60, 7.0))
+        assertEquals(Match.Unsure, matchLimit(Fix(lat, lon, 5f), roads, previous = 80))
+    }
+
+    @Test
+    fun aRampAloneWinsOverThePreviousLimit() {
+        val roads = listOf(northSouth(1, 110, 30.0), northSouth(2, 60, 2.0))
+        assertEquals(60, (matchLimit(Fix(lat, lon, 5f), roads, previous = 110) as Match.Limit).kmh)
+    }
+
+    @Test
     fun parallelRoadWithTheSameLimitIsNotUnsure() {
         val roads = listOf(northSouth(1, 80, 2.0), northSouth(2, 80, 7.0))
         assertEquals(80, (matchLimit(Fix(lat, lon, 5f), roads) as Match.Limit).kmh)

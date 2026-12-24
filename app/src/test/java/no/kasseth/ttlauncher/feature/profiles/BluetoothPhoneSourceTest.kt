@@ -31,6 +31,11 @@ class BluetoothPhoneSourceTest {
         assertTrue(BluetoothPhoneSource.isPhone(BluetoothClass.Device.Major.PHONE))
         assertFalse(BluetoothPhoneSource.isPhone(BluetoothClass.Device.Major.AUDIO_VIDEO))
         assertFalse(BluetoothPhoneSource.isPhone(BluetoothClass.Device.Major.WEARABLE))
-        assertFalse(BluetoothPhoneSource.isPhone(null))
+    }
+
+    @Test
+    fun aDeviceThatDoesNotSayWhatItIsCountsAsAPhone() {
+        assertTrue(BluetoothPhoneSource.isPhone(null))
+        assertTrue(BluetoothPhoneSource.isPhone(BluetoothClass.Device.Major.UNCATEGORIZED))
     }
 }

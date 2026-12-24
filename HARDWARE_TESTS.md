@@ -86,6 +86,8 @@ Write only Yes/No and what you saw here, never a phone's name or address.
 | Tapping the phone and music icons lights them red, and they are still lit after a restart | |
 | After forgetting the phone in Bluetooth settings, it stays listed as "Not paired with the head unit now" and can be unlinked | |
 | If no phone is ever listed: does Android's Bluetooth page (Settings > Android settings > Bluetooth) show the phone? (Yes means a launcher bug; No means the XTRONS uses its own chip) | |
+| 2026-12-23, iPhone paired in the car: not listed in Phones (Rune). Still to note: which Bluetooth page pairing used, and what the Phones screen says with this version | Not listed |
+| With this version and no phone listed, the Phones screen says how many other devices Android's Bluetooth has paired: "no paired devices at all" (pairing likely goes to the XTRONS chip) or "N other paired devices" | |
 
 ### 5b. What the head unit itself can do
 
@@ -121,10 +123,14 @@ offers only **Preview**.
 | Speed limit on a motorway with ramps, and on a road beside a parallel road | |
 | Speed limit through a tunnel: stays, or says the position is uncertain | |
 | On a road whose directions differ (E6 at Mastemyr: 80 north, 90 south), each way shows its own limit once moving | |
-| Stopping on such a road (queue, red light) keeps the sign; it says "Unsure which road" only after moving off without a heading | |
+| Stopping on such a road (queue, red light) keeps the sign | |
+| 2026-12-23 drive: the limits were right, but the sign often went grey (Rune) | Grey often |
+| With this version the sign stays on: green tick when known for the road, amber icon when it is the last known limit. Note how often the amber icon shows, and any place where the held limit was wrong | |
+| Passing a ramp on the motorway keeps the motorway's limit with the tick; taking the ramp gives the ramp's limit | |
+| The car's speed shows under the sign all the time, and is close to the speedometer (which reads a little high) | |
 | Past a school at school times: the lower limit and "School zone now"; outside them the ordinary limit | |
 | Past the same school on a public holiday that falls on a weekday: the ordinary limit, with no note | |
-| Over the limit by more than its margin (default 3 km/h, the police's margin) for the set seconds (default 2): sign turns red, speed shows, one soft chime | |
+| Over the limit by more than its margin (default 3 km/h, the police's margin) for the set seconds (default 2): sign turns red, the speed turns red, one soft chime. With the amber icon, no warning | |
 | After installing this version over the old one, Settings > Speed warning shows +3 km/h (older margins are reset once) | |
 | The margins and the delay feel right on real roads (note any to change, and at which limit) | |
 | Settings > Speed warning: "km/h", "%" and "Advanced" are easy to tell apart and to use parked | |

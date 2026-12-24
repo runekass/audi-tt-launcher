@@ -511,3 +511,22 @@ number, only a faint ring and the reason, whenever it is not sure.
 - Checked on the emulator: on E6 at Mastemyr heading north, 80; with no heading, Unsure; on
   Blindernveien (ordinary 40) on a Wednesday at 13:53, 30 with "School zone now". The emulator always
   reports heading 0°, so southbound was checked only by unit tests.
+
+## 2026-12-24: the speed sign stays on, with a status icon, and the speed always shows
+Rune drove with the widget (2026-12-23): the sign often went grey ("Unsure which road", loading, position
+uncertain), which was annoying. He asked for the sign always to show, with a small icon telling whether
+it is up to date, and for the car's speed always to show.
+- The last limit known for sure stays on the sign while the current one cannot be known. A small icon
+  top left tells which: a green tick when the limit is known for this road, an amber sync-problem icon
+  when it is the last known one. The reason (unsure, loading, position) is the icon's description, not
+  text on the widget. Before any limit is known, as at startup, the faint ring and the reason show as
+  before. Turning the position off clears the held limit.
+- Only a limit known for this road turns the sign red and plays the chime. A held limit may belong to
+  the road the car has left, and a wrong warning is worse than none. The speed shows in red when over.
+- When roads with different limits compete (a ramp beside the motorway) and one of them has the
+  ordinary limit of the road the car was just on, the car is taken to still be on that road. Once it
+  takes the ramp, the ramp is the only road near and wins. The ordinary limit is used for this, not a
+  school zone's, so the ordinary road is still recognised while a school zone holds.
+- The car's speed (GPS) shows under the sign whenever the GPS trusts it, not only when over the limit.
+- Checked on the emulator: on E6 at Mastemyr, 80 with the tick; off the road, 80 held with the amber
+  icon.
