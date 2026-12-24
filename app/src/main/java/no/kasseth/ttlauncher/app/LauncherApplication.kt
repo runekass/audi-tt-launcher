@@ -28,6 +28,8 @@ import no.kasseth.ttlauncher.core.data.RoomProfileRepository
 import no.kasseth.ttlauncher.core.data.SettingsRepository
 import no.kasseth.ttlauncher.feature.apps.AndroidAppCatalog
 import no.kasseth.ttlauncher.feature.apps.AppCatalog
+import no.kasseth.ttlauncher.feature.maps.Guidance
+import no.kasseth.ttlauncher.feature.maps.NavigationSettings
 import no.kasseth.ttlauncher.feature.profiles.BluetoothPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.PhoneSource
 import no.kasseth.ttlauncher.feature.radio.RadioPlayer
@@ -57,6 +59,14 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
     }
 
     val settingsRepository: SettingsRepository by lazy { DataStoreSettingsRepository(settingsStore) }
+
+    val navigationSettings: NavigationSettings by lazy { NavigationSettings(settingsStore) }
+
+    /** Lives as long as the app, so guidance goes on while other screens are shown. */
+    val guidance: Guidance by lazy {
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        Guidance(this, navigationSettings, simulate = debuggable && isEmulator())
+    }
 
     val profileRepository: ProfileRepository by lazy {
         RoomProfileRepository(

@@ -143,6 +143,26 @@ offers only **Preview**.
 | During directions, Home shows the launcher with Google Maps in a small window | |
 | The small window can be moved off the dock buttons | |
 
+### 6a. Guidance in the map widget (Navigation SDK)
+Works on the emulator with the SDK's simulated drive (2026-12-24). Needs the key to allow the Navigation
+SDK. Accept Google's terms yourself, parked: it says Google collects the GPS position and the route.
+
+| Check | Result |
+|---|---|
+| The map still shows, dark and with traffic, after installing this version (it now runs on the Navigation SDK) | |
+| Settings > Navigation > **Directions in the launcher** asks "I am parked", then shows Google's terms | |
+| A destination button starts guidance in the Live map widget: route line, turn arrow, distance, instruction | |
+| The instruction is in Norwegian (it follows the unit's language) | |
+| "Arrive" with the time and distance shows at the bottom left, and Google's logo stays visible | |
+| Voice guidance is heard, and how it mixes with the radio (note if it is too loud or cut off) | |
+| A wrong turn gives a new route without a new count in Settings > Navigation | |
+| **End route** is easy to hit and brings the ordinary map back | |
+| Arriving ends the route by itself | |
+| Settings > Navigation counts one route per destination tapped | |
+| With **Directions in Google Maps** chosen, destination buttons open Google Maps as before | |
+| The unit has 2 GB of memory or more (Android settings > About), which the SDK needs | |
+| The app is not slow to start with the bigger APK (128 MB) | |
+
 ## 7. Internet radio and the unit's own audio
 Works on the emulator (2026-12-22). Needs mobile data or Wi-Fi in the car. Install over the old version, as in
 section 4, so favourites and pages are kept.

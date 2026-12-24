@@ -41,7 +41,24 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import java.time.ZonedDateTime
+import no.kasseth.ttlauncher.feature.widgets.formatTime
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.common.ConnectionResult
+import com.google.android.libraries.navigation.NavigationView
+import no.kasseth.ttlauncher.app.LauncherApplication
+import no.kasseth.ttlauncher.feature.home.LauncherButton
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.MapsInitializer
@@ -118,7 +135,9 @@ fun MapWidget() {
         MapAvailability.READY -> {
             // The newer renderer where Play services has it; the older one needs the library in the manifest.
             remember { MapsInitializer.initialize(context.applicationContext, MapsInitializer.Renderer.LATEST, null) }
-            LiveMap()
+            val guidance = remember { (context.applicationContext as? LauncherApplication)?.guidance }
+            val state = guidance?.state?.collectAsStateWithLifecycle()?.value ?: GuidanceState.Idle
+            if (guidance != null && state != GuidanceState.Idle) GuidanceMap(guidance, state) else LiveMap()
         }
         MapAvailability.NO_PLAY_SERVICES -> MapMessage(stringResource(R.string.map_no_play_services))
         MapAvailability.NO_KEY -> MapMessage(stringResource(R.string.map_no_key))
@@ -198,11 +217,127 @@ private fun LiveMap() {
     }
 }
 
+/**
+ * Google's navigation map while a route runs, with the launcher's own banner for the next turn and the
+ * time of arrival (Google's banner stayed blank inside the widget on the emulator). Like the live map it
+ * cannot be touched; only End route can, which is big enough to hit.
+ */
 @Composable
-private fun MapNote(text: String) {
+private fun GuidanceMap(guidance: Guidance, state: GuidanceState) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val view = remember {
+        NavigationView(context).apply {
+            onCreate(null)
+            // The launcher has its own speed sign and warning; the rest would ask for taps while driving.
+            setSpeedometerEnabled(false)
+            setSpeedLimitIconEnabled(false)
+            setReportIncidentButtonEnabled(false)
+            setTrafficPromptsEnabled(false)
+            setTrafficIncidentCardsEnabled(false)
+            setRecenterButtonEnabled(false)
+            setHeaderEnabled(false)
+            setEtaCardEnabled(false)
+        }
+    }
+    val next by guidance.nextTurn.collectAsStateWithLifecycle()
+    DisposableEffect(lifecycle, view) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> view.onStart()
+                Lifecycle.Event.ON_RESUME -> view.onResume()
+                Lifecycle.Event.ON_PAUSE -> view.onPause()
+                Lifecycle.Event.ON_STOP -> view.onStop()
+                else -> Unit
+            }
+        }
+        // Adding the observer brings the view up to the screen's current state.
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            val now = lifecycle.currentState
+            if (now.isAtLeast(Lifecycle.State.RESUMED)) view.onPause()
+            if (now.isAtLeast(Lifecycle.State.STARTED)) view.onStop()
+            view.onDestroy()
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(factory = { view }, modifier = Modifier.matchParentSize())
+        // Takes every touch, so a tap does not also open Google Maps while the launcher is guiding.
+        Box(
+            Modifier.matchParentSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                }
+            },
+        )
+        if (state is GuidanceState.Routing) {
+            MapNote(stringResource(R.string.navigation_routing, state.name), Modifier.align(Alignment.Center))
+        }
+        next?.let { turn ->
+            TurnBanner(turn, Modifier.align(Alignment.TopStart).padding(12.dp).fillMaxWidth(0.62f))
+            // Above Google's logo and copyright line, which must stay visible.
+            Arrival(turn, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 40.dp))
+        }
+        LauncherButton(
+            stringResource(R.string.navigation_end),
+            guidance::stop,
+            Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 12.dp),
+        )
+    }
+}
+
+/** The next turn: its arrow, how far, and Google's instruction, big enough to take in at a glance. */
+@Composable
+private fun TurnBanner(turn: NextTurn, modifier: Modifier) {
+    Row(
+        modifier
+            .background(Color.Black.copy(alpha = 0.85f), MaterialTheme.shapes.medium)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        turn.arrow?.let {
+            Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.size(64.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            turn.metersToTurn?.let {
+                Text(
+                    formatDistance(it),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                )
+            }
+            turn.instruction?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** When the car will arrive, and how far it is. */
+@Composable
+private fun Arrival(turn: NextTurn, modifier: Modifier) {
+    val seconds = turn.secondsLeft ?: return
+    val at = formatTime(ZonedDateTime.now().plusSeconds(seconds.toLong()))
+    val text = turn.metersLeft?.let { stringResource(R.string.navigation_arrival_distance, at, formatDistance(it)) }
+        ?: stringResource(R.string.navigation_arrival, at)
+    MapNote(text, modifier)
+}
+
+@Composable
+private fun MapNote(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        modifier = Modifier
+        modifier = modifier
             .background(Color.Black.copy(alpha = 0.75f), MaterialTheme.shapes.small)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         style = MaterialTheme.typography.titleMedium,

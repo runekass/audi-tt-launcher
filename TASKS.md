@@ -65,6 +65,13 @@ on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed
 - [x] Navigation and video app hubs, chosen per profile
 - [x] Live map widget (Google Maps SDK), needs the owner's key in `local.properties`
 - [x] Destination buttons that start directions in Google Maps
+- [x] Guidance in the map widget with Google's Navigation SDK, chosen in Settings > Navigation (Rune,
+  2026-12-24): the launcher's own banner for the next turn and arrival, End route, a monthly count with a
+  warning from 900 and Google Maps after 1,000. Works on the emulator with a simulated drive; not yet in
+  the car (HARDWARE_TESTS 6a)
+- [ ] Maybe later: Navigation Connect API, so the Google Maps app's own route and arrival time show in
+  the widget. Needs a server, OAuth and Google's review (2026-12-24)
+- [ ] Maybe later: only the arm64 native code in the APK, once the XTRONS's processor type is known
 - [ ] Dark map: older Google Play services ignore the dark setting, so the map is light on the
   emulator. Needs a custom dark style; check first what the XTRONS shows
 - [ ] Destination names are cut off on a one-cell button; consider a shorter text size or a 2x1 default

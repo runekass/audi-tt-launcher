@@ -33,6 +33,7 @@ fun SettingsScreen(
     onPages: (() -> Unit)?,
     onProfiles: (() -> Unit)?,
     onSpeedWarning: () -> Unit,
+    onNavigation: () -> Unit,
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
@@ -59,7 +60,10 @@ fun SettingsScreen(
                 enabled = onProfiles != null,
             )
         }
-        LauncherButton(stringResource(R.string.settings_speed_warning), onSpeedWarning, Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LauncherButton(stringResource(R.string.settings_speed_warning), onSpeedWarning, Modifier.weight(1f))
+            LauncherButton(stringResource(R.string.settings_navigation), onNavigation, Modifier.weight(1f))
+        }
         LauncherButton(stringResource(R.string.settings_android), onAndroidSettings, Modifier.fillMaxWidth())
         LauncherButton(stringResource(R.string.dock_home_app), onChooseHomeApp, Modifier.fillMaxWidth())
         Text(

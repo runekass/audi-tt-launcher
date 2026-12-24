@@ -92,6 +92,11 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- Gets the next turn from the Navigation SDK while the launcher guides. Only the app itself binds. -->
+        <service
+            android:name=".feature.maps.NavUpdatesService"
+            android:exported="false" />
     </application>
 
 </manifest>

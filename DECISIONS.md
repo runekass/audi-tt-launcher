@@ -554,3 +554,24 @@ it on for his Google Cloud project and has a key (2026-12-24).
   widget moves over to it. It needs Google Play services, 2 GB of memory or more and targetSdk 36 or
   higher (the app has 37).
 - The route is the launcher's own: a route started in the Google Maps app still cannot be shown.
+- Built 2026-12-24. Settings > Navigation chooses "Directions in the launcher" or "in Google Maps" (the
+  default) and shows the month's count. Choosing the launcher the first time asks "I am parked" and then
+  shows Google's terms dialog. The dialog says that Google collects navigation data (GPS position and
+  the route driven) to improve Google Maps, not tied to the Google account. Declining keeps Google Maps.
+- A destination's address is looked up with Android's own Geocoder when it is tapped, not when it is
+  saved: free, no key, and no change to saved pages. The result is kept while the app runs. If the
+  lookup, the route or the SDK fails, a short message says so and Google Maps opens as before.
+- Every route asked for counts, before Google answers, so the count can only be on the high side. The
+  month is Google's billing month in Pacific time. From 900 a short message after each route says how
+  many are left; at 1,000 destinations go to Google Maps until the month ends.
+- Google's own banner for the next turn stayed an empty white box inside the widget on the emulator,
+  and its arrival card did not show. So both are off, and the launcher draws its own: the turn arrow,
+  the distance and Google's instruction at the top, the time of arrival and distance at the bottom left,
+  above Google's logo. The data comes from the SDK's turn-by-turn updates to a service that is not
+  exported. The SDK's speedometer, speed limit, incident reports and traffic prompts are off: the
+  launcher has its own sign, and the rest asks for taps while driving. End route is a big button.
+- The SDK adds permissions the launcher does not need; they are removed in the manifest: background
+  location, Bluetooth scan (its beacon placement is switched off in code), old Bluetooth and storage.
+- On the emulator in debug builds the SDK's simulator drives the route, as the emulator cannot. Never
+  on real hardware.
+- The APK grew from 54 MB to 128 MB, mostly the SDK's native code for four processor types.

@@ -2,6 +2,7 @@ package no.kasseth.ttlauncher.app
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -57,6 +58,10 @@ import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.radio.RadioHandle
 import no.kasseth.ttlauncher.feature.radio.RadioScreen
 import no.kasseth.ttlauncher.feature.speed.SpeedWarningScreen
+import no.kasseth.ttlauncher.feature.maps.NavigationSettings
+import no.kasseth.ttlauncher.feature.maps.NavigationSettingsScreen
+import android.content.Context
+import java.io.IOException
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
@@ -64,7 +69,7 @@ import no.kasseth.ttlauncher.ui.theme.screenBackground
 
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
-    SETTINGS, SPEED_WARNING, RADIO
+    SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, RADIO
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -240,8 +245,48 @@ fun LauncherApp(
                     onPages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed || pages == null },
                     onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
                     onSpeedWarning = { destination = Destination.SPEED_WARNING },
+                    onNavigation = { destination = Destination.NAVIGATION },
                     onClose = goHome,
                 )
+                destination == Destination.NAVIGATION -> {
+                    val launcher = context.applicationContext as LauncherApplication
+                    val navigation = launcher.navigationSettings
+                    val inLauncher by navigation.inLauncher.collectAsStateWithLifecycle(false)
+                    val budget by navigation.budget.collectAsStateWithLifecycle(null)
+                    NavigationSettingsScreen(
+                        inLauncher = inLauncher,
+                        budget = budget,
+                        onChoose = { on ->
+                            if (on && !launcher.guidance.termsAccepted()) {
+                                destination = Destination.CONFIRM_NAVIGATION_TERMS
+                            } else {
+                                scope.launch { saveNavigationChoice(navigation, on, context) }
+                            }
+                        },
+                        onHome = goHome,
+                        onBack = { destination = Destination.SETTINGS },
+                    )
+                }
+                destination == Destination.CONFIRM_NAVIGATION_TERMS -> {
+                    val activity = LocalActivity.current
+                    val launcher = context.applicationContext as LauncherApplication
+                    val title = stringResource(R.string.navigation_terms_title)
+                    ConfirmParked(
+                        onConfirm = {
+                            destination = Destination.NAVIGATION
+                            if (activity != null) {
+                                launcher.guidance.showTerms(activity, title) { accepted ->
+                                    if (accepted) {
+                                        scope.launch { saveNavigationChoice(launcher.navigationSettings, true, context) }
+                                    } else {
+                                        Toast.makeText(context, R.string.navigation_terms_declined, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                        },
+                        onCancel = { destination = Destination.NAVIGATION },
+                    )
+                }
                 destination == Destination.SPEED_WARNING -> {
                     val settings by profileViewModel.settings.collectAsStateWithLifecycle()
                     SpeedWarningScreen(
@@ -357,6 +402,14 @@ fun LauncherApp(
                 )
             }
         }
+    }
+}
+
+private suspend fun saveNavigationChoice(settings: NavigationSettings, inLauncher: Boolean, context: Context) {
+    try {
+        settings.setInLauncher(inLauncher)
+    } catch (_: IOException) {
+        Toast.makeText(context, R.string.pages_save_failed, Toast.LENGTH_LONG).show()
     }
 }
 

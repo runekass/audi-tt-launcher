@@ -15,14 +15,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
+import no.kasseth.ttlauncher.feature.maps.GuidanceProblem
+import no.kasseth.ttlauncher.feature.maps.GuidanceState
 import no.kasseth.ttlauncher.feature.maps.navigationUri
 import no.kasseth.ttlauncher.feature.maps.searchUri
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
@@ -136,8 +141,39 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** Directions in Google Maps, or else the place in another map app. The address is never logged. */
+    /**
+     * Guidance in the launcher's map when chosen in Settings > Navigation; otherwise, or when that cannot
+     * start, directions in Google Maps. The address is never logged.
+     */
     private fun navigate(destination: DestinationConfig) {
+        lifecycleScope.launch {
+            val guidance = launcher.guidance
+            if (guidance.state.value is GuidanceState.Routing) return@launch
+            if (launcher.navigationSettings.inLauncher.first()) {
+                val problem = guidance.start(this@MainActivity, destination)
+                if (problem == null) {
+                    val budget = launcher.navigationSettings.currentBudget()
+                    if (budget.low) toast(getString(R.string.navigation_routes_left, budget.left))
+                    return@launch
+                }
+                toast(getString(problemText(problem)))
+            }
+            openDirections(destination)
+        }
+    }
+
+    private fun problemText(problem: GuidanceProblem) = when (problem) {
+        GuidanceProblem.TERMS -> R.string.navigation_problem_terms
+        GuidanceProblem.BUDGET -> R.string.navigation_problem_budget
+        GuidanceProblem.NOT_FOUND -> R.string.navigation_problem_not_found
+        GuidanceProblem.NO_ROUTE -> R.string.navigation_problem_no_route
+        GuidanceProblem.UNAVAILABLE -> R.string.navigation_problem_unavailable
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    /** Directions in Google Maps, or else the place in another map app. */
+    private fun openDirections(destination: DestinationConfig) {
         val directions = Intent(Intent.ACTION_VIEW, Uri.parse(navigationUri(destination.address)))
             .setPackage(GOOGLE_MAPS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

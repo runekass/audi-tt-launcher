@@ -56,7 +56,7 @@ before making it the home app; it includes the way back to the original launcher
 | Map widget: Google map that follows the car, with traffic while online; tap opens Google Maps | Built; needs your own Google Maps key |
 | Speed limit widget: the limit of the road from NVDB, guidance only, with school zones and other variable limits and limits that differ by direction | Working on the emulator with test positions; not yet tried in the car |
 | Over-limit warning: red sign, speed and a soft chime; mute on the widget; sound, the margin (same km/h or % for all, or per sign) and the delay in Settings > Speed warning | Built; not yet tried at speed |
-| Destination buttons: one tap starts directions in Google Maps | Built |
+| Destination buttons: one tap starts directions in Google Maps, or turn-by-turn guidance in the map widget when chosen in Settings > Navigation (Google's Navigation SDK, 1,000 free routes a month, counted on the unit) | Guidance working on the emulator with a simulated drive; not yet tried in the car |
 | DAB, Bluetooth music, Spotify as sources; phone, vehicle, TPMS | Not started |
 
 ## Google Maps key for the map widget
@@ -65,6 +65,11 @@ The key is yours and stays out of git. Put it in `local.properties` (already ign
 MAPS_API_KEY=your-key-here
 ```
 Then build again. Without it the map widget says that a key is needed. Never commit the key or paste it into chats or issues.
+
+The key must allow **Maps SDK for Android** and **Navigation SDK** only, restricted to Android apps
+with the package `no.kasseth.ttlauncher` and the SHA-1 of the Mac's debug key
+(`~/.android/debug.keystore`; keep a copy of it, or the map goes blank on a new Mac). Set a daily quota
+of 32 for the Navigation SDK in the Cloud console, as a backstop to the launcher's own count.
 
 ## Speed limits
 The speed limit widget uses NVDB from Statens vegvesen. It needs no key or account. Contains data under
