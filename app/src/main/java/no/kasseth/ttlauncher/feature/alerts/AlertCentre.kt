@@ -148,7 +148,7 @@ class AlertCentre(
     private fun isMuted() = tripMuted || clock() < mutedUntil || prefs.mutedUntilOn
 
     private fun level(alert: Alert): AlertLevel =
-        effectiveLevel(alert, prefs.enabled, prefs.levelFor(alert.type), isMuted(), speaks)
+        effectiveLevel(alert, prefs.enabled, prefs.levelFor(alert), isMuted(), speaks)
 
     private fun refresh() {
         mutedState.value = isMuted()

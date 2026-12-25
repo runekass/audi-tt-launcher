@@ -24,6 +24,12 @@ data class AlertPrefs(
     val levels: Map<AlertType, AlertLevel> = emptyMap(),
 ) {
     fun levelFor(type: AlertType): AlertLevel = levels[type] ?: type.defaultLevel
+
+    /** The setting for [alert]: its type's, and no more than [Alert.alsoFollows]'s when it has one. */
+    fun levelFor(alert: Alert): AlertLevel {
+        val own = levelFor(alert.type)
+        return alert.alsoFollows?.let { minOf(own, levelFor(it)) } ?: own
+    }
 }
 
 /** Kept in the launcher's settings file; damaged or unknown values fall back to the defaults. */

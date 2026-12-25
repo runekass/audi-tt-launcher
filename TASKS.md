@@ -323,7 +323,7 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
 - [x] Speed bump (103 Fartsdemper): chime; humps, cushions and raised junctions, and those without a type.
   Not rumble strips or narrowings
 - [x] Level crossing (100 Jernbanekryssing): speech; only "I plan" (at road level), not "Veg over" or "Veg under"
-- [x] Pedestrian crossing (174 Gangfelt): icon only; a chime at a limit of 60+ or when over the limit
+- [x] Pedestrian crossing (174 Gangfelt): icon only; a chime at a limit of 60+ or when the speed sign says over
 - [x] Wildlife (291 Viltfare, a stretch): chime where the stretch begins (decided by Claude Code, Rune left it open)
 - [x] Toll station (45 Bomstasjon): icon only, a new alert type; not ferry points or ended ones
 - [x] On divided roads NVDB places most objects on the centre line: found through `RoadLink.parent`
@@ -338,7 +338,11 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   must match the direction of travel (alerted anyway when missing). Distance counting down, the limit and
   own speed; one more sound when over the limit (follows Settings > Speed warning > sound); gone as soon as
   it is passed
-- [x] Nothing is alerted while the road is unsure; in a tunnel the estimate goes on alerting
+- [x] No new alert while the road is unsure; those given go on while on the same link. In a tunnel the
+  estimate goes on alerting
+- [x] Fixes from Rune's review of PR #3: twins are passed together; an object on several sequences is passed
+  at its first placement and alerted once; the camera's over-limit chime follows the Speed camera setting;
+  the pedestrian chime uses the speed sign's over; alerts given go on while unsure on the same link
 - [x] Emulator: a drive north on E18 Mosseveien showed "Speed camera 370 m, 89 km/h" with a 60 sign,
   counting down, gone after the camera
 - [ ] In the car: HARDWARE_TESTS section 11

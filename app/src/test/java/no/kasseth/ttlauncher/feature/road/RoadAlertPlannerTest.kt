@@ -127,13 +127,63 @@ class RoadAlertPlannerTest {
     }
 
     @Test
-    fun unsureRoadAlertsNothingAndPassesNothing() {
+    fun unsureOnTheSameLinkKeepsAlertsGivenButStartsNone() {
         val camera = obj(1, RoadObjectKind.SPEED_CAMERA, 0.4)
+        val bump = obj(2, RoadObjectKind.SPEED_BUMP, 0.27)
         val planner = RoadAlertPlanner()
-        assertEquals(1, planner.drive(at(a, 100.0), listOf(camera)).posts.size)
-        val unsure = planner.update(at(a, 125.0, certainty = Certainty.UNSURE), emptyList(), 80, 90, false, 2_000L)
+        assertEquals(listOf(roadObjectKey(1)), planner.drive(at(a, 100.0), listOf(camera, bump)).posts.map { it.key })
+        // Unsure, still on A: the camera counts down; the bump, now 145 m ahead, is not started.
+        val unsure = planner.drive(at(a, 125.0, certainty = Certainty.UNSURE), listOf(camera, bump))
+        assertEquals(listOf(roadObjectKey(1) to 275), unsure.posts.map { it.key to it.metersAway })
+        assertTrue(unsure.passed.isEmpty())
+        // Sure again: the bump starts.
+        val sure = planner.drive(at(a, 150.0), listOf(camera, bump)).posts.map { it.key }
+        assertEquals(listOf(roadObjectKey(1), roadObjectKey(2)), sure)
+    }
+
+    @Test
+    fun unsureOnAnotherLinkAlertsNothingAndPassesNothing() {
+        val camera = obj(1, RoadObjectKind.SPEED_CAMERA, 0.6)
+        val planner = RoadAlertPlanner()
+        assertEquals(1, planner.drive(at(a, 300.0), listOf(camera)).posts.size)
+        val unsure = planner.drive(at(b, 10.0, certainty = Certainty.UNSURE), listOf(camera))
         assertTrue(unsure.posts.isEmpty())
         assertTrue(unsure.passed.isEmpty())
+    }
+
+    @Test
+    fun passingOneTwinPassesBoth() {
+        val first = obj(1, RoadObjectKind.SPEED_CAMERA, 0.3)
+        val second = obj(2, RoadObjectKind.SPEED_CAMERA, 0.32)
+        val cameras = listOf(first, second)
+        val planner = RoadAlertPlanner()
+        assertEquals(listOf(roadObjectKey(1)), planner.drive(at(a, 0.0), cameras).posts.map { it.key })
+        assertEquals(listOf(roadObjectKey(1)), planner.drive(at(a, 290.0), cameras).posts.map { it.key })
+        // Past the first, 15 m before the second: both are passed, and the second is not alerted as new.
+        val past = planner.drive(at(a, 305.0), cameras)
+        assertTrue(past.posts.isEmpty())
+        assertEquals(setOf(roadObjectKey(1), roadObjectKey(2)), past.passed.toSet())
+        assertTrue(planner.drive(at(a, 312.0), cameras).posts.isEmpty())
+    }
+
+    @Test
+    fun anObjectOnTwoSequencesIsPassedAtItsFirstPlacementAndAlertedOnce() {
+        // C goes on north from A on another sequence; the stretch lies on both, so it has two entries.
+        val c = link("C", 500, 0.0, 1.0, "n1", "n3", 0.0 to 500.0, 0.0 to 1000.0)
+        val roads = RoadGraph(listOf(a, c))
+        val stretch = listOf(
+            RoadObject(8, RoadObjectKind.WILDLIFE, 100, 0.3, 0.5),
+            RoadObject(8, RoadObjectKind.WILDLIFE, 500, 0.0, 0.4),
+        )
+        val planner = RoadAlertPlanner()
+        assertEquals(140, planner.drive(at(a, 160.0), stretch, roads).posts.single().metersAway)
+        assertEquals(10, planner.drive(at(a, 290.0), stretch, roads).posts.single().metersAway)
+        // Inside the stretch, the next placement's entry at the join (190 m) is nearest now: passed, not moved on.
+        val inside = planner.drive(at(a, 310.0), stretch, roads)
+        assertTrue(inside.posts.isEmpty())
+        assertEquals(listOf(roadObjectKey(8)), inside.passed)
+        // Near the join it is not alerted again.
+        assertTrue(planner.drive(at(a, 450.0), stretch, roads).posts.isEmpty())
     }
 
     @Test
@@ -186,16 +236,20 @@ class RoadAlertPlannerTest {
         assertEquals(listOf(AlertType.SPEED_CAMERA), planner.drive(at(a, 0.0), listOf(camera)).posts.map { it.type })
         val over = planner.drive(at(a, 25.0), listOf(camera), over = true).posts
         assertEquals(listOf(AlertType.SPEED_CAMERA, AlertType.OVER_LIMIT), over.map { it.type })
+        // So that turning Speed camera off in Settings silences it too.
+        assertEquals(AlertType.SPEED_CAMERA, over[1].alsoFollows)
         assertEquals(listOf(AlertType.SPEED_CAMERA), planner.drive(at(a, 50.0), listOf(camera), over = true).posts.map { it.type })
     }
 
     @Test
     fun pedestrianCrossingChimesOnlyOnFastRoadsOrWhenTooFast() {
         val crossing = obj(4, RoadObjectKind.PEDESTRIAN_CROSSING, 0.1)
-        fun wants(limit: Int?, speed: Int?) =
-            RoadAlertPlanner().drive(at(a, 50.0, speed = 10f), listOf(crossing), limit = limit, speed = speed).posts.single().wants
+        fun wants(limit: Int?, speed: Int?, over: Boolean = false) = RoadAlertPlanner()
+            .drive(at(a, 50.0, speed = 10f), listOf(crossing), limit = limit, speed = speed, over = over).posts.single().wants
         assertEquals(AlertLevel.ICON, wants(limit = 50, speed = 48))
-        assertEquals(AlertLevel.CHIME, wants(limit = 50, speed = 56))
+        // A little over, but within the speed warning's margin: the sign does not say over, so no chime.
+        assertEquals(AlertLevel.ICON, wants(limit = 50, speed = 53))
+        assertEquals(AlertLevel.CHIME, wants(limit = 50, speed = 58, over = true))
         assertEquals(AlertLevel.CHIME, wants(limit = 60, speed = 55))
         assertEquals(AlertLevel.ICON, wants(limit = null, speed = 70))
     }

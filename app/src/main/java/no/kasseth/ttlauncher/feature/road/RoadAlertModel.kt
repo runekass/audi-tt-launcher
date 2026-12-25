@@ -41,7 +41,8 @@ class RoadAlertModel(
     private fun tick() {
         val position = (road.state.value as? RoadState.OnRoad)?.position
         val sign = speedSign.state.value
-        val ahead = position?.takeIf { it.certainty != Certainty.UNSURE }?.let {
+        // While unsure, the road ahead is only the car's own link; the planner starts nothing new on it.
+        val ahead = position?.let {
             val pieces = roadAhead(it, road.graph, planner.lookaheadMeters(it.speedMps?.toDouble()))
             objectsAhead(pieces, road.objects)
         }.orEmpty()

@@ -24,6 +24,15 @@ private const val AlertLifeMillis = 3_000L
 /** Two objects of a kind this close, such as two cameras at one spot, are alerted as one. */
 private const val TwinMeters = 30.0
 
+/**
+ * An alerted object whose distance grows by more than this, right after being near, was passed: the next
+ * nearest of its placements, on another sequence, has taken its place.
+ */
+private const val JumpMeters = 25.0
+
+/** A passed object is not alerted again for this long, as the alert centre does with its keys. */
+private const val ForgetPassedMillis = 5 * 60_000L
+
 /** From this limit up a pedestrian crossing chimes; below it, only when driving over the limit. */
 private const val CrossingChimeFromKmh = 60
 
@@ -35,14 +44,25 @@ fun roadObjectKey(id: Long) = "nvdb-$id"
 
 /**
  * Turns the objects ahead into alerts, once a second. An object is alerted [leadMeters] before it, and
- * goes as soon as it is passed. Nothing is alerted while the road is not sure, since the
- * objects ahead could be another road's; in a tunnel, where the position is estimated, it goes on.
- * A speed camera shows the limit and the car's speed, and sounds once more when the car is over the limit.
+ * goes as soon as it is passed; an object with several placements, as a stretch over two sequences, is
+ * alerted once, at the first. While the road is not sure no new alert starts, since the objects ahead could
+ * be another road's; those given go on while the car stays on the same link. In a tunnel, where the
+ * position is estimated, alerts go on. A speed camera shows the limit and the car's speed, and sounds once
+ * more when the car is over the limit.
  */
 class RoadAlertPlanner {
     /** The objects alerted, with how far ahead they were last. */
     private val active = HashMap<Long, Double>()
     private val overSounded = HashSet<Long>()
+
+    /** Objects left out as twins of an alerted one, by that one: they are passed with it. */
+    private val twins = HashMap<Long, MutableSet<Long>>()
+
+    /** Objects passed, and when. */
+    private val passedAt = HashMap<Long, Long>()
+
+    /** The link of the last sure or estimated position, on which alerts may go on while unsure. */
+    private var sureLink: String? = null
 
     /** How far ahead the road must be followed at [speedMps]. */
     fun lookaheadMeters(speedMps: Double?): Double = leadMeters(RoadObjectKind.SPEED_CAMERA, speedMps) + 100
@@ -59,52 +79,96 @@ class RoadAlertPlanner {
         over: Boolean,
         now: Long,
     ): RoadAlertPlan {
-        if (position == null || position.certainty == Certainty.UNSURE) {
+        passedAt.entries.removeAll { now - it.value >= ForgetPassedMillis }
+        val unsure = position?.certainty == Certainty.UNSURE
+        if (position == null || (unsure && position.link.id != sureLink)) {
             // Not passed, only unknown: the alerts lapse and may go on, without a sound, once sure again.
-            active.clear()
-            overSounded.clear()
+            dropActive()
+            sureLink = null
             return RoadAlertPlan(emptyList(), emptyList())
         }
+        if (!unsure) sureLink = position.link.id
         val speed = position.speedMps?.toDouble()
+        val behind = maxOf(PassedMeters, (speed ?: 0.0) * 2)
         val posts = mutableListOf<Alert>()
+        val passed = mutableListOf<String>()
         val taken = mutableListOf<ObjectAhead>()
-        for (next in ahead) {
+        // Those already alerted first, so a twin never takes the place of the one alerted.
+        for (next in ahead.sortedBy { it.obj.id !in active }) {
             val id = next.obj.id
-            val known = id in active
-            if (!known && next.meters > leadMeters(next.obj.kind, speed)) continue
-            if (!known && taken.any { it.obj.kind == next.obj.kind && abs(it.meters - next.meters) < TwinMeters }) continue
+            if (id in passedAt) continue
+            val last = active[id]
+            if (last != null) {
+                if (last <= behind && next.meters > last + JumpMeters) {
+                    markPassed(id, now, passed)
+                    continue
+                }
+            } else {
+                if (unsure || next.meters > leadMeters(next.obj.kind, speed)) continue
+                // A twin goes with the one alerted, also once that one is behind the car.
+                if (twins.values.any { id in it }) continue
+                val twin = taken.firstOrNull { it.obj.kind == next.obj.kind && abs(it.meters - next.meters) < TwinMeters }
+                if (twin != null) {
+                    twins.getOrPut(twin.obj.id) { HashSet() }.add(id)
+                    continue
+                }
+            }
             taken += next
             active[id] = next.meters
-            posts += alertFor(next, speed, limitKmh, speedKmh, now)
+            posts += alertFor(next, speed, limitKmh, speedKmh, over, now)
             if (next.obj.kind == RoadObjectKind.SPEED_CAMERA && over && overSounded.add(id)) {
-                posts += Alert("${roadObjectKey(id)}-over", AlertType.OVER_LIMIT, expiresAt = now + AlertLifeMillis)
+                posts += Alert(
+                    key = "${roadObjectKey(id)}-over",
+                    type = AlertType.OVER_LIMIT,
+                    expiresAt = now + AlertLifeMillis,
+                    alsoFollows = AlertType.SPEED_CAMERA,
+                )
             }
         }
         val still = taken.mapTo(HashSet()) { it.obj.id }
-        val passed = mutableListOf<String>()
-        val behind = maxOf(PassedMeters, (speed ?: 0.0) * 2)
-        active.entries.removeAll { (id, last) ->
-            val gone = id !in still
-            if (gone) {
+        for ((id, last) in active.entries.toList()) {
+            if (id in still) continue
+            if (last <= behind) {
+                markPassed(id, now, passed)
+            } else {
+                active.remove(id)
                 overSounded.remove(id)
-                if (last <= behind) passed += roadObjectKey(id)
+                twins.remove(id)
             }
-            gone
         }
         return RoadAlertPlan(posts, passed)
     }
 
     fun reset() {
-        active.clear()
-        overSounded.clear()
+        dropActive()
+        passedAt.clear()
+        sureLink = null
     }
 
-    private fun alertFor(next: ObjectAhead, speed: Double?, limitKmh: Int?, speedKmh: Int?, now: Long): Alert {
+    private fun dropActive() {
+        active.clear()
+        overSounded.clear()
+        twins.clear()
+    }
+
+    /** [id] is passed, and so are its twins. */
+    private fun markPassed(id: Long, now: Long, passed: MutableList<String>) {
+        val all = listOf(id) + twins.remove(id).orEmpty()
+        all.forEach {
+            active.remove(it)
+            overSounded.remove(it)
+            passedAt[it] = now
+            passed += roadObjectKey(it)
+        }
+    }
+
+    private fun alertFor(next: ObjectAhead, speed: Double?, limitKmh: Int?, speedKmh: Int?, over: Boolean, now: Long): Alert {
         val kind = next.obj.kind
         val camera = kind == RoadObjectKind.SPEED_CAMERA
         val wants = when (kind) {
             RoadObjectKind.PEDESTRIAN_CROSSING -> {
-                val fast = limitKmh != null && (limitKmh >= CrossingChimeFromKmh || (speedKmh != null && speedKmh > limitKmh))
+                // Over the limit as the speed sign judges it, with the margin and delay set for the warning.
+                val fast = (limitKmh != null && limitKmh >= CrossingChimeFromKmh) || over
                 if (fast) AlertLevel.CHIME else AlertLevel.ICON
             }
             else -> kind.alertType.defaultLevel

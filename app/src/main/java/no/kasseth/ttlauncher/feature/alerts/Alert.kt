@@ -56,7 +56,8 @@ enum class AlertType(
  * can only lower it. [expiresAt] is in [android.os.SystemClock.elapsedRealtime] time.
  *
  * [title] replaces the type's name, shown and spoken. [limitKmh] shows a speed sign beside the alert, and
- * [speedKmh] the car's own speed beside the distance.
+ * [speedKmh] the car's own speed beside the distance. [alsoFollows] is a second type whose setting the
+ * alert must obey too, as a camera's over-limit chime goes when Speed camera is turned off.
  */
 data class Alert(
     val key: String,
@@ -68,6 +69,7 @@ data class Alert(
     val title: String? = null,
     val limitKmh: Int? = null,
     val speedKmh: Int? = null,
+    val alsoFollows: AlertType? = null,
 ) {
     val priority: AlertPriority get() = type.priority
 }

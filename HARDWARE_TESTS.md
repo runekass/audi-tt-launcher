@@ -254,7 +254,7 @@ Speed cameras, speed bumps, level crossings, pedestrian crossings, toll stations
 | The banner goes as soon as the camera is passed | |
 | A camera for the other direction on a divided road (E6, E18): no alert | |
 | A camera in a tunnel (Operatunnelen): alerted although the GPS is gone | |
-| Over the limit near a camera: one more chime | |
+| Over the limit near a camera: one more chime; none with Speed camera Off in Settings > Alerts | |
 | A speed bump: a chime about 6 s before | |
 | A pedestrian crossing at 50 km/h: an icon, no sound; at 60 km/h or more: a chime | |
 | A toll station: an icon, no sound | |
