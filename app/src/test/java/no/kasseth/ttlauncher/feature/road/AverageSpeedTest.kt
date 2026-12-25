@@ -87,7 +87,8 @@ class AverageSpeedTest {
     private val graph = RoadGraph(listOf(a, b, q))
 
     /** From 200 m to 800 m, controlled northwards. */
-    private fun check(travel: Travel = Travel.WITH) = RoadObject(9, RoadObjectKind.AVERAGE_SPEED, 100, 0.2, 0.8, travel, lengthMeters = 600.0)
+    private fun check(travel: Travel = Travel.WITH) =
+        RoadObject(9, RoadObjectKind.AVERAGE_SPEED, 100, 0.2, 0.8, travel, lengthMeters = 600.0, startMeters = 0.0, pieceMeters = 600.0)
 
     private fun on(y: Double, certainty: Certainty = Certainty.SURE, road: String = "main") = when {
         road == "other" -> RoadPosition(q, y, true, 25f, certainty, 5.0, 0L)
@@ -95,9 +96,15 @@ class AverageSpeedTest {
         else -> RoadPosition(b, y - 500, true, 25f, certainty, 5.0, 0L)
     }
 
-    private fun AverageSpeedTracker.at(second: Int, position: RoadPosition, objects: List<RoadObject>, limit: Int? = 80): AverageUpdate {
+    private fun AverageSpeedTracker.at(
+        second: Int,
+        position: RoadPosition,
+        objects: List<RoadObject>,
+        limit: Int? = 80,
+        roads: RoadGraph = graph,
+    ): AverageUpdate {
         val index = RoadObjectIndex(objects)
-        val ahead = objectsAhead(roadAhead(position, graph, 500.0), index)
+        val ahead = objectsAhead(roadAhead(position, roads, 500.0), index)
         return update(position, ahead, index, limit, now = second * 1_000L)
     }
 
@@ -142,7 +149,8 @@ class AverageSpeedTest {
         assertFalse(reading.estimated)
     }
 
-    private fun AverageSpeedTracker.lost(second: Int) = update(null, emptyList(), RoadObjectIndex(listOf(check())), 80, second * 1_000L)
+    private fun AverageSpeedTracker.lost(second: Int, objects: List<RoadObject> = listOf(check()), limit: Int? = 80) =
+        update(null, emptyList(), RoadObjectIndex(objects), limit, second * 1_000L)
 
     @Test
     fun losingTheRoadAtTheStartStillStartsItWhereTheCarIsInside() {
@@ -219,5 +227,152 @@ class AverageSpeedTest {
         assertTrue(inTunnel!!.estimated)
         // And it stays marked once out again, since part of it was estimated.
         assertTrue(tracker.at(14, on(350.0), objects).posts.single().average!!.estimated)
+    }
+
+    // A check in two pieces, as NVDB places one over two sequences: the last 200 m of sequence 300, a link of
+    // 400 m, then 3,000 m of sequence 200, which runs on north in links of 500 m. 3,200 m in all, from y = 200.
+
+    private val p = link("P", 300, 0.0, 1.0, "s0", "m0", 0.0, 0.0, 400.0)
+    private val northwards = (0 until 8).map { i ->
+        link("L$i", 200, i / 8.0, (i + 1) / 8.0, "m$i", "m${i + 1}", 0.0, 400.0 + 500 * i, 900.0 + 500 * i)
+    }
+    private val longGraph = RoadGraph(listOf(p) + northwards)
+
+    private val firstPiece = RoadObject(7, RoadObjectKind.AVERAGE_SPEED, 300, 0.5, 1.0, Travel.WITH, 3200.0, startMeters = 0.0, pieceMeters = 200.0)
+    private val secondPiece = RoadObject(7, RoadObjectKind.AVERAGE_SPEED, 200, 0.0, 0.75, Travel.WITH, 3200.0, startMeters = 200.0, pieceMeters = 3000.0)
+
+    /** As NVDB may list them: the second piece first. */
+    private val pieces = listOf(secondPiece, firstPiece)
+
+    /** On the long road, [y] metres north of its south end. */
+    private fun along(y: Double, certainty: Certainty = Certainty.SURE, speed: Float = 25f): RoadPosition {
+        if (y < 400) return RoadPosition(p, y, true, speed, certainty, 5.0, 0L)
+        val i = ((y - 400) / 500).toInt().coerceAtMost(7)
+        return RoadPosition(northwards[i], y - 400 - 500 * i, true, speed, certainty, 5.0, 0L)
+    }
+
+    private fun AverageSpeedTracker.drive(second: Int, position: RoadPosition, objects: List<RoadObject> = pieces, limit: Int? = 80) =
+        at(second, position, objects, limit, longGraph)
+
+    /** From the south end at 25 m/s (90 km/h) to [y]: the check starts at second 8. */
+    private fun AverageSpeedTracker.driveTo(y: Double, objects: List<RoadObject> = pieces) {
+        for (second in 0..(y / 25).toInt()) drive(second, along(second * 25.0), objects)
+    }
+
+    @Test
+    fun aCheckInPiecesIsMeasuredFromItsFirstPieceInTheOrderDriven() {
+        val tracker = AverageSpeedTracker()
+        // Coming up: the first piece's start, 200 m ahead.
+        assertEquals(200, tracker.drive(0, along(0.0)).posts.single().metersAway)
+        for (second in 1..4) tracker.drive(second, along(second * 25.0))
+        // Lost from 100 m before the start, as at a tunnel mouth; found 400 m in, 200 m into the second piece.
+        for (second in 5..23) tracker.lost(second, pieces)
+        val found = tracker.drive(24, along(600.0)).posts.single()
+        assertEquals(7L, tracker.runningId)
+        assertEquals(2800.0, found.metersAway!!.toDouble(), 2.0)
+    }
+
+    @Test
+    fun afterTheTrueStartACheckIsNeverStartedNotEvenAtItsNextPiece() {
+        // Joined 150 m in, on the first piece, and on over the second piece's entry: nothing at all.
+        val joined = AverageSpeedTracker()
+        for (second in 0..40) {
+            assertTrue("second $second", joined.drive(second, along(350.0 + second * 25.0)).posts.isEmpty())
+        }
+        assertNull(joined.runningId)
+        // Started at its start, then started over, as after a restart of the app, just before the second piece.
+        val restarted = AverageSpeedTracker()
+        restarted.driveTo(300.0)
+        assertEquals(7L, restarted.runningId)
+        restarted.reset()
+        for (second in 13..30) {
+            assertTrue("second $second", restarted.drive(second, along(second * 25.0)).posts.isEmpty())
+        }
+        assertNull(restarted.runningId)
+    }
+
+    @Test
+    fun aSurePositionCorrectsATunnelEstimateThatRanAhead() {
+        val tracker = AverageSpeedTracker()
+        tracker.driveTo(1_000.0)
+        // In the tunnel the estimate runs at 50 m/s for 12 s: 300 m ahead of the car by the end.
+        for (second in 41..52) tracker.drive(second, along(1_000.0 + 50 * (second - 40), Certainty.ESTIMATED, speed = 50f))
+        // Out at 1,325 m: 1,125 m driven in 45 s, still 90 km/h, and marked estimated.
+        val out = tracker.drive(53, along(1_325.0)).posts.single()
+        assertEquals(2075.0, out.metersAway!!.toDouble(), 3.0)
+        assertEquals(90, out.average!!.averageKmh)
+        assertTrue(out.average!!.estimated)
+    }
+
+    @Test
+    fun aQueueWithGpsNoiseAddsNoDistance() {
+        val tracker = AverageSpeedTracker()
+        tracker.driveTo(1_000.0)
+        // Three minutes at walking pace, the GPS 8 m to either side of the car every second.
+        for (second in 41..220) {
+            val noise = if (second % 2 == 0) 8.0 else -8.0
+            tracker.drive(second, along(1_000.0 + 0.5 * (second - 40) + noise, speed = 0.5f))
+        }
+        val after = tracker.drive(221, along(1_090.5, speed = 0.5f)).posts.single()
+        assertEquals(7L, tracker.runningId)
+        assertEquals(2309.5, after.metersAway!!.toDouble(), 3.0)
+    }
+
+    @Test
+    fun withoutARoadTheAverageIsHiddenUntilTheRoadIsBack() {
+        val tracker = AverageSpeedTracker()
+        tracker.driveTo(1_000.0)
+        for (second in 41..49) {
+            val reading = tracker.lost(second, pieces).posts.single().average!!
+            assertNull("second $second", reading.averageKmh)
+            assertNull("second $second", reading.targetKmh)
+        }
+        // Back at 1,250 m: 1,050 m in 42 s.
+        val back = tracker.drive(50, along(1_250.0)).posts.single().average!!
+        assertEquals(90, back.averageKmh)
+        assertNotNull(back.targetKmh)
+    }
+
+    @Test
+    fun anUnknownLimitShowsTheAverageWithoutASpeedToKeep() {
+        val tracker = AverageSpeedTracker()
+        tracker.driveTo(1_000.0)
+        for (second in 41..50) {
+            val alert = tracker.drive(second, along(second * 25.0), limit = null).posts.single()
+            assertEquals(90, alert.average!!.averageKmh)
+            assertNull("second $second", alert.average!!.targetKmh)
+            assertFalse(alert.average!!.slowDown)
+            assertNull(alert.limitKmh)
+        }
+        // The same limit on both sides: the part between had it too.
+        assertNotNull(tracker.drive(51, along(51 * 25.0)).posts.single().average!!.targetKmh)
+        // Another limit after it: what the part between allowed cannot be known, so no speed to the end.
+        val other = AverageSpeedTracker()
+        other.driveTo(1_000.0)
+        for (second in 41..50) other.drive(second, along(second * 25.0), limit = null)
+        for (second in 51..60) {
+            val alert = other.drive(second, along(second * 25.0), limit = 60).posts.single()
+            assertEquals(90, alert.average!!.averageKmh)
+            assertNull("second $second", alert.average!!.targetKmh)
+        }
+    }
+
+    @Test
+    fun theChecksOwnCamerasAreFoldedIntoIt() {
+        fun camera(id: Long, sequence: Long, at: Double, travel: Travel = Travel.WITH) =
+            RoadObject(id, RoadObjectKind.SPEED_CAMERA, sequence, at, at, travel)
+        val start = camera(101, 300, 0.5)
+        val end = camera(102, 200, 0.75)
+        val middle = camera(103, 200, 0.4)
+        val linked = camera(104, 200, 0.5)
+        val otherWay = camera(105, 200, 0.75, Travel.AGAINST)
+        val check = pieces.map { it.copy(cameras = listOf(104L)) }
+        val objects = check + listOf(start, end, middle, linked, otherWay)
+        val tracker = AverageSpeedTracker()
+        // Coming up and under way: its start and end cameras and the one NVDB links to it, not the others.
+        assertEquals(setOf(101L, 102L, 104L), tracker.drive(0, along(0.0), objects).folded)
+        for (second in 1..60) tracker.drive(second, along(second * 25.0), objects)
+        assertEquals(7L, tracker.runningId)
+        assertEquals(setOf(101L, 102L, 104L), tracker.drive(61, along(61 * 25.0), objects).folded)
     }
 }

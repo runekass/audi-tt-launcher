@@ -145,6 +145,9 @@ class AlertCentre(
         }
     }
 
+    /** Whether alerts of [type] are given at all, as set in Settings > Alerts. */
+    fun isOn(type: AlertType): Boolean = prefs.enabled && prefs.levelFor(type) != AlertLevel.OFF
+
     private fun isMuted() = tripMuted || clock() < mutedUntil || prefs.mutedUntilOn
 
     private fun level(alert: Alert): AlertLevel =

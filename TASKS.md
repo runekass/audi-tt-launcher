@@ -349,10 +349,9 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
 
 **3b: average speed check (branch `feature/average-speed`)**
 - [x] Average speed check from NVDB's 823 Streknings-ATK: the stretch itself is the check, so start and
-  end are never paired by being close. Only stretches with an Id nummer and at least 500 m. Length from
-  the road references. Alerted like a camera 15 s before the start; started when the car is inside the
-  stretch in its direction, having seen the start ahead; ended at the end, given up if the car leaves the
-  road
+  end are never paired by being close. Only stretches with an Id nummer and at least 500 m. Alerted like a
+  camera 15 s before the start; started when the car is inside the stretch in its direction, having seen
+  the start ahead; ended at the end, given up if the car leaves the road
 - [x] Shows the distance left, the average and the speed that ends the average at the limit:
   `allowed time = so far + (L - d) / G; time left = allowed time - t; target = (L - d) / time left;
   shown = min(target, G)`. Never a speed over the limit. "Slow down" without a number when no time is
@@ -362,6 +361,13 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   further in than it could have driven (found on the emulator in Ellingsøytunnelen)
 - [x] Tests: the wrong direction, passing, a parallel road, the average, a target over the limit, no time
   left, leaving the road, unsure, a tunnel, a gap at the start
+- [x] Fixes from Rune's review of PR #4, each with a test that failed first: a check over several
+  placements is one stretch, its pieces ordered as driven with their own metres from NVDB's road segments;
+  only the first piece's entry is the start, so a car joining or starting up after it gets no check; the
+  distance is the car's place in the check when sure, corrected down after a tunnel estimate, and GPS
+  noise in a queue adds nothing; without a live limit NVDB's limit for the road position, else the
+  average without a speed to keep; without a road the average is hidden until the road is back; a check
+  under way stays the main banner below critical alerts, with its own start and end cameras folded in
 - [ ] In the car: HARDWARE_TESTS section 12
 
 **3c, still to build**

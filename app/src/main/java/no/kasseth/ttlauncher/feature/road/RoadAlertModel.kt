@@ -48,10 +48,17 @@ class RoadAlertModel(
             val pieces = roadAhead(it, road.graph, planner.lookaheadMeters(it.speedMps?.toDouble()))
             objectsAhead(pieces, road.objects)
         }.orEmpty()
+        val live = sign.sign?.takeIf { it.live }?.kmh
+        // Where the sign cannot know the limit, as in a tunnel, NVDB's for the road position; never the kept one.
+        val checks = average.update(position, ahead, road.objects, live ?: position?.let(speedSign::limitOnRoad), clock())
+        checks.posts.forEach(alerts::post)
+        checks.passed.forEach(alerts::passed)
+        // A check's own cameras are in its banner, unless the check is turned off and they must alert alone.
+        val folded = if (alerts.isOn(AlertType.AVERAGE_SPEED)) checks.folded else emptySet()
         val plan = planner.update(
             position = position,
-            ahead = ahead,
-            limitKmh = sign.sign?.takeIf { it.live }?.kmh,
+            ahead = ahead.filterNot { it.obj.kind == RoadObjectKind.SPEED_CAMERA && it.obj.id in folded },
+            limitKmh = live,
             speedKmh = sign.speed,
             over = sign.over,
             now = clock(),
@@ -60,9 +67,5 @@ class RoadAlertModel(
             if (alert.type != AlertType.OVER_LIMIT || sign.soundOn) alerts.post(alert)
         }
         plan.passed.forEach(alerts::passed)
-        // The kept limit too, as in a tunnel, where the check goes on.
-        val checks = average.update(position, ahead, road.objects, sign.sign?.kmh, clock())
-        checks.posts.forEach(alerts::post)
-        checks.passed.forEach(alerts::passed)
     }
 }

@@ -58,7 +58,8 @@ enum class AlertType(
  * [title] replaces the type's name, shown and spoken. [limitKmh] shows a speed sign beside the alert, and
  * [speedKmh] the car's own speed beside the distance. [alsoFollows] is a second type whose setting the
  * alert must obey too, as a camera's over-limit chime goes when Speed camera is turned off. [average] is
- * what an average speed check under way shows.
+ * what an average speed check under way shows. A [leading] alert, as a check under way, stays the main one
+ * before all but critical alerts.
  */
 data class Alert(
     val key: String,
@@ -72,6 +73,7 @@ data class Alert(
     val speedKmh: Int? = null,
     val alsoFollows: AlertType? = null,
     val average: AverageReading? = null,
+    val leading: Boolean = false,
 ) {
     val priority: AlertPriority get() = type.priority
 }

@@ -32,6 +32,18 @@ class AlertQueueTest {
     }
 
     @Test
+    fun `a check under way stays the main alert before all but critical ones`() {
+        queue.post(Alert("check", AlertType.AVERAGE_SPEED, expiresAt = time + 60_000, metersAway = 2400, leading = true))
+        queue.post(alert("bump", AlertType.SPEED_BUMP, secondsAway = 6))
+        queue.post(alert("camera", secondsAway = 4))
+        assertEquals("check", queue.shown(asked).main?.key)
+        queue.post(alert("accident", AlertType.ACCIDENT, secondsAway = 30))
+        val shown = queue.shown(asked)
+        assertEquals("accident", shown.main?.key)
+        assertEquals(listOf("check", "camera"), shown.small.map { it.key })
+    }
+
+    @Test
     fun `sounds come by priority, then by time to the point, one each`() {
         queue.post(alert("far camera", secondsAway = 15))
         queue.post(alert("near camera", secondsAway = 5))
