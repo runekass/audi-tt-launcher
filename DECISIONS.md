@@ -903,3 +903,10 @@ it on for his Google Cloud project and has a key (2026-12-24).
   tunnel ran out of limits. Without coverage in the tunnel, only saved limits are there.
 - The alert is NEW_LIMIT at normal priority, so a camera or an average speed check takes the banner and
   the new limit shows as an icon beside it.
+
+## 2026-12-26: Phase 4 changed to fit where the car is driven
+
+- Rune lives in Vanvikan, so the ferry Flakk-Rørvik is used more than any mountain pass: a ferry card takes
+  the mountain pass card's place, which waits until it is wanted (Rune).
+- Slippery road uses Statens vegvesen's road weather stations first and MET's forecast where there are none.
+  The stations stand by the road and are read every 10 minutes; a forecast is for the air.
