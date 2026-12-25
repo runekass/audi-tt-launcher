@@ -54,7 +54,14 @@ an architecture overview and a plan for Phase 1, for Rune's approval.
 - [ ] An iPhone paired in the car was not listed (Rune, 2026-12-23). The Phones screen now says how many
   other devices Android's Bluetooth has paired, and phones that report no device class count too.
   Next: Rune reads that line and Android's Bluetooth page; if Android has nothing, the XTRONS pairs
-  through its own chip and its Bluetooth app would have to be read some other way
+  through its own chip and its Bluetooth app would have to be read some other way.
+  2026-12-25 (Rune): unpaired all, paired the iPhone again from **Pair a new phone**: still not listed,
+  while an OBD2 scanner paired with Android's Bluetooth was. So Android's Bluetooth works, and the iPhone
+  most likely pairs with the XTRONS chip. Next: look at the unit over adb (which app **Pair a new phone**
+  opens, and whether the XTRONS Bluetooth app shares its phones), before any code
+- [x] OBD2 scanners are no longer listed as phones: they report no device class, as some phones do, so a
+  device named like one (OBD, ELM327, Vgate and others) is left out (2026-12-25). Unit tests; not yet in
+  the car
 - [ ] Tell which paired phone is connected, for Automatic startup: only after 5a shows the XTRONS pairs
   through Android
 - [ ] Maybe later: a "…" button per phone, as in MBUX, if there turns out to be something to put there

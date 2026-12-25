@@ -484,6 +484,13 @@ number, only a faint ring and the reason, whenever it is not sure.
 - Checked on the emulator: the simulated list and its icons; with the real source switched in for the
   test only, the permission row and Android's question, "No paired phones yet" and "Bluetooth is off".
   No phone was paired on the emulator.
+- 2026-12-25, in the car (Rune): an OBD2 scanner paired with Android's Bluetooth was listed as a phone,
+  and the iPhone, paired again from **Pair a new phone**, was not. Scanners report no device class, like
+  the phones counted for that reason (2026-12-23), so one named as OBD2 adapters are sold (obd, elm327,
+  vgate, vlink, veepeak, konnwei, carista) is left out. Only from the start of a word, as "obd" is also in
+  "Jakob Dahl", and never a device that says it is a phone (review of PR #9).
+  The name is only compared, never kept or logged. The iPhone not being listed while the scanner is points
+  to the XTRONS pairing phones with its own chip; that is looked into on the unit before any change.
 
 ## 2026-12-23: icons instead of words in the Profiles list (Rune)
 - Each profile row ends in icons: phone (Phones), palette (Theme), pencil (Rename), bin (Delete) and
