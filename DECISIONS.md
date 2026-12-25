@@ -645,6 +645,16 @@ it on for his Google Cloud project and has a key (2026-12-24).
 - NVDB object types are built from their entry in the data catalogue, not from ids or fields guessed.
 - The speed warning's chime will move onto the alert centre, so no feature plays sound by itself.
 
+## 2026-12-25: A private GitHub repository as the backup
+
+- The code is pushed to a private GitHub repository (Rune, 2026-12-25), and every step is pushed after
+  its commit. Before the first push the whole history was checked: no `local.properties`, no API key,
+  no DATEX password and no email address had ever been committed. `local.properties` stays on the Mac.
+- Git signs in through the GitHub CLI (`gh`). The repository sets `http.postBuffer` to 500 MB, since
+  the first push of the 14 MB history was otherwise refused with HTTP 401.
+- The bundled station logos are the broadcasters' trademarks: fine in a private repository, to be
+  looked at again before anything is made public.
+
 ## 2026-12-25: The alert centre (Phase 1)
 
 - Not a widget. `AlertCentre` lives in `LauncherApplication`, like guidance, and features post alerts
