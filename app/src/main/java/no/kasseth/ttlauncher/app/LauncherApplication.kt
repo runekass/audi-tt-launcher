@@ -37,6 +37,10 @@ import no.kasseth.ttlauncher.feature.maps.NavigationSettings
 import no.kasseth.ttlauncher.feature.profiles.BluetoothPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.PhoneSource
 import no.kasseth.ttlauncher.feature.radio.RadioPlayer
+import no.kasseth.ttlauncher.feature.road.RoadTracker
+import no.kasseth.ttlauncher.feature.road.TripRecorder
+import no.kasseth.ttlauncher.feature.road.TripSettings
+import no.kasseth.ttlauncher.feature.speed.SpeedSignModel
 import no.kasseth.ttlauncher.feature.profiles.SimulatedPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.UnavailablePhoneSource
 
@@ -79,6 +83,17 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
         }
         AlertCentre(this, AlertSettings(settingsStore), googleSpeaks)
     }
+
+    val tripSettings: TripSettings by lazy { TripSettings(settingsStore) }
+
+    /** Recorded trips, kept on the unit only, when turned on in Settings. */
+    val trips: TripRecorder by lazy { TripRecorder(this) }
+
+    /** The car's position and road for the whole app; kept going behind other apps by RoadService. */
+    val road: RoadTracker by lazy { RoadTracker(this, trips, tripSettings) }
+
+    /** The speed limit and over-limit warning, also while another app is in front. */
+    val speedSign: SpeedSignModel by lazy { SpeedSignModel(this, road, settingsRepository, alerts) }
 
     val profileRepository: ProfileRepository by lazy {
         RoomProfileRepository(

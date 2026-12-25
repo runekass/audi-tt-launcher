@@ -11,7 +11,8 @@
     <uses-permission-sdk-23 android:name="android.permission.BLUETOOTH" tools:node="remove" />
     <uses-permission-sdk-23 android:name="android.permission.BLUETOOTH_ADMIN" tools:node="remove" />
 
-    <!-- For the map widget. Asked for when a map is added, and never needed for anything else. -->
+    <!-- For the map, the speed sign and the road position. Asked for when a map is added. Only while in
+         use: behind other apps the position comes through RoadService, never as background location. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
@@ -21,6 +22,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- For the road position, speed sign and road alerts while another app, such as Google Maps, is in
+         front. Granted on install; the service runs only once the position has been allowed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <!-- So the map shows traffic only while it can be fetched, never stale traffic as if it were live.
          Granted on install. -->
@@ -92,6 +97,12 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- Keeps the road position going behind other apps, with the quietest possible notification. -->
+        <service
+            android:name=".feature.road.RoadService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <!-- Gets the next turn from the Navigation SDK while the launcher guides. Only the app itself binds. -->
         <service

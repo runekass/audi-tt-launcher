@@ -39,6 +39,7 @@ import no.kasseth.ttlauncher.feature.podcast.NrkPodcastSource
 import no.kasseth.ttlauncher.feature.podcast.PodcastViewModel
 import no.kasseth.ttlauncher.feature.radio.NrkProgrammeGuide
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
+import no.kasseth.ttlauncher.feature.road.RoadService
 
 class MainActivity : ComponentActivity() {
 
@@ -113,6 +114,21 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startRoad()
+    }
+
+    /**
+     * The road position and speed sign for the whole app, kept going behind other apps by [RoadService].
+     * Started each time the launcher is shown, since Android allows the service only from the front.
+     */
+    fun startRoad() {
+        RoadService.start(this)
+        launcher.road.start()
+        launcher.speedSign.start()
     }
 
     override fun onNewIntent(intent: Intent) {

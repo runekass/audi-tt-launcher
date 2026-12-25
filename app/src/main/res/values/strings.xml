@@ -36,6 +36,22 @@
     <string name="speed_unavailable">Limits not available</string>
     <string name="speed_unsure">Unsure which road</string>
     <string name="speed_no_road">No limit known here</string>
+    <string name="speed_tunnel">No GPS: position estimated</string>
+    <string name="road_channel">Road position</string>
+    <string name="road_notification">TT Launcher: road alerts on</string>
+    <string name="settings_trips">Trips</string>
+    <string name="trips_record">Record trips</string>
+    <plurals name="trips_count">
+        <item quantity="one">%d trip</item>
+        <item quantity="other">%d trips</item>
+    </plurals>
+    <string name="trips_saved">%1$s, %2$s MB on this unit</string>
+    <string name="trips_copy">Copy to Downloads</string>
+    <string name="trips_delete">Delete all</string>
+    <string name="trips_copied">%1$s copied to Download/TTLauncher</string>
+    <string name="trips_copy_failed">The trips could not be copied</string>
+    <string name="trips_deleted">All trips deleted</string>
+    <string name="trips_explanation">While on, the GPS positions of each drive are saved on this unit, one file a trip, to test the road position on real drives. They are never sent anywhere and never written to the system log. Up to 30 trips are kept; the oldest go first. Copy to Downloads puts them in Download/TTLauncher, where a file manager can reach them.</string>
     <string name="speed_variable_active">%1$s now</string>
     <string name="speed_variable_possible">%1$s may apply</string>
     <string name="speed_variable_school">School zone</string>

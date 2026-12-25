@@ -227,3 +227,19 @@ While parked: Settings > Alerts > Send test alerts, then Home. A test alert coun
 | During a route with Google's voice on: Road closed still speaks, Speed camera chimes | |
 | The over-limit chime still plays, through the alert centre, and the mute silences it | |
 | Alerts are heard with Google Maps in front (sound only, no banner) | |
+
+## 10. Road position and tunnel mode
+Turn on Settings > Trips > Record trips before driving, so the drives can be replayed later.
+
+| Check | Result |
+|---|---|
+| After installing: no notification shows, and nothing new is asked | |
+| The speed sign shows the limit as before, and turns green within a few seconds of driving off | |
+| With Google Maps in front: driving over the limit still chimes | |
+| Back in the launcher after a while in Google Maps: the sign is up to date at once | |
+| A motorway with a ramp beside it: the sign does not jump to the ramp's limit while staying on the motorway | |
+| Driving under a bridge or over one: the limit does not change to the other road's | |
+| A divided road (E6, E18): the right limit for the direction driven | |
+| A tunnel: the last limit stays with a yellow bolt and "No GPS: position estimated"; no chime inside | |
+| Out of the tunnel: green again within a few seconds | |
+| Settings > Trips shows the trips; Copy to Downloads puts them in Download/TTLauncher | |

@@ -134,7 +134,10 @@ fun positionStatus(permitted: Boolean, accuracyMeters: Float?, ageMillis: Long?)
 @Composable
 fun rememberLocationRequest(): () -> Unit {
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        // The road position starts at once, rather than the next time the launcher is shown.
+        if (granted.values.any { it }) (context as? no.kasseth.ttlauncher.app.MainActivity)?.startRoad()
+    }
     return {
         if (!hasLocationPermission(context)) {
             launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))

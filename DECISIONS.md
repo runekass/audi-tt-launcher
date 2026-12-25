@@ -681,3 +681,38 @@ it on for his Google Cloud project and has a key (2026-12-24).
   it, so a forgotten mute is seen. It also silences the speed warning's chime; the red sign stays.
 - The over-limit warning stays a red sign and a chime, never a banner (2026-12-23); it is an alert type
   that is not listed in Settings > Alerts, since Settings > Speed warning sets its sound.
+
+## 2026-12-25: Road position and tunnel mode (Phase 2)
+
+- One `RoadTracker` in `LauncherApplication` gets the position for the whole app, once a second at high
+  accuracy, and matches it to NVDB's road network. The speed sign's logic moved out of the widget into
+  `SpeedSignModel` beside it, so the limit and the over-limit chime go on while another app is in front.
+- Behind other apps Android gives an app the position only from a foreground service, so `RoadService`
+  runs while the launcher runs (agreed with Rune). Its notification is the quietest kind: minimum
+  importance, no sound, and no notification permission is asked for, so on Android 13 and later it does
+  not show at all. It can only be started while the launcher is in front, so it is started each time the
+  launcher is shown and when the position is allowed. No background location permission.
+- The road network is NVDB's `vegnett/api/v4/veglenkesekvenser/segmentert`, checked against a real answer
+  for Mastemyr before any parsing was written: 3,130 segments in four pages of 1,000, about 600 KB
+  compressed. Same tiles, cache rules and generic client name as the limits; only the tile's corners are
+  sent. Only the four road kinds seen in that answer are named; anything else is kept as "other".
+- On a divided road NVDB has a centre line and the carriageways. Only the carriageways are kept, since
+  that is where the car is; each keeps its place on the centre line, which Phase 3's objects are placed on.
+  Which way a carriageway runs comes from its lanes' parity, as for the limits, and was checked against
+  E6 at Mastemyr. The opposite carriageway is then never a candidate while the heading is known.
+- Changing road: a road joined to the car's (the next link, a branch) is taken at once; a road not joined
+  to it must win three positions in a row and counts as 5 m further away. Private roads count as 5 m
+  further away, against driveways beside the road. Where roads split the match is unsure, and the road
+  ahead goes past a junction only when one way on is clearly straightest (30 degrees).
+- Tunnel mode: without a usable position (none, or worse than 50 m) for 3 s, the car is moved along its
+  road at the last GPS speed, also through clear junctions, for up to 30 minutes, marked as estimated with
+  the uncertainty growing by 15 % of the distance. When the GPS is back it closes half the gap each second
+  until within 10 m. The speed sign keeps the last limit with a yellow bolt and gives no warning, since
+  there is no real speed. A car stopping in a tunnel queue is still moved on; OBD2 speed (Phase 6) fixes that.
+- Trips (Rune, 2026-12-25: real trips may be stored on the unit): Settings > Trips records each drive's
+  positions to the app's own storage, off by default, one CSV a trip, the newest 30 kept. Never written to
+  the system log, never sent anywhere (left out of Android's cloud backup and device transfer), copied to
+  Download/TTLauncher only when asked. Recorded trips are
+  Rune's real drives, so they never go in Git: `/trips/` is git-ignored for replaying them on the Mac.
+- The emulator repeats its last position, so a GPS outage cannot be shown there; tunnel mode is unit tested
+  and goes in the car test.

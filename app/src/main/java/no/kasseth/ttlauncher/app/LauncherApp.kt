@@ -38,6 +38,7 @@ import java.io.IOException
 import no.kasseth.ttlauncher.feature.alerts.AlertPrefs
 import no.kasseth.ttlauncher.feature.alerts.AlertTestScreen
 import no.kasseth.ttlauncher.feature.alerts.AlertsScreen
+import no.kasseth.ttlauncher.feature.road.TripsScreen
 import no.kasseth.ttlauncher.feature.apps.AppsScreen
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.apps.find
@@ -76,7 +77,7 @@ import no.kasseth.ttlauncher.ui.theme.screenBackground
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
     SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, CONFIRM_SEARCH, SEARCH, CONFIRM_END_ROUTE, RADIO,
-    ALERTS, CONFIRM_ALERT_TEST, ALERT_TEST,
+    ALERTS, CONFIRM_ALERT_TEST, ALERT_TEST, TRIPS,
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -266,6 +267,7 @@ fun LauncherApp(
                     onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
                     onSpeedWarning = { destination = Destination.SPEED_WARNING },
                     onAlerts = { destination = Destination.ALERTS },
+                    onTrips = { destination = Destination.TRIPS },
                     onClose = goHome,
                 )
                 destination == Destination.NAVIGATION -> {
@@ -386,6 +388,49 @@ fun LauncherApp(
                         onLanguage = { language -> save { alerts.settings.setLanguage(language) } },
                         onLevel = { type, level -> save { alerts.settings.setLevel(type, level) } },
                         onTest = { destination = Destination.CONFIRM_ALERT_TEST },
+                        onHome = goHome,
+                        onBack = { destination = Destination.SETTINGS },
+                    )
+                }
+                destination == Destination.TRIPS -> {
+                    val record by launcher.tripSettings.record.collectAsStateWithLifecycle(false)
+                    val summary by launcher.trips.summary.collectAsStateWithLifecycle()
+                    var message by remember { mutableStateOf<String?>(null) }
+                    val resources = androidx.compose.ui.platform.LocalResources.current
+                    val copyFailed = stringResource(R.string.trips_copy_failed)
+                    val deleted = stringResource(R.string.trips_deleted)
+                    TripsScreen(
+                        record = record,
+                        summary = summary,
+                        message = message,
+                        onRecord = { on ->
+                            scope.launch {
+                                try {
+                                    launcher.tripSettings.setRecord(on)
+                                } catch (_: IOException) {
+                                    // The row stays as it was and can be tapped again.
+                                }
+                            }
+                        },
+                        onCopy = {
+                            scope.launch {
+                                val count = launcher.trips.copyToDownloads()
+                                message = if (count > 0) {
+                                    resources.getString(
+                                        R.string.trips_copied,
+                                        resources.getQuantityString(R.plurals.trips_count, count, count),
+                                    )
+                                } else {
+                                    copyFailed
+                                }
+                            }
+                        },
+                        onDelete = {
+                            scope.launch {
+                                launcher.trips.deleteAll()
+                                message = deleted
+                            }
+                        },
                         onHome = goHome,
                         onBack = { destination = Destination.SETTINGS },
                     )

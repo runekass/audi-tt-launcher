@@ -282,19 +282,32 @@ One shared system that takes alerts, picks what is shown and controls the sound 
 - [ ] In the car: HARDWARE_TESTS section 9
 - [ ] Later, if wanted: the banner on the other launcher screens too (Radio, Settings)
 
-### Phase 2: Road position and tunnel mode
+### Phase 2: Road position and tunnel mode (built 2026-12-25; works on the emulator, not yet in the car)
 One shared service for every road feature, reusing and extending the speed sign's road matching.
-- [ ] Delivers: the road, the position along it, the direction of travel along the road link, the speed,
-  and how sure the match is
-- [ ] Uses distance, heading and the previous position; copes with parallel roads, crossing bridges and
-  ramps. Never changes road on one GPS point. Ignores the GPS heading at very low speed (partly done for
-  the speed sign: heading kept at a red light, the previous road preferred)
-- [ ] Finds objects **ahead** of the car along the road, not as the crow flies
-- [ ] Where the road splits and no route is known: alert only for the most likely road, only when sure
-- [ ] Tunnel mode: when GPS drops out, estimate the position from the last speed and the road's shape;
-  OBD2 speed when it exists (Phase 6). Mark it as estimated, with uncertainty growing over time; correct
-  smoothly when GPS returns
-- [ ] Done when: a recorded GPS log can be replayed in tests, including an artificial GPS outage
+- [x] Delivers: the road, the position along it, the direction of travel along the road link, the speed,
+  and how sure the match is (`feature/road`: RoadTracker for the whole app, RoadMatcher, RoadPosition)
+- [x] NVDB's road network (vegnett v4, segmented) in the same tiles as the limits, saved on the unit; checked
+  against a real answer first. Only carriageways, never the centre line of a divided road; one-way from the
+  lanes (E6 at Mastemyr: the east carriageway has lanes 1 and 3 and runs north)
+- [x] Uses distance, heading and the previous position; copes with parallel roads, crossing bridges and
+  ramps. A road not joined to the car's must win three positions in a row. Ignores the GPS heading below
+  about 11 km/h (kept at a red light). Private roads beside the road count as further away
+- [x] Finds the road **ahead** of the car along the road (`roadAhead`), through junctions only where the way
+  on is clear. Phase 3 puts the objects on it
+- [x] Where the road splits and no route is known: the match is unsure and the road ahead stops at the car's
+  own link until it is clear
+- [x] Tunnel mode: without a usable GPS position for 3 s the car is moved along the road at the last speed,
+  marked as estimated, uncertainty growing by 15 % of the distance; it catches up smoothly when GPS returns.
+  Up to 30 minutes. OBD2 speed later (Phase 6)
+- [x] Runs while Google Maps is in front: RoadService, a foreground service with the quietest notification
+- [x] The speed sign and over-limit chime moved to the whole app (SpeedSignModel), so the chime also comes
+  behind other apps; in a tunnel the last limit stays with a yellow bolt and no warning
+- [x] Settings > Trips: records each drive's GPS positions on the unit (off by default), copy to Downloads,
+  delete all
+- [x] Replay tests: straight road, parallel road, ramp, bridge, divided road, private road, tunnel outage,
+  unclear junction, the road ahead
+- [ ] Car test (HARDWARE_TESTS section 10), and record some trips to replay against the matching
+- [ ] Later: a test that replays recorded trips from a git-ignored folder on the Mac, against saved tiles
 
 ### Phase 3: Road alerts from NVDB
 NVDB API Les v4 (already used for the speed limits). The ids below are from Rune's plan. Each type's
