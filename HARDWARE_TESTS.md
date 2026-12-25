@@ -115,7 +115,9 @@ offers only **Preview**.
 | Right after the unit starts, the map zooms in on the car without waiting for the car to move | |
 | **Position uncertain** appears in a tunnel or garage, and goes away outside | |
 | Map is readable at night (it is light on older Play services) | |
-| Tap on the map opens Google Maps | |
+| Tap on the map shows its round buttons, without opening Google Maps; they hide again about 8 s after the last tap, also in full screen and during a route | |
+| 2026-12-25: driving without a route, the map jumped every 10 to 15 s before it centred on the car again (Rune). With this version: the map stays on the car | |
+| With Record trips on, a drive with a tunnel: the recording has no `network` rows while the GPS works or in the tunnel | |
 | Traffic colours show on the roads while the SIM has data | |
 | With mobile data off, traffic disappears and "No traffic: offline" shows | |
 | Standing still at a light, the map does not show "Position uncertain" | |

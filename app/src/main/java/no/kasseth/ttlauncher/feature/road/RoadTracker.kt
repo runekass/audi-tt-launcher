@@ -41,9 +41,6 @@ private const val SpeedAccuracyMetersPerSecond = 2f
 /** While the car stays this close to where its heading was last trusted, as at a red light, that heading is kept. */
 private const val KeepBearingMeters = 25f
 
-/** A worse position from another provider is taken only when the better one is this old. */
-private const val PreferBetterMillis = 2_000L
-
 sealed interface RoadState {
     /** Not started, or no permission to use the position. */
     data object Off : RoadState
@@ -100,6 +97,7 @@ class RoadTracker(
         private set
 
     private val matcher = RoadMatcher()
+    private val filter = FixFilter()
     private var tiles: Set<Tile> = emptySet()
     private var tileJob: Job? = null
     private var lastBearing: Location? = null
@@ -157,6 +155,7 @@ class RoadTracker(
             // Permission taken back: there are no updates left to remove.
         }
         matcher.reset()
+        filter.reset()
         setRecording(false)
         _state.value = RoadState.Off
     }
@@ -167,8 +166,9 @@ class RoadTracker(
     }
 
     private fun onLocation(location: Location) {
-        val old = _location.value
-        if (old != null && !better(location, old)) return
+        val report = FixReport(location.elapsedRealtimeNanos, location.accuracy, location.fromSatellites())
+        val estimating = matcher.position?.certainty == Certainty.ESTIMATED
+        if (!filter.takes(report, estimating, UNCERTAIN_METERS)) return
         _location.value = location
         if (recording) trips.record(location)
         val good = location.accuracy <= UNCERTAIN_METERS
@@ -184,12 +184,6 @@ class RoadTracker(
     /** Tiles already asked for are kept while they cover what is needed, so a load is not started over at a tile's edge. */
     private fun needTiles(wanted: Set<Tile>) {
         if (!tiles.containsAll(wanted)) loadTiles(wanted)
-    }
-
-    private fun better(new: Location, old: Location): Boolean {
-        if (new.elapsedRealtimeNanos <= old.elapsedRealtimeNanos) return false
-        val newer = (new.elapsedRealtimeNanos - old.elapsedRealtimeNanos) / 1_000_000
-        return new.accuracy <= old.accuracy + 10 || newer > PreferBetterMillis
     }
 
     private fun match(fix: RoadFix) {
@@ -255,6 +249,16 @@ class RoadTracker(
             timeMillis = location.elapsedRealtimeNanos / 1_000_000,
         )
     }
+}
+
+/**
+ * Whether the position comes from the satellites. The fused provider does not say which it used; one
+ * without a speed is taken as a network position, as those have none.
+ */
+private fun Location.fromSatellites() = when (provider) {
+    LocationManager.GPS_PROVIDER -> true
+    LocationManager.FUSED_PROVIDER -> hasSpeed()
+    else -> false
 }
 
 /** GPS speed, only when the GPS itself trusts it to within about 7 km/h. */

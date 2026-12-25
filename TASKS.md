@@ -448,6 +448,15 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
 - [ ] The screen is readable in sunshine and in the dark
 - A passenger watches the screen and takes notes, or the test runs from a recorded GPS log
 
+## Fixes from the first drive with the XTRONS (Rune, 2026-12-25)
+- [x] The map jumped every 10 to 15 s while driving without a route: it now takes the road tracker's
+  position, the best of the providers, instead of the newest from any. Checked on the emulator; not yet in
+  the car (HARDWARE_TESTS.md, section 6).
+- [x] A tap on the map shows its round buttons instead of opening Google Maps; they hide after 8 s.
+  Checked on the emulator.
+- The other findings of that drive are under Milestone 3 (place search, Google's voice and language) and
+  Milestone 2 (the iPhone and the OBD2 scanner in Phones).
+
 ## Milestones 5-7
 Not started. One check is brought forward from Milestone 7: whether the XTRONS firmware
 allows a third-party home app.
