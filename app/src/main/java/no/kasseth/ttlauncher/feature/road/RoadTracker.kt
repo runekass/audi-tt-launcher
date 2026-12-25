@@ -30,9 +30,6 @@ import no.kasseth.ttlauncher.feature.speed.NvdbClient
 import no.kasseth.ttlauncher.feature.speed.RetryAfterMillis
 import no.kasseth.ttlauncher.feature.speed.Tile
 
-/** Tiles within this distance of the car are fetched too, so the next one is ready before it is reached. */
-private const val PrefetchMeters = 400.0
-
 /** Without a usable GPS position for this long, the position is estimated along the road. */
 const val EstimateAfterMillis = 3_000L
 
@@ -166,11 +163,19 @@ class RoadTracker(
         if (old != null && !better(location, old)) return
         _location.value = location
         if (recording) trips.record(location)
-        val center = Tile.near(location.latitude, location.longitude, PrefetchMeters)
-        if (center != tiles) loadTiles(center)
-        if (location.accuracy > UNCERTAIN_METERS) return
-        lastGoodFix = location.elapsedRealtimeNanos / 1_000_000
-        match(fixOf(location))
+        val good = location.accuracy <= UNCERTAIN_METERS
+        // In a tunnel the estimate asks for the tiles; a poor position must not pull them back to where it is.
+        if (!good && matcher.position != null) return
+        val fix = fixOf(location)
+        needTiles(roadTiles(fix.lat, fix.lon, fix.bearing?.toDouble()))
+        if (!good) return
+        lastGoodFix = fix.timeMillis
+        match(fix)
+    }
+
+    /** Tiles already asked for are kept while they cover what is needed, so a load is not started over at a tile's edge. */
+    private fun needTiles(wanted: Set<Tile>) {
+        if (!tiles.containsAll(wanted)) loadTiles(wanted)
     }
 
     private fun better(new: Location, old: Location): Boolean {
@@ -191,7 +196,10 @@ class RoadTracker(
     private fun tick() {
         val now = clock()
         if (matcher.position == null || now - lastGoodFix < EstimateAfterMillis) return
-        _state.value = matcher.estimate(now, graph)?.let(RoadState::OnRoad)
+        val estimated = matcher.estimate(now, graph)
+        // A long tunnel leaves the tiles loaded at its mouth, so the next ones are fetched along the way.
+        estimated?.let { needTiles(roadTiles(it.point.lat, it.point.lon, it.heading)) }
+        _state.value = estimated?.let(RoadState::OnRoad)
             ?: if (_location.value == null) RoadState.Searching else RoadState.NoRoad
     }
 

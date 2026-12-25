@@ -266,7 +266,8 @@ One shared system that takes alerts, picks what is shown and controls the sound 
 - [x] One main alert and at most two small icons at a time
 - [x] Never two sounds at once; the sound queue is sorted by priority, then time to the point
 - [x] Drop alerts that expired or were passed before they were played
-- [x] The same object is alerted once per pass; it is not alerted again for 5 minutes after it was passed
+- [x] The same object is alerted once per pass; it is not alerted again for 5 minutes after it was passed. An alert that only
+  expired, as in a GPS gap, may go on without a second sound
 - [x] Audio focus with `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, as navigation guidance; given back when the
   sound ends, fails or is cut off, and after 12 s at the latest. A podcast is marked as speech, so it
   pauses during alerts and goes on afterwards; the radio only drops. Checked in Android's audio log on
@@ -306,6 +307,9 @@ One shared service for every road feature, reusing and extending the speed sign'
   delete all
 - [x] Replay tests: straight road, parallel road, ramp, bridge, divided road, private road, tunnel outage,
   unclear junction, the road ahead
+- [x] Fixes after a review (2026-12-25, see DECISIONS): the road ahead goes past motorway exits and onto the
+  right carriageway, stray GPS positions do not change or lose the road, a poor GPS is not sure beside
+  another road, and long tunnels fetch the roads ahead. Unit tests only
 - [ ] Car test (HARDWARE_TESTS section 10), and record some trips to replay against the matching
 - [ ] Later: a test that replays recorded trips from a git-ignored folder on the Mac, against saved tiles
 
@@ -317,6 +321,8 @@ properties used, such as direction of control and the link between cameras (Rune
 - [ ] Speed bump (103?): chime
 - [ ] Level crossing (100?): speech; only crossings at road level, not bridges or underpasses
 - [ ] Pedestrian crossing (174?): icon only; sound at a limit of 60+ or when too fast
+- [ ] On divided roads NVDB places most objects on the centre line, so look them up through
+  `RoadLink.parent`; `AheadPiece.metersTo` only knows the link's own sequence
 - [ ] Look up the ids for average speed checks, toll stations, wildlife danger and sharp bends
 - [ ] Fetch objects for an area around the car and further ahead; store them in Room; fetch the next area
   before the car reaches the edge. Everything works without coverage where fetched. `X-Client` header and

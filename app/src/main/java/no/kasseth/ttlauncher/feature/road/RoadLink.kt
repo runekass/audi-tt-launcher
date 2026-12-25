@@ -121,6 +121,9 @@ data class RoadLink(
     fun touches(other: RoadLink) =
         startNode == other.startNode || startNode == other.endNode || endNode == other.startNode || endNode == other.endNode
 
+    /** Whether a car may drive the link the way of its points ([forward]) or against them. */
+    fun allows(forward: Boolean) = travel == Travel.BOTH || (travel == Travel.WITH) == forward
+
     /** A public road of category E, R, F or K. */
     val public: Boolean get() = category != RoadCategory.OTHER
 }

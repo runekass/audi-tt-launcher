@@ -1,6 +1,9 @@
 package no.kasseth.ttlauncher.feature.alerts
 
-/** An object passed or expired is not alerted again for this long, so GPS jitter cannot repeat it. */
+/**
+ * An object passed is not alerted again for this long, nor is an expired one sounded again, so GPS jitter
+ * cannot repeat it.
+ */
 const val RepeatAfterMillis = 5 * 60_000L
 
 /** Small icons shown beside the main alert. */
@@ -22,9 +25,15 @@ class AlertQueue(private val now: () -> Long) {
     private val active = LinkedHashMap<String, Entry>()
     private val done = HashMap<String, Long>()
 
+    /** Expired without being passed, as when the GPS is gone for a moment: may go on, but not sound twice. */
+    private class Lapsed(val at: Long, val sounded: Boolean)
+
+    private val lapsed = HashMap<String, Lapsed>()
+
     /**
      * Adds [alert], or updates the alert with its key, such as a new distance. Returns false when it is
-     * not taken: already expired, or its object was passed or expired lately.
+     * not taken: already expired, or its object was passed lately. An alert that expired without its object
+     * being passed goes on when posted again, without a second sound.
      */
     fun post(alert: Alert): Boolean {
         purge()
@@ -32,13 +41,19 @@ class AlertQueue(private val now: () -> Long) {
         if (alert.expiresAt <= time) return false
         if (alert.key in done) return false
         val entry = active[alert.key]
-        if (entry != null) entry.alert = alert else active[alert.key] = Entry(alert, time)
+        if (entry != null) {
+            entry.alert = alert
+        } else {
+            active[alert.key] = Entry(alert, time, sounded = lapsed.remove(alert.key)?.sounded == true)
+        }
         return true
     }
 
     /** The car has passed the object: the alert goes at once and is not given again on this pass. */
     fun passed(key: String) {
-        if (active.remove(key) != null) done[key] = now()
+        purge()
+        val known = active.remove(key) != null
+        if (lapsed.remove(key) != null || known) done[key] = now()
     }
 
     fun shown(level: (Alert) -> AlertLevel): ShownAlerts {
@@ -76,15 +91,16 @@ class AlertQueue(private val now: () -> Long) {
         return key in active
     }
 
-    /** Drops expired alerts, which are then done, and forgets objects done long enough ago. */
+    /** Drops expired alerts, and forgets objects passed or expired long enough ago. */
     private fun purge() {
         val time = now()
         val expired = active.values.filter { it.alert.expiresAt <= time }
         expired.forEach {
             active.remove(it.alert.key)
-            done[it.alert.key] = time
+            lapsed[it.alert.key] = Lapsed(time, it.sounded)
         }
         done.entries.removeAll { time - it.value >= RepeatAfterMillis }
+        lapsed.entries.removeAll { time - it.value.at >= RepeatAfterMillis }
     }
 
     private companion object {

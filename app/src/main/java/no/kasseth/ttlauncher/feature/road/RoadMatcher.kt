@@ -10,6 +10,12 @@ import no.kasseth.ttlauncher.feature.speed.Travel
 import no.kasseth.ttlauncher.feature.speed.headingAngle
 import no.kasseth.ttlauncher.feature.speed.roadAngle
 
+/** GPS positions differ this much from the distance driven, when judging whether a road could be reached. */
+private const val ReachSlackMeters = 15.0
+
+/** A speed this old may still be used when the last position before a tunnel came without one. */
+const val KeepSpeedMillis = 10_000L
+
 /** A road not joined to the car's must win this many positions in a row before the car is taken to be on it. */
 const val SwitchAfterFixes = 3
 
@@ -81,15 +87,23 @@ data class RoadPosition(
  *
  * It prefers the road the car was on: a road joined to it (the next link, or a branch at a junction) is
  * taken at once, but a road not joined to it, as a parallel road, must win [SwitchAfterFixes] positions in a
- * row. When the GPS is gone it moves the car along the road at the last speed ([estimate]), and when the
+ * row. That also holds when the car's own road is out of reach of a position, or no road is near it: a stray
+ * position or two moves the car on along its road, unsure, instead of losing it. When the GPS is gone it moves the car along the road at the last speed ([estimate]), and when the
  * GPS comes back it catches up smoothly.
  */
 class RoadMatcher {
     var position: RoadPosition? = null
         private set
 
-    private var challenger: String? = null
+    private var challenger: RoadLink? = null
     private var challengerFixes = 0
+
+    /** Positions in a row that the car's road could not explain. */
+    private var strayFixes = 0
+
+    /** The last speed the GPS gave, and when. */
+    private var lastSpeed: Float? = null
+    private var lastSpeedAt = 0L
 
     /** The last position from the GPS, before estimating began. */
     private var lastReal: RoadPosition? = null
@@ -100,31 +114,44 @@ class RoadMatcher {
         lastReal = null
         challenger = null
         challengerFixes = 0
+        strayFixes = 0
+        lastSpeed = null
         catchingUp = false
     }
 
-    /** The position for a new GPS [fix]; null when no road a car can drive is near enough. */
+    /** The position for a new GPS [fix]; null when no road a car can drive has been near enough for a while. */
     fun update(fix: RoadFix, graph: RoadGraph): RoadPosition? {
         val current = position
+        if (fix.speedMps != null) {
+            lastSpeed = fix.speedMps
+            lastSpeedAt = fix.timeMillis
+        }
         val reach = fix.accuracyMeters.toDouble().coerceIn(MinReachMeters, MaxReachMeters)
         val heading = fix.bearing?.toDouble()
         val candidates = graph.links.mapNotNull { link -> candidate(link, fix, heading, reach, current?.link) }
-        if (candidates.isEmpty()) {
+        val best = candidates.minByOrNull { it.score }
+        val held = current?.let { now -> candidates.firstOrNull { it.link.id == now.link.id } }
+        // An estimate may have left the car on the wrong road, so the first real position after one is taken.
+        val stray = current != null && held == null &&
+            (best == null || (current.certainty != Certainty.ESTIMATED && !reachable(current, best.link, fix, graph)))
+        if (stray) {
+            if (++strayFixes < SwitchAfterFixes) return coast(current, fix, graph)
+        }
+        strayFixes = 0
+        if (best == null) {
             reset()
             return null
         }
-        val best = candidates.minBy { it.score }
-        val held = current?.let { now -> candidates.firstOrNull { it.link.id == now.link.id } }
         val chosen = when {
             held == null || best.link.id == held.link.id || best.link.touches(held.link) -> {
                 challenger = null
                 best
             }
             else -> {
-                if (challenger == best.link.id) challengerFixes++ else {
-                    challenger = best.link.id
-                    challengerFixes = 1
-                }
+                // The next link of the same road goes on winning: links can be shorter than the drive between positions.
+                val same = challenger?.let { it.id == best.link.id || it.touches(best.link) } == true
+                challengerFixes = if (same) challengerFixes + 1 else 1
+                challenger = best.link
                 if (challengerFixes >= SwitchAfterFixes) {
                     challenger = null
                     best
@@ -141,11 +168,15 @@ class RoadMatcher {
             else -> current.forward?.let { continuing(current.link, it, chosen.link) }
         }
 
-        val rivals = candidates.filter { other ->
-            other.link.id != chosen.link.id &&
-                other.projection.distance - chosen.projection.distance < AmbiguousMeters &&
-                !isNeighbourEnd(chosen.link, other)
+        // The poorer the GPS, the further apart two roads must be to be told apart.
+        val margin = maxOf(AmbiguousMeters, fix.accuracyMeters.toDouble())
+        val close = candidates.filter { other ->
+            other.link.id != chosen.link.id && other.projection.distance - chosen.projection.distance < margin
         }
+        val joined = if (close.isEmpty()) emptySet() else {
+            graph.nodesWithin(listOf(chosen.link.startNode, chosen.link.endNode), margin, anyWay = true)
+        }
+        val rivals = close.filter { !isNeighbourEnd(it, joined) }
         val certainty = if (rivals.isEmpty() && fix.accuracyMeters <= MaxReachMeters) Certainty.SURE else Certainty.UNSURE
 
         var offset = chosen.projection.offset
@@ -187,7 +218,32 @@ class RoadMatcher {
             reset()
             return null
         }
-        val speed = real.speedMps?.toDouble()
+        val speed = real.speedMps ?: lastSpeed?.takeIf { real.timeMillis - lastSpeedAt <= KeepSpeedMillis }
+        val driven = (speed ?: 0f) * elapsed / 1000.0
+        val estimated = moveOn(current, speed, timeMillis, graph).copy(
+            speedMps = speed,
+            certainty = Certainty.ESTIMATED,
+            uncertaintyMeters = real.uncertaintyMeters + driven * EstimateDrift,
+        )
+        position = estimated
+        catchingUp = true
+        return estimated
+    }
+
+    /** A stray position is not believed: the car goes on along its road, unsure, until the GPS makes sense again. */
+    private fun coast(current: RoadPosition, fix: RoadFix, graph: RoadGraph): RoadPosition {
+        val speed = fix.speedMps ?: current.speedMps
+        val coasted = moveOn(current, speed, fix.timeMillis, graph).copy(
+            speedMps = fix.speedMps,
+            certainty = Certainty.UNSURE,
+            uncertaintyMeters = maxOf(current.uncertaintyMeters, fix.accuracyMeters.toDouble()),
+        )
+        position = coasted
+        return coasted
+    }
+
+    /** [current] moved along the road at [speed] until [timeMillis], through junctions only where the way on is clear. */
+    private fun moveOn(current: RoadPosition, speed: Float?, timeMillis: Long, graph: RoadGraph): RoadPosition {
         val forward = current.forward
         val step = if (speed == null || forward == null) 0.0 else speed * (timeMillis - current.timeMillis) / 1000.0
         var link = current.link
@@ -212,19 +268,24 @@ class RoadMatcher {
                 offset = if (way) 0.0 else link.length
             }
         }
-        val driven = (speed ?: 0.0) * elapsed / 1000.0
-        val estimated = RoadPosition(
-            link = link,
-            offset = offset,
-            forward = forward?.let { way },
-            speedMps = real.speedMps,
-            certainty = Certainty.ESTIMATED,
-            uncertaintyMeters = real.uncertaintyMeters + driven * EstimateDrift,
-            timeMillis = timeMillis,
-        )
-        position = estimated
-        catchingUp = true
-        return estimated
+        return current.copy(link = link, offset = offset, forward = forward?.let { way }, timeMillis = timeMillis)
+    }
+
+    /**
+     * Whether the car can have driven from [current] to [link] by the time of [fix]: they are joined, or only
+     * links short enough to have been driven since then lie between them.
+     */
+    private fun reachable(current: RoadPosition, link: RoadLink, fix: RoadFix, graph: RoadGraph): Boolean {
+        if (link.touches(current.link)) return true
+        val speed = (fix.speedMps ?: current.speedMps ?: 0f).toDouble()
+        val budget = speed * (fix.timeMillis - current.timeMillis).coerceAtLeast(0) / 1000.0 + ReachSlackMeters
+        val toEnd = budget - (current.link.length - current.offset)
+        val toStart = budget - current.offset
+        val nodes = buildSet {
+            if (current.forward != false && toEnd >= 0) addAll(graph.nodesWithin(listOf(current.link.endNode), toEnd))
+            if (current.forward != true && toStart >= 0) addAll(graph.nodesWithin(listOf(current.link.startNode), toStart))
+        }
+        return link.startNode in nodes || link.endNode in nodes
     }
 
     private class Candidate(val link: RoadLink, val projection: Projection, val score: Double)
@@ -247,10 +308,11 @@ class RoadMatcher {
     }
 
     /**
-     * Whether [other] is only the link before or after [link] on the same road: it meets [link] at a node and
-     * its nearest point is that very end. Such a link is no rival, or every junction would be unsure.
+     * Whether [other] is only a link further along or off the car's road: its nearest point is one of its
+     * ends, and that end is among the nodes [joined] to the car's link. Such a link is no rival, or every
+     * junction would be unsure.
      */
-    private fun isNeighbourEnd(link: RoadLink, other: Candidate): Boolean {
+    private fun isNeighbourEnd(other: Candidate, joined: Set<String>): Boolean {
         val atStart = other.projection.offset < 1.0
         val atEnd = other.projection.offset > other.link.length - 1.0
         val node = when {
@@ -258,7 +320,7 @@ class RoadMatcher {
             atEnd -> other.link.endNode
             else -> return false
         }
-        return node == link.startNode || node == link.endNode
+        return node in joined
     }
 }
 

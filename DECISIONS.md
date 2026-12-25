@@ -716,3 +716,21 @@ it on for his Google Cloud project and has a key (2026-12-24).
   Rune's real drives, so they never go in Git: `/trips/` is git-ignored for replaying them on the Mac.
 - The emulator repeats its last position, so a GPS outage cannot be shown there; tunnel mode is unit tested
   and goes in the car test.
+
+## 2026-12-25: Road matching and alerts, after a review of Phases 1 and 2
+
+- A way on must be open to the car: a carriageway that is one-way against it is not one. Before, the road
+  ahead stopped wherever a two-lane road became divided.
+- Past a ramp that leaves a road, the road itself is the way on, also in tunnel mode. Before, the road ahead
+  stopped at every motorway exit. Taking the exit is seen from the GPS; in a tunnel, only when it is back.
+- A road that the car could not have driven to since the last position must win three in a row, also when the
+  car's own road is out of reach of the position. Until then the car is moved on along its road, unsure.
+  Three positions in a row without any road near, not one, lose the road.
+- Two roads must be further apart than the GPS accuracy (at least 8 m) for the match to be sure.
+- Tunnel mode uses the last speed known, up to 10 s old, when the last position came without one, and
+  fetches the tiles ahead of the estimated position. Without coverage it still stops where the saved roads end.
+- Tiles are fetched up to 1.5 km ahead in the direction of travel: a camera alert 15 s before at 110 km/h
+  needs 460 m.
+- An alert that expires without its object being passed, as in a GPS gap, may go on, without a second sound.
+  This replaces "not alerted again for 5 minutes" for expired alerts; passed objects keep it.
+- Speech that fails becomes a chime.

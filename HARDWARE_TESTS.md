@@ -241,5 +241,6 @@ Turn on Settings > Trips > Record trips before driving, so the drives can be rep
 | Driving under a bridge or over one: the limit does not change to the other road's | |
 | A divided road (E6, E18): the right limit for the direction driven | |
 | A tunnel: the last limit stays with a yellow bolt and "No GPS: position estimated"; no chime inside | |
+| A tunnel longer than 3 km: the position goes on moving to the end | |
 | Out of the tunnel: green again within a few seconds | |
 | Settings > Trips shows the trips; Copy to Downloads puts them in Download/TTLauncher | |
