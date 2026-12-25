@@ -104,8 +104,13 @@ class AlertQueue(private val now: () -> Long) {
     }
 
     private companion object {
-        /** Highest priority first, then soonest reached, then nearest, then the oldest. */
-        val order: Comparator<Entry> = compareByDescending<Entry> { it.alert.priority }
+        /**
+         * Critical first, then a leading alert (a check under way), then by priority, soonest reached,
+         * nearest and the oldest.
+         */
+        val order: Comparator<Entry> = compareByDescending<Entry> { it.alert.priority == AlertPriority.CRITICAL }
+            .thenByDescending { it.alert.leading }
+            .thenByDescending { it.alert.priority }
             .thenBy(nullsLast<Int>()) { it.alert.secondsAway }
             .thenBy(nullsLast<Int>()) { it.alert.metersAway }
             .thenBy { it.postedAt }

@@ -29,6 +29,8 @@ import no.kasseth.ttlauncher.feature.maps.elapsedRealtimeMillis
 import no.kasseth.ttlauncher.feature.maps.hasLocationPermission
 import no.kasseth.ttlauncher.feature.maps.positionStatus
 import no.kasseth.ttlauncher.feature.road.Certainty
+import no.kasseth.ttlauncher.feature.road.RoadPosition
+import no.kasseth.ttlauncher.feature.road.limitOnRoad
 import no.kasseth.ttlauncher.feature.road.RoadState
 import no.kasseth.ttlauncher.feature.road.RoadTracker
 import no.kasseth.ttlauncher.feature.road.speedMps
@@ -112,6 +114,13 @@ class SpeedSignModel(
     }
 
     suspend fun setSound(on: Boolean) = settingsRepository.setSpeedWarningSound(on)
+
+    /**
+     * NVDB's limit where [position] lies on the road, from the limits loaded for the sign, as for an estimated
+     * position in a tunnel. Null when they are not loaded or say nothing sure there.
+     */
+    fun limitOnRoad(position: RoadPosition): Int? =
+        (limits as? Limits.Ready)?.let { limitOnRoad(position, it.stretches, previous = roadLimit) }
 
     private fun update(newLocation: Boolean) {
         val permitted = hasLocationPermission(app)

@@ -15,6 +15,7 @@ import no.kasseth.ttlauncher.feature.speed.SpeedSignModel
  * The road alerts from NVDB for as long as the app runs, so they also come while Google Maps is in front:
  * once a second the objects on the road ahead go to the alert centre (see [RoadAlertPlanner]). The speed
  * camera's extra sound when over the limit follows Settings > Speed warning, like the over-limit chime.
+ * Average speed checks are followed by [AverageSpeedTracker].
  */
 class RoadAlertModel(
     private val road: RoadTracker,
@@ -24,6 +25,7 @@ class RoadAlertModel(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val planner = RoadAlertPlanner()
+    private val average = AverageSpeedTracker()
     private var started = false
 
     /** Safe to call again. */
@@ -46,10 +48,17 @@ class RoadAlertModel(
             val pieces = roadAhead(it, road.graph, planner.lookaheadMeters(it.speedMps?.toDouble()))
             objectsAhead(pieces, road.objects)
         }.orEmpty()
+        val live = sign.sign?.takeIf { it.live }?.kmh
+        // Where the sign cannot know the limit, as in a tunnel, NVDB's for the road position; never the kept one.
+        val checks = average.update(position, ahead, road.objects, live ?: position?.let(speedSign::limitOnRoad), clock())
+        checks.posts.forEach(alerts::post)
+        checks.passed.forEach(alerts::passed)
+        // A check's own cameras are in its banner, unless the check is turned off and they must alert alone.
+        val folded = if (alerts.isOn(AlertType.AVERAGE_SPEED)) checks.folded else emptySet()
         val plan = planner.update(
             position = position,
-            ahead = ahead,
-            limitKmh = sign.sign?.takeIf { it.live }?.kmh,
+            ahead = ahead.filterNot { it.obj.kind == RoadObjectKind.SPEED_CAMERA && it.obj.id in folded },
+            limitKmh = live,
             speedKmh = sign.speed,
             over = sign.over,
             now = clock(),

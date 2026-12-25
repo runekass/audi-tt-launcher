@@ -364,6 +364,11 @@
     <string name="alert_service">Service due</string>
     <string name="alert_toll">Toll station</string>
     <string name="alert_speed">%1$d km/h</string>
+    <string name="alert_average_left">%1$s left</string>
+    <string name="alert_average_now">avg %1$d</string>
+    <string name="alert_average_estimated">avg ≈%1$d</string>
+    <string name="alert_average_keep">keep %1$d</string>
+    <string name="alert_average_slow_down">Slow down</string>
     <string name="alert_over_limit">Over the speed limit</string>
     <string name="alert_meters">%1$d m</string>
     <string name="alert_kilometers">%1$s km</string>

@@ -779,3 +779,56 @@ it on for his Google Cloud project and has a key (2026-12-24).
   Every other low type stays icon only.
 - Wildlife is alerted where the stretch begins, with a chime (Rune left it to Claude Code). Toll stations are
   a new type, icon only. Sharp bends wait for a study of the curvature data.
+
+## 2026-12-25: Average speed check (Phase 3b)
+
+- NVDB's 823 Streknings-ATK is the check itself, one object per direction, placed from start to end on
+  the road. So start and end need no pairing, and cameras near each other are never paired by being close.
+  Its direction is Kontrollretning (9519), read as for a camera.
+- Of 88 stretches in Norway some are fragments of a few metres without an Id nummer (Eiksund). Only
+  stretches with an Id nummer (12510) and at least 500 m are used.
+- One check, one ordered stretch (Rune's review of PR #4). A check lies over several sequences, up to 14
+  road segments, and NVDB lists its placements in no set order, so it is fetched with
+  `inkluder=vegsegmenter`: each segment has its sequence, its own metres (`lengde`) and its metres along
+  the road (`strekning`, `fra_meter`). The segments are put in the order of the road's metres, turned
+  around for a check against the metering, and each piece knows its own metres and where it starts in the
+  check. Their metres add up to `lokasjon.lengde` on all 88 checks. The road references could not be used:
+  on Rv 4 two references cover six placements.
+- Only a chain counts: each segment must start where the one before ends, within 1 m, on one road. 81 of
+  the 83 numbered checks are; the two on Rv 80 by Bodø jump to a separate carriageway's metres and are left
+  out rather than measured wrong. Saved in the object tile, now format O3.
+- The true start is the entry of the first piece, and only it counts, for the alert before it and for the
+  start. A later piece's entry ahead is never a start, so a car that joins or starts up again after the
+  start, also just before a later piece, gets no check (Rune's review of PR #4).
+- Alerted 15 s before the start like a camera. Started when the car is surely inside the check in its
+  direction and the start was seen ahead in the last 30 s, no further in than it could have driven since.
+  This covers losing the road at a tunnel mouth, which the emulator showed in Ellingsøytunnelen. A start
+  seen and then no longer ahead while surely elsewhere is forgotten.
+- The distance is where the car is in the check, from its piece, whenever the position is sure, so it is
+  corrected both ways, as after a tunnel estimate that ran ahead, and GPS noise in a queue adds nothing.
+  Estimated positions carry it between sure ones: offsets on one link, speed times time across links
+  (Rune's review of PR #4).
+- Without a road the distance is not counted and the average is hidden until a sure position in the check
+  (Rune's review of PR #4).
+- The limit is the speed sign's when live. When it is not, as in a tunnel, it is NVDB's limit for the
+  estimated road position, matched as the sign matches the GPS, on the road's own line and the way driven.
+  The kept last limit is never used. Without a limit only the average shows. A part driven at a limit not
+  known counts at the limit on both its sides when they are the same; otherwise the check shows no speed
+  to keep to its end (Rune's review of PR #4).
+- The allowed time is added per part at the limit then in force, and the rest counted at the current
+  limit, so a changed limit counts per part.
+- The target is rounded down and never over the limit. Under 30 km/h or half the limit, "Slow down"
+  without a number. With no time left (time left <= 0) the car has already used more than the time
+  allowed, as after a queue, so the average cannot end over the limit at any speed up to it: the target is
+  the limit, not "Slow down". The plan had this wrong (Rune's correction in PR #4). The average shows
+  after 5 s.
+- Once any part was on an estimated position (tunnel), the average stays marked ≈ to the end.
+- It ends when the car is surely outside the check within 200 m of its length, or 500 m past it. It is
+  given up after three sure positions in a row off the check, or 60 s without a road. Estimated and unsure
+  positions never count as off. A finished check is not started again for 5 minutes.
+- While a check runs it is the main banner, before every alert but the critical ones (`Alert.leading`).
+  Its own cameras are folded into it from the alert before the start to the end: those NVDB links to it
+  (`relasjoner`, 34 of 88 checks), and those at its start or end, its way, within 30 m, as in
+  Ellingsøytunnelen, where they are not linked. With Average speed check Off in Settings, the cameras
+  alert on their own. Other cameras along a check alert as usual, as icons beside it (Rune's review of
+  PR #4).

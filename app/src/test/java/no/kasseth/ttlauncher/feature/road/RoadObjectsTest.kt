@@ -92,6 +92,78 @@ class RoadObjectsTest {
         assertEquals(Travel.BOTH, parsed.travel)
     }
 
+    /** A road segment of an average speed check as NVDB gives it with `inkluder=vegsegmenter`. */
+    private fun segment(sequence: Long, from: Double, to: Double, meters: Double, part: Int, fromMeter: Double, toMeter: Double, way: String = "MED") = """
+        {"veglenkesekvensid":$sequence,"startposisjon":$from,"sluttposisjon":$to,"lengde":$meters,
+         "vegsystemreferanse":{"vegsystem":{"vegkategori":"R","fase":"V","nummer":4},
+           "strekning":{"strekning":$part,"delstrekning":1,"fra_meter":$fromMeter,"til_meter":$toMeter,"retning":"$way"}}}
+    """.trimIndent()
+
+    private fun check(id: Long, direction: String, segments: List<String>, number: String? = "0545009", relations: String = "") = """
+        {"id":$id,"egenskaper":[${listOfNotNull(number?.let { prop(12510, it) }, prop(9519, direction)).joinToString(",")}],
+         "lokasjon":{"vegsystemreferanser":[],"stedfestinger":[]},
+         "vegsegmenter":[${segments.joinToString(",")}]$relations}
+    """.trimIndent()
+
+    // Rv 4, check 0545009, cut down to four pieces in a row, in the order NVDB gives them: three on 1060048
+    // with a short sequence, 2502148, between the first two (2026-12-25).
+    private val rv4 = listOf(
+        segment(1060048, 0.1994292, 0.2995388, 1048.999, 12, 7352.187, 8401.187),
+        segment(1060048, 0.31185705, 0.35346157, 435.95, 12, 8530.187, 8966.138),
+        segment(1060048, 0.35346157, 0.38047414, 283.05, 12, 8966.138, 9249.187),
+        segment(2502148, 0.0, 1.0, 129.001, 12, 8401.187, 8530.187),
+    )
+
+    @Test
+    fun anAverageSpeedCheckIsItsPiecesInTheOrderDrivenWithTheirOwnMetres() {
+        val parsed = parseRoadObjectPage(RoadObjectKind.AVERAGE_SPEED, page(check(480864382, "Med metreringsretning", rv4)))!!.objects
+        // With the metering: by the road's metres, the short sequence second.
+        assertEquals(listOf(1060048L, 2502148L, 1060048L, 1060048L), parsed.map { it.sequence })
+        assertEquals(listOf(0.1994292, 0.0, 0.31185705, 0.35346157), parsed.map { it.from })
+        assertEquals(listOf(0.0, 1048.999, 1178.0, 1613.95), parsed.map { it.startMeters!! }.map { Math.round(it * 1000) / 1000.0 })
+        assertEquals(listOf(1048.999, 129.001, 435.95, 283.05), parsed.map { it.pieceMeters })
+        assertTrue(parsed.all { it.id == 480864382L && it.travel == Travel.WITH && it.kind == RoadObjectKind.AVERAGE_SPEED })
+        assertEquals(1897.0, parsed.first().lengthMeters!!, 0.001)
+    }
+
+    @Test
+    fun aCheckAgainstTheMeteringStartsAtTheHighestMetre() {
+        val parsed = parseRoadObjectPage(RoadObjectKind.AVERAGE_SPEED, page(check(1, "Mot metreringsretning", rv4)))!!.objects
+        assertEquals(listOf(0.35346157, 0.31185705, 0.0, 0.1994292), parsed.map { it.from })
+        assertEquals(listOf(0.0, 283.05, 719.0, 848.001), parsed.map { it.startMeters!! }.map { Math.round(it * 1000) / 1000.0 })
+        assertTrue(parsed.all { it.travel == Travel.AGAINST })
+    }
+
+    @Test
+    fun aCheckWhosePiecesDoNotFollowOnIsLeftOut() {
+        // Rv 80, 1022321512: the metres jump from 30 to 2,903 on a carriageway of its own; the order cannot be known.
+        val broken = check(
+            1022321512, "Med metreringsretning",
+            listOf(segment(2676856, 0.9239892, 1.0, 29.8, 6, 0.0, 30.0), segment(2676853, 0.0, 1.0, 2849.0, 6, 2903.0, 5764.0)),
+        )
+        // An Eiksund piece: no number.
+        val piece = check(373983116, "Med metreringsretning", listOf(segment(1678245, 0.98, 1.0, 36.0, 1, 4402.07, 4438.092)), number = null)
+        // Under 500 m.
+        val short = check(3, "Med metreringsretning", listOf(segment(5, 0.0, 1.0, 400.0, 1, 0.0, 400.0)))
+        assertTrue(parseRoadObjectPage(RoadObjectKind.AVERAGE_SPEED, page("$broken,$piece,$short", 3))!!.objects.isEmpty())
+    }
+
+    @Test
+    fun aCheckKnowsTheCamerasNvdbLinksToIt() {
+        // Norvikmyra-Mølnåsen on Rv 83, 457930138.
+        val relations = ""","relasjoner":{"barn":[{"listeid":221969,"id":201969,"type":{"id":162,"navn":"ATK-punkt"},"vegobjekter":[91577631,91577633]}]}"""
+        val parsed = parseRoadObjectPage(RoadObjectKind.AVERAGE_SPEED, page(check(457930138, "Med metreringsretning", rv4, relations = relations)))!!.objects
+        assertEquals(4, parsed.size)
+        assertTrue(parsed.all { it.cameras == listOf(91577631L, 91577633L) })
+    }
+
+    @Test
+    fun anAverageSpeedCheckIsAskedForWithItsSegmentsAndLinks() {
+        val url = roadObjectsUrl(RoadObjectKind.AVERAGE_SPEED, Tile(2991, 271))
+        assertTrue(url, url.contains("inkluder=egenskaper,lokasjon,vegsegmenter,relasjoner&"))
+        assertTrue(url, roadObjectsUrl(RoadObjectKind.SPEED_CAMERA, Tile(2991, 271)).contains("inkluder=egenskaper,lokasjon&"))
+    }
+
     @Test
     fun anObjectPlacedOnTwoSequencesGivesOneEach() {
         val crossing = obj(5, "", "${point(1, 0.2)},${point(2, 0.7)}")
@@ -119,6 +191,11 @@ class RoadObjectsTest {
         val objects = listOf(
             RoadObject(1, RoadObjectKind.SPEED_CAMERA, 625292, 0.24, 0.24, Travel.WITH),
             RoadObject(2, RoadObjectKind.WILDLIFE, 443558, 0.08, 0.73),
+            RoadObject(3, RoadObjectKind.AVERAGE_SPEED, 1126308, 0.08, 0.43, Travel.AGAINST, lengthMeters = 3509.0),
+            RoadObject(
+                4, RoadObjectKind.AVERAGE_SPEED, 2502148, 0.0, 1.0, Travel.WITH,
+                lengthMeters = 1897.0, startMeters = 1048.999, pieceMeters = 129.001, cameras = listOf(91577631, 91577633),
+            ),
         )
         val text = encodeObjectTile(123L, objects)
         assertEquals(123L to objects, decodeObjectTile(text.lines()))

@@ -347,16 +347,32 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   counting down, gone after the camera
 - [ ] In the car: HARDWARE_TESTS section 11
 
-**3b and 3c, still to build**
-- [ ] Average speed check: pair start and end cameras by NVDB's link, never by being close. Start at the
-  first, stop at the last, cancel if the car leaves the road. Average = distance driven along the road /
-  time since start. Show the average, the limit, the distance left and the speed that gives an average
-  equal to the limit:
-  `allowed time = L / G; time left = allowed time - t; target = (L - d) / time left; shown = min(target, G)`.
-  **Never** suggest a speed over the limit, even when the average is low. If the time left is 0 or less,
-  or the target is unreasonably low: "Slow down" without a number. If the limit changes along the way,
-  allowed time is the sum of length / limit per part. Goes on through tunnels in tunnel mode, then the
-  average is marked as estimated
+**3b: average speed check (branch `feature/average-speed`)**
+- [x] Average speed check from NVDB's 823 Streknings-ATK: the stretch itself is the check, so start and
+  end are never paired by being close. Only stretches with an Id nummer and at least 500 m. Alerted like a
+  camera 15 s before the start; started when the car is inside the stretch in its direction, having seen
+  the start ahead; ended at the end, given up if the car leaves the road
+- [x] Shows the distance left, the average and the speed that ends the average at the limit:
+  `allowed time = so far + (L - d) / G; time left = allowed time - t; target = (L - d) / time left;
+  shown = min(target, G)`. Never a speed over the limit. With no time left (time left <= 0) the car has
+  already used more than the time allowed, so the average cannot end over the limit: the limit is shown.
+  "Slow down" without a number only when the target is under 30 or half the limit (Rune's correction of
+  the plan, which said "Slow down" for no time left). A changed limit counts per part. Goes on through
+  tunnels; the average is then marked estimated (≈)
+- [x] Started also when the position is lost at the start, as at a tunnel mouth, if the car is found no
+  further in than it could have driven (found on the emulator in Ellingsøytunnelen)
+- [x] Tests: the wrong direction, passing, a parallel road, the average, a target over the limit, no time
+  left, leaving the road, unsure, a tunnel, a gap at the start
+- [x] Fixes from Rune's review of PR #4, each with a test that failed first: a check over several
+  placements is one stretch, its pieces ordered as driven with their own metres from NVDB's road segments;
+  only the first piece's entry is the start, so a car joining or starting up after it gets no check; the
+  distance is the car's place in the check when sure, corrected down after a tunnel estimate, and GPS
+  noise in a queue adds nothing; without a live limit NVDB's limit for the road position, else the
+  average without a speed to keep; without a road the average is hidden until the road is back; a check
+  under way stays the main banner below critical alerts, with its own start and end cameras folded in
+- [ ] In the car: HARDWARE_TESTS section 12
+
+**3c, still to build**
 - [ ] Next speed limit: e.g. "60 in 300 m" when the limit ahead differs; sound only when it drops and the
   car is over the new one
 - [ ] Done when: tests cover the wrong direction, passing, a parallel road, the average, a target over

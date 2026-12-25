@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.road
 
+import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -39,6 +40,9 @@ enum class RoadObjectKind(val nvdbType: Int) {
 
     /** Viltfare: a stretch, alerted where it begins. */
     WILDLIFE(291),
+
+    /** Streknings-ATK: the average speed check, a stretch measured from its start to its end. */
+    AVERAGE_SPEED(823),
 }
 
 /**
@@ -46,6 +50,11 @@ enum class RoadObjectKind(val nvdbType: Int) {
  * a point). [travel] is the way it holds along the sequence, such as a camera's direction of control:
  * [Travel.WITH] in the sequence's own direction. Most objects on a divided road are placed on its centre
  * line, which the road links know as [RoadLink.parent].
+ *
+ * An average speed check comes as its pieces, one per road segment, in the order they are driven: [lengthMeters]
+ * is the whole check's length, [startMeters] how far from the check's start the car enters this piece, and
+ * [pieceMeters] the piece's own length, all NVDB's own metres. [cameras] are the speed cameras NVDB links
+ * to the check.
  */
 data class RoadObject(
     val id: Long,
@@ -54,6 +63,10 @@ data class RoadObject(
     val from: Double,
     val to: Double,
     val travel: Travel = Travel.BOTH,
+    val lengthMeters: Double? = null,
+    val startMeters: Double? = null,
+    val pieceMeters: Double? = null,
+    val cameras: List<Long> = emptyList(),
 )
 
 // Property ids from the data catalogue.
@@ -63,12 +76,28 @@ private const val BumpType = 1156
 private const val TollDirection = 9414
 private const val TollKind = 9390
 private const val TollStatus = 13465
+private const val AverageDirection = 9519
+private const val AverageNumber = 12510
 
-/** One page of a tile's objects of [kind] for motor traffic; [start] is the token from the previous page. */
+/** Shorter average speed checks are pieces of one, as in the Eiksund tunnel, and are left out. */
+private const val MinAverageMeters = 500.0
+
+/** Where one piece of a check ends and the next begins, NVDB's metres may differ by this much. */
+private const val ChainSlackMeters = 1.0
+
+/** Object type of the speed cameras an average speed check is linked to. */
+private const val CameraType = 162
+
+/**
+ * One page of a tile's objects of [kind] for motor traffic; [start] is the token from the previous page. An
+ * average speed check comes with its road segments, each with its own metres, and the cameras linked to it.
+ */
 fun roadObjectsUrl(kind: RoadObjectKind, tile: Tile, start: String? = null): String = buildString {
     append(NvdbBase).append("/vegobjekter/api/v4/vegobjekter/").append(kind.nvdbType)
     append("?kartutsnitt=").append(tile.bbox())
-    append("&srid=4326&inkluder=egenskaper,lokasjon&trafikantgruppe=K&antall=").append(NvdbPageSize)
+    append("&srid=4326&inkluder=egenskaper,lokasjon")
+    if (kind == RoadObjectKind.AVERAGE_SPEED) append(",vegsegmenter,relasjoner")
+    append("&trafikantgruppe=K&antall=").append(NvdbPageSize)
     if (start != null) append("&start=").append(java.net.URLEncoder.encode(start, "UTF-8"))
 }
 
@@ -113,6 +142,7 @@ private fun parseObject(kind: RoadObjectKind, obj: JsonObject): List<RoadObject>
             metering = meteringWay(property(TollDirection))
         }
         RoadObjectKind.WILDLIFE -> Unit
+        RoadObjectKind.AVERAGE_SPEED -> return checkPieces(id, obj, property(AverageNumber), meteringWay(property(AverageDirection)))
     }
     val travel = metering?.let { withMetering ->
         val sequenceWithMetering = sequenceRunsMetering(location) ?: return@let Travel.BOTH
@@ -129,6 +159,87 @@ private fun parseObject(kind: RoadObjectKind, obj: JsonObject): List<RoadObject>
 }
 
 private val Bumps = setOf(null, "Fartshump", "Fartsputer", "Opphøyd kryssområde")
+
+/** One road segment of an average speed check: where it lies, its own metres and its place in the road's metering. */
+private class CheckSegment(
+    val sequence: Long,
+    val from: Double,
+    val to: Double,
+    val meters: Double,
+    val road: String,
+    val part: Int,
+    val subPart: Int,
+    val fromMeter: Double,
+    val toMeter: Double,
+    val sequenceWithMetering: Boolean,
+)
+
+/**
+ * An average speed check as its pieces, in the order they are driven. Its road segments are put in the
+ * order of the road's metres (part, sub-part, metre), turned around for a check against the metering, and
+ * each piece is given its own metres and where it starts in the check. Without its number, with a direction
+ * not known, on more than one road, shorter than 500 m, or when the segments do not follow on from each
+ * other (Rv 80 by Bodø, where the metres jump to a carriageway of its own), it is left out: no check is
+ * better than one measured wrong.
+ */
+private fun checkPieces(id: Long, obj: JsonObject, number: String?, withMetering: Boolean?): List<RoadObject> {
+    if (number.isNullOrBlank() || withMetering == null) return emptyList()
+    val segments = (obj["vegsegmenter"] as? JsonArray)?.map { element ->
+        (element as? JsonObject)?.let(::checkSegment) ?: return emptyList()
+    }.orEmpty()
+    if (segments.isEmpty() || segments.map { it.road }.toSet().size != 1) return emptyList()
+    val ordered = segments.sortedWith(compareBy({ it.part }, { it.subPart }, { it.fromMeter }))
+    for ((a, b) in ordered.zipWithNext()) {
+        val followsOn = if (a.part == b.part && a.subPart == b.subPart) {
+            abs(b.fromMeter - a.toMeter) <= ChainSlackMeters
+        } else {
+            b.fromMeter <= ChainSlackMeters
+        }
+        if (!followsOn) return emptyList()
+    }
+    val length = segments.sumOf { it.meters }
+    if (length < MinAverageMeters) return emptyList()
+    val cameras = linkedCameras(obj)
+    var start = 0.0
+    return (if (withMetering) ordered else ordered.asReversed()).map { segment ->
+        val travel = if (withMetering == segment.sequenceWithMetering) Travel.WITH else Travel.AGAINST
+        RoadObject(
+            id, RoadObjectKind.AVERAGE_SPEED, segment.sequence, minOf(segment.from, segment.to), maxOf(segment.from, segment.to),
+            travel, length, startMeters = start, pieceMeters = segment.meters, cameras = cameras,
+        ).also { start += segment.meters }
+    }
+}
+
+private fun checkSegment(segment: JsonObject): CheckSegment? {
+    val reference = segment["vegsystemreferanse"] as? JsonObject ?: return null
+    val system = reference["vegsystem"] as? JsonObject
+    val part = reference["strekning"] as? JsonObject ?: return null
+    val road = listOf("vegkategori", "fase", "nummer").joinToString(" ") { system?.get(it)?.jsonPrimitive?.content.orEmpty() }
+    return CheckSegment(
+        sequence = segment["veglenkesekvensid"]?.jsonPrimitive?.longOrNull ?: return null,
+        from = segment["startposisjon"]?.jsonPrimitive?.doubleOrNull ?: return null,
+        to = segment["sluttposisjon"]?.jsonPrimitive?.doubleOrNull ?: return null,
+        meters = segment["lengde"]?.jsonPrimitive?.doubleOrNull?.takeIf { it >= 0 } ?: return null,
+        road = road,
+        part = part["strekning"]?.jsonPrimitive?.intOrNull ?: return null,
+        subPart = part["delstrekning"]?.jsonPrimitive?.intOrNull ?: return null,
+        fromMeter = part["fra_meter"]?.jsonPrimitive?.doubleOrNull ?: return null,
+        toMeter = part["til_meter"]?.jsonPrimitive?.doubleOrNull ?: return null,
+        sequenceWithMetering = when (part["retning"]?.jsonPrimitive?.content) {
+            "MED" -> true
+            "MOT" -> false
+            else -> return null
+        },
+    )
+}
+
+/** The speed cameras NVDB links to a check, as its children of type 162 (34 of 88 checks, 2026-12-25). */
+private fun linkedCameras(obj: JsonObject): List<Long> {
+    val children = ((obj["relasjoner"] as? JsonObject)?.get("barn") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+    return children
+        .filter { ((it["type"] as? JsonObject)?.get("id"))?.jsonPrimitive?.intOrNull == CameraType }
+        .flatMap { (it["vegobjekter"] as? JsonArray)?.mapNotNull { id -> id.jsonPrimitive.longOrNull }.orEmpty() }
+}
 
 /** "Med metreringsretning" (camera) or "Med metrering" (toll) is true, "Mot …" false, both ways null. */
 private fun meteringWay(value: String?): Boolean? = when {
@@ -156,15 +267,20 @@ private fun sequenceRunsMetering(location: JsonObject?): Boolean? {
 }
 
 /** The tile file's format, so a change can be recognised and the tile fetched again. */
-private const val ObjectTileFormat = "O1"
+private const val ObjectTileFormat = "O3"
 
-/** First line `O1;fetch time`, then one object a line, split by tabs: id, kind, sequence, from, to and travel. */
+/**
+ * First line `O3;fetch time`, then one object a line, split by tabs: id, kind, sequence, from, to, travel,
+ * length, start and piece metres (`-` when none) and the linked cameras (`-`, or ids split by commas).
+ */
 internal fun encodeObjectTile(fetchedAt: Long, objects: List<RoadObject>): String = buildString {
     append(ObjectTileFormat).append(';').append(fetchedAt).append('\n')
     objects.forEach {
         listOf(
             it.id.toString(), it.kind.name, it.sequence.toString(), it.from.toString(), it.to.toString(),
-            it.travel.name.first().toString(),
+            it.travel.name.first().toString(), it.lengthMeters?.toString() ?: "-",
+            it.startMeters?.toString() ?: "-", it.pieceMeters?.toString() ?: "-",
+            it.cameras.ifEmpty { null }?.joinToString(",") ?: "-",
         ).joinTo(this, "\t")
         append('\n')
     }
@@ -177,7 +293,8 @@ internal fun decodeObjectTile(lines: List<String>): Pair<Long, List<RoadObject>>
     val time = fetchedAt.toLongOrNull() ?: return null
     val objects = lines.drop(1).filter { it.isNotBlank() }.map { row ->
         val f = row.split('\t')
-        if (f.size != 6) return null
+        if (f.size != 10) return null
+        val (length, start, piece) = f.subList(6, 9).map { if (it == "-") null else it.toDoubleOrNull() ?: return null }
         RoadObject(
             id = f[0].toLongOrNull() ?: return null,
             kind = RoadObjectKind.entries.find { it.name == f[1] } ?: return null,
@@ -185,6 +302,10 @@ internal fun decodeObjectTile(lines: List<String>): Pair<Long, List<RoadObject>>
             from = f[3].toDoubleOrNull() ?: return null,
             to = f[4].toDoubleOrNull() ?: return null,
             travel = Travel.entries.find { it.name.first().toString() == f[5] } ?: return null,
+            lengthMeters = length,
+            startMeters = start,
+            pieceMeters = piece,
+            cameras = if (f[9] == "-") emptyList() else f[9].split(',').map { it.toLongOrNull() ?: return null },
         )
     }
     return time to objects

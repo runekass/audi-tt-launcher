@@ -8,10 +8,14 @@ import no.kasseth.ttlauncher.feature.speed.Travel
 /** The road objects around the car, by the sequence they lie on. */
 class RoadObjectIndex(objects: Collection<RoadObject>) {
     private val bySequence: Map<Long, List<RoadObject>> = objects.groupBy { it.sequence }
+    private val byId: Map<Long, List<RoadObject>> = objects.groupBy { it.id }
 
     val isEmpty: Boolean get() = bySequence.isEmpty()
 
     fun on(sequence: Long): List<RoadObject> = bySequence[sequence].orEmpty()
+
+    /** Every placement of the object [id], such as the pieces of an average speed check. */
+    fun withId(id: Long): List<RoadObject> = byId[id].orEmpty()
 }
 
 /** An object on the road ahead, [meters] ahead of the car along the road. */
@@ -60,7 +64,7 @@ fun objectsAhead(pieces: List<AheadPiece>, index: RoadObjectIndex): List<ObjectA
 private const val Slack = 0.01
 
 /** Whether an object that holds [this] way along its sequence holds for a car driving it [along]. */
-private fun Travel.holdsFor(along: Boolean) = this == Travel.BOTH || (this == Travel.WITH) == along
+internal fun Travel.holdsFor(along: Boolean) = this == Travel.BOTH || (this == Travel.WITH) == along
 
 /** Where a car driving [along] the sequence meets the object: a stretch's near end. */
 private fun RoadObject.entry(along: Boolean) = if (along) from else to
