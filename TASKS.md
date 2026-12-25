@@ -183,7 +183,8 @@ Guidance only: the driver's own reading of the signs always comes first.
 - [x] The tick and the amber icon are now one bolt, always shown: green known, yellow finding, red no
   signal (Rune, 2026-12-24)
 - [ ] Later, if wanted: the warning on every screen, not only while the speed limit widget is shown
-- [ ] Speed from GPS for now; the car's own speed through CAN is out of scope
+- [ ] Speed from GPS for now; the car's own speed from the OBD2 adapter in Phase 6 of the plan below
+  (reading only, never through the CAN decoder box)
 - [ ] Traffic messages from DATEX II (Statens vegvesen): free, but Rune must order access and gets a user
   name and password, kept in `local.properties` and never committed. Credit Statens vegvesen as source
   - [x] Rune has the account; DATEX_USER and DATEX_PASSWORD are in `local.properties` (2026-12-23)
@@ -241,11 +242,20 @@ Rune's plan, in Norwegian, is kept outside the repository; this is it in English
 - Show nothing rather than wrong data; mark data that is old or uncertain
 - While driving: large touch targets, little text, no dialogs that must be answered
 - Every alert goes through the alert centre (Phase 1); no feature plays sound itself. The speed
-  warning's chime and Google's voice will need moving onto it, or a rule for sharing with it
+  warning's chime moves onto it, and Google's spoken directions get a rule for sharing with it (Rune,
+  2026-12-25)
 - Every alert type and feature can be turned off in Settings
 
 ### Phase 1: Alert centre
 One shared system that takes alerts, picks what is shown and controls the sound.
+- [ ] Proposed (2026-12-25, for Rune's approval): not a widget, since an alert must not depend on what is
+  on the page. It runs while the launcher runs and shows as a banner over the pages, on every page and
+  over the full-screen map. With another app in front, such as Google Maps, sound only; a banner over
+  other apps would need Android's "Display over other apps" permission, decided later
+- [ ] Proposed: Settings > Alerts: alerts on or off; per type on or off and its sound (none, chime,
+  speech), with defaults from the priority; the mute for this trip; and, while parked, a button that
+  sends a fake alert of each type (the test screen below)
+- [ ] Proposed: the speed sign stays a widget; the next limit and speed camera countdowns come in the banner
 - [ ] An alert has: id, type, priority, title, icon, distance or time to the point, expiry and sound
   (none, chime, speech)
 - [ ] Priorities: Critical (accident or closed road ahead, level crossing): speech, may interrupt lower
@@ -276,8 +286,9 @@ One shared service for every road feature, reusing and extending the speed sign'
 - [ ] Done when: a recorded GPS log can be replayed in tests, including an artificial GPS outage
 
 ### Phase 3: Road alerts from NVDB
-NVDB API Les v4 (already used for the speed limits). The ids below are from Rune's plan and must be
-checked in the data catalogue (datakatalogen.atlas.vegvesen.no) before use.
+NVDB API Les v4 (already used for the speed limits). The ids below are from Rune's plan. Each type's
+entry in the data catalogue (datakatalogen.atlas.vegvesen.no) is read when it is built: the id, and the
+properties used, such as direction of control and the link between cameras (Rune, 2026-12-25).
 - [ ] Speed camera (ATK point, 162?): chime, with distance and limit
 - [ ] Speed bump (103?): chime
 - [ ] Level crossing (100?): speech; only crossings at road level, not bridges or underpasses
@@ -313,8 +324,9 @@ checked in the data catalogue (datakatalogen.atlas.vegvesen.no) before use.
   webcam while the car moves
 - [ ] Slippery road: MET's Locationforecast; alert when the temperature along the route is near zero with
   precipitation now or lately. Say "Risk of slippery road", never that it is slippery. Follow MET's terms
-  for `User-Agent` and caching. MET asks for contact details in the User-Agent: Rune to decide what goes
-  there
+  for `User-Agent` and caching. The contact in the User-Agent is Rune's own email, agreed for this private
+  launcher (2026-12-25). It goes in `local.properties` as `MET_CONTACT`, never in Git, and must be
+  changed if the launcher is ever made public
 - [ ] Toll cost: count passes and show a sum per trip and month as "approx."; the hourly rule and
   discounts only if the data exists
 
@@ -334,9 +346,9 @@ checked in the data catalogue (datakatalogen.atlas.vegvesen.no) before use.
 
 ### Phase 6: Car and trip
 - [ ] OBD2 over Bluetooth: coolant, voltage, speed and boost; ask the car what it supports and show only
-  that. Read only: never write to the car or clear fault codes. **Rune to decide first:** it goes against
-  "no CAN" in the spec and the "no car speed through CAN" item above, as OBD2 reads the car's data bus
-  through an adapter
+  that. Read only: never write to the car or clear fault codes. Rune has an OBD2 Bluetooth adapter fitted
+  in the car (2026-12-25); the spec already allows OBD readings (section on Vehicle Integration). Its make
+  and protocol are to be found first (HARDWARE_TESTS), and the spec's no-writing rule holds
 - [ ] Trip log: length, time and average speed per trip, on the unit only
 - [ ] Trip summary when parked: time, length, average speed and toll cost
 - [ ] Parking memory: the last good position when the unit loses ignition; saved regularly while driving,

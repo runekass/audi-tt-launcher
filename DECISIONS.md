@@ -631,3 +631,16 @@ it on for his Google Cloud project and has a key (2026-12-24).
   uncertain, road unclear), red with no GPS position or when limits must be fetched and NVDB cannot be
   reached. Limits already on the unit keep it green without a network, since they still hold; so green
   means "known", not "online".
+
+## 2026-12-25: Rune's plan, and what was settled with it
+
+- Rune's plan (alert centre, road position, NVDB road alerts, traffic and weather, driving mode, car and
+  trip) is merged into TASKS.md. One phase at a time, each planned and approved before it is built.
+- OBD2: Rune has an OBD2 Bluetooth adapter fitted. The spec already allows OBD readings; it rules out
+  writing to the car and assuming the CAN decoder box's protocol. The launcher only reads, and never
+  clears fault codes.
+- MET's Locationforecast asks for contact details in the User-Agent. For this private launcher it is
+  Rune's own email, kept in `local.properties` as `MET_CONTACT` and never committed. It must be changed
+  if the launcher is ever made public.
+- NVDB object types are built from their entry in the data catalogue, not from ids or fields guessed.
+- The speed warning's chime will move onto the alert centre, so no feature plays sound by itself.
