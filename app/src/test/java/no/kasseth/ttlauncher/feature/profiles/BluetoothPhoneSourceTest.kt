@@ -38,4 +38,20 @@ class BluetoothPhoneSourceTest {
         assertTrue(BluetoothPhoneSource.isPhone(null))
         assertTrue(BluetoothPhoneSource.isPhone(BluetoothClass.Device.Major.UNCATEGORIZED))
     }
+
+    // Generic adapter names, as sold; not the name of any device paired in the car.
+    @Test
+    fun anObdScannerThatDoesNotSayWhatItIsIsNoPhone() {
+        val unknown = BluetoothClass.Device.Major.UNCATEGORIZED
+        listOf("OBDII", "OBD2", "V-LINK OBD", "obd-scanner", "ELM327", "Vgate iCar Pro", "vLinker MC", "Veepeak")
+            .forEach { assertFalse(it, BluetoothPhoneSource.isPhone(unknown, it)) }
+        assertFalse(BluetoothPhoneSource.isPhone(null, "OBDII"))
+    }
+
+    @Test
+    fun aPhoneNamedLikeAnythingElseIsStillAPhone() {
+        assertTrue(BluetoothPhoneSource.isPhone(BluetoothClass.Device.Major.PHONE, "Robert's phone"))
+        assertTrue(BluetoothPhoneSource.isPhone(null, "iPhone"))
+        assertTrue(BluetoothPhoneSource.isPhone(BluetoothClass.Device.Major.UNCATEGORIZED, "Elmer"))
+    }
 }

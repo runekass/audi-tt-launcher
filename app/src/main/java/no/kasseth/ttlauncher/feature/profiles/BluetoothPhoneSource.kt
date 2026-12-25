@@ -51,7 +51,7 @@ class BluetoothPhoneSource(private val context: Context) : PhoneSource {
         return try {
             val unnamed = context.getString(R.string.phone_unnamed)
             val (phoneDevices, others) = adapter.bondedDevices.orEmpty()
-                .partition { isPhone(it.bluetoothClass?.majorDeviceClass) }
+                .partition { isPhone(it.bluetoothClass?.majorDeviceClass, nameOf(it)) }
             val phones = phoneDevices
                 .map { Phone(phoneId(it.address), nameOf(it) ?: unnamed) }
                 .distinctBy { it.id }
@@ -79,12 +79,26 @@ class BluetoothPhoneSource(private val context: Context) : PhoneSource {
         } ?: true
 
         /**
-         * Only phones: not the car's own units, headsets or watches. A device that does not say what it is
-         * counts as a phone, as some Bluetooth stacks report no class for a phone paired from the phone's side.
+         * Only phones: not the car's own units, headsets, watches or OBD2 scanners. A device that does not
+         * say what it is counts as a phone, as some Bluetooth stacks report no class for a phone paired from
+         * the phone's side; but OBD2 scanners do not say either, and one was listed as a phone in the car
+         * (Rune, 2026-12-25), so a device named like one is left out whatever its class. The name is only
+         * compared here, never kept or logged.
          */
-        fun isPhone(majorDeviceClass: Int?): Boolean = majorDeviceClass == null ||
-            majorDeviceClass == BluetoothClass.Device.Major.PHONE ||
-            majorDeviceClass == BluetoothClass.Device.Major.UNCATEGORIZED
+        fun isPhone(majorDeviceClass: Int?, name: String? = null): Boolean {
+            if (name != null && isObdScanner(name)) return false
+            return majorDeviceClass == null ||
+                majorDeviceClass == BluetoothClass.Device.Major.PHONE ||
+                majorDeviceClass == BluetoothClass.Device.Major.UNCATEGORIZED
+        }
+
+        /** Words in the names OBD2 adapters are sold under. */
+        private val ObdNames = listOf("obd", "elm327", "vgate", "vlinker", "veepeak", "konnwei", "carista")
+
+        private fun isObdScanner(name: String): Boolean {
+            val plain = name.lowercase().filter(Char::isLetterOrDigit)
+            return ObdNames.any { it in plain }
+        }
 
         /**
          * A stable id for a phone that does not reveal its Bluetooth address: a hash of it, the same every

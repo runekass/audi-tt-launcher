@@ -87,6 +87,9 @@ Write only Yes/No and what you saw here, never a phone's name or address.
 | After forgetting the phone in Bluetooth settings, it stays listed as "Not paired with the head unit now" and can be unlinked | |
 | If no phone is ever listed: does Android's Bluetooth page (Settings > Android settings > Bluetooth) show the phone? (Yes means a launcher bug; No means the XTRONS uses its own chip) | |
 | 2026-12-23, iPhone paired in the car: not listed in Phones (Rune). Still to note: which Bluetooth page pairing used, and what the Phones screen says with this version | Not listed |
+| 2026-12-25: all unpaired, the iPhone paired again from **Pair a new phone**: still not listed; an OBD2 scanner was listed as a phone (Rune) | Not listed |
+| With this version: the OBD2 scanner is no longer listed as a phone (if it still is, note only its type, not its name) | |
+| Which page **Pair a new phone** opened: Android's own Bluetooth page or the XTRONS Bluetooth app | |
 | With this version and no phone listed, the Phones screen says how many other devices Android's Bluetooth has paired: "no paired devices at all" (pairing likely goes to the XTRONS chip) or "N other paired devices" | |
 
 ### 5b. What the head unit itself can do
