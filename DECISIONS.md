@@ -734,3 +734,12 @@ it on for his Google Cloud project and has a key (2026-12-24).
 - An alert that expires without its object being passed, as in a GPS gap, may go on, without a second sound.
   This replaces "not alerted again for 5 minutes" for expired alerts; passed objects keep it.
 - Speech that fails becomes a chime.
+
+## 2026-12-25: Two Claudes, pull requests and a build on GitHub
+
+- Claude Code on the Mac builds the features; Claude in the chat app plans, reviews and makes small fixes.
+  The rules both follow are in [CLAUDE.md](CLAUDE.md). Work goes on branches and into `main` through pull
+  requests that Rune merges. This replaces pushing every step straight to `main`.
+- GitHub runs the unit tests and the debug build on every pull request and on `main`
+  (`.github/workflows/build.yml`). It has no keys, so its app has no map and is not kept. The emulator tests
+  still run on the Mac only.
