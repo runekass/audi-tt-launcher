@@ -171,6 +171,12 @@ class Guidance(
         }
     }
 
+    /**
+     * The older, deprecated call does the work: with only [Navigator.setAudioGuidanceSettings] set to
+     * SILENT, SDK 8.2.0 still spoke the instructions, in the car and on the emulator (2026-12-25). The newer
+     * call is kept too, in case a later SDK reads only that one.
+     */
+    @Suppress("DEPRECATION")
     private fun applyVoice(nav: Navigator, on: Boolean) {
         val mode = if (on) {
             AudioGuidanceSettings.GuidanceMode.VOICE_ALERTS_AND_GUIDANCE
@@ -178,6 +184,7 @@ class Guidance(
             AudioGuidanceSettings.GuidanceMode.SILENT
         }
         nav.setAudioGuidanceSettings(AudioGuidanceSettings.builder().setGuidanceMode(mode).build())
+        nav.setAudioGuidance(if (on) Navigator.AudioGuidance.VOICE_ALERTS_AND_GUIDANCE else Navigator.AudioGuidance.SILENT)
     }
 
     fun stop() {
