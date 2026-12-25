@@ -26,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -140,7 +142,8 @@ fun NavigationScreen(
 
 /**
  * A text field for a place or address, and what Android's address lookup finds as rows with a Go button.
- * Only open while parked. [search] returns null when the lookup cannot be reached.
+ * The results come while typing, once it pauses ([typedSearch]); Search looks up at once and puts the
+ * keyboard away. Only open while parked. [search] returns null when the lookup cannot be reached.
  */
 @Composable
 fun PlaceSearchScreen(
@@ -159,18 +162,38 @@ fun PlaceSearchScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val valid = query.isNotBlank() && !searching
+    // One lookup at a time: a newer one, typed or asked for, replaces the one still running.
+    var lookup by remember { mutableStateOf<Job?>(null) }
+    val lookUp = { text: String, wait: Long ->
+        lookup?.cancel()
+        lookup = scope.launch {
+            delay(wait)
+            searching = true
+            val found = search(text)
+            failed = found == null
+            results = found.orEmpty()
+            searching = false
+        }
+    }
+    val valid = query.isNotBlank()
     val run = {
         if (valid) {
             // Out of the way, so every result shows.
             keyboard?.hide()
-            searching = true
-            scope.launch {
-                val found = search(query.trim())
-                failed = found == null
-                results = found.orEmpty()
-                searching = false
-            }
+            lookUp(query.trim(), 0L)
+        }
+    }
+    val type = { typed: String ->
+        query = typed
+        val text = typedSearch(typed)
+        if (text != null) {
+            lookUp(text, TypingPauseMillis)
+        } else {
+            // Too short to search: what was found for longer text no longer fits.
+            lookup?.cancel()
+            searching = false
+            failed = false
+            results = null
         }
     }
 
@@ -180,7 +203,7 @@ fun PlaceSearchScreen(
             TabTitle(stringResource(R.string.dock_navigation), selected = false, onClick = onBack)
             OutlinedTextField(
                 value = query,
-                onValueChange = { if (it.length <= DESTINATION_ADDRESS_MAX) query = it },
+                onValueChange = { if (it.length <= DESTINATION_ADDRESS_MAX && it != query) type(it) },
                 modifier = Modifier.weight(1f).focusRequester(focus),
                 label = { Text(stringResource(R.string.navigation_search_field)) },
                 textStyle = MaterialTheme.typography.titleLarge,
@@ -192,7 +215,8 @@ fun PlaceSearchScreen(
         }
         val found = results
         when {
-            searching -> Note(stringResource(R.string.navigation_searching))
+            // The places found so far stay while the next lookup runs, so the list does not flicker.
+            searching && found.isNullOrEmpty() -> Note(stringResource(R.string.navigation_searching))
             failed -> Note(stringResource(R.string.navigation_search_failed))
             found != null && found.isEmpty() -> Note(stringResource(R.string.navigation_search_none))
             found != null -> LazyColumn { items(found, key = { it.address }) { place -> PlaceRow(place, onGo) } }
