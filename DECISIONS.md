@@ -145,6 +145,10 @@ cannot be shown inside the launcher: Android allows that only for apps that opt 
   every 10 to 15 s before it centred again (Rune). The tracker keeps the better position: a clearly less
   accurate one only once the better one is 2 s old (`replacesFix`, now shared and tested), and asks for
   high accuracy. One position for the whole app also means the map, the speed sign and the alerts agree.
+- A network position is never taken within 10 s of a good GPS one, nor during a tunnel estimate, however
+  accurate it claims to be; the GPS replaces it at once (`FixFilter`, review of PR #6). Before, one within
+  10 m of the GPS's accuracy, or after a 2 s pause, was. The fused provider does not say what it used:
+  without a speed it is taken as a network position, which is an assumption to check in a recorded trip.
 
 ## 2026-12-22: destination buttons hand directions to Google Maps
 Directions inside the launcher would need Google's Navigation SDK, which requires a contract with Google, or

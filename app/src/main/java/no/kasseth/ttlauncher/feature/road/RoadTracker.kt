@@ -97,6 +97,7 @@ class RoadTracker(
         private set
 
     private val matcher = RoadMatcher()
+    private val filter = FixFilter()
     private var tiles: Set<Tile> = emptySet()
     private var tileJob: Job? = null
     private var lastBearing: Location? = null
@@ -154,6 +155,7 @@ class RoadTracker(
             // Permission taken back: there are no updates left to remove.
         }
         matcher.reset()
+        filter.reset()
         setRecording(false)
         _state.value = RoadState.Off
     }
@@ -164,8 +166,9 @@ class RoadTracker(
     }
 
     private fun onLocation(location: Location) {
-        val old = _location.value
-        if (old != null && !better(location, old)) return
+        val report = FixReport(location.elapsedRealtimeNanos, location.accuracy, location.fromSatellites())
+        val estimating = matcher.position?.certainty == Certainty.ESTIMATED
+        if (!filter.takes(report, estimating, UNCERTAIN_METERS)) return
         _location.value = location
         if (recording) trips.record(location)
         val good = location.accuracy <= UNCERTAIN_METERS
@@ -182,9 +185,6 @@ class RoadTracker(
     private fun needTiles(wanted: Set<Tile>) {
         if (!tiles.containsAll(wanted)) loadTiles(wanted)
     }
-
-    private fun better(new: Location, old: Location): Boolean =
-        replacesFix(new.elapsedRealtimeNanos, new.accuracy, old.elapsedRealtimeNanos, old.accuracy)
 
     private fun match(fix: RoadFix) {
         if (graph.links.isEmpty()) {
@@ -249,6 +249,16 @@ class RoadTracker(
             timeMillis = location.elapsedRealtimeNanos / 1_000_000,
         )
     }
+}
+
+/**
+ * Whether the position comes from the satellites. The fused provider does not say which it used; one
+ * without a speed is taken as a network position, as those have none.
+ */
+private fun Location.fromSatellites() = when (provider) {
+    LocationManager.GPS_PROVIDER -> true
+    LocationManager.FUSED_PROVIDER -> hasSpeed()
+    else -> false
 }
 
 /** GPS speed, only when the GPS itself trusts it to within about 7 km/h. */
