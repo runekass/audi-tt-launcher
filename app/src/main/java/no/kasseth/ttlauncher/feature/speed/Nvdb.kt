@@ -7,6 +7,7 @@ import kotlin.math.floor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -53,7 +54,8 @@ enum class Travel { BOTH, WITH, AGAINST }
 
 /**
  * One stretch of road with one limit. Long stretches cross several tiles and come with each of them.
- * A [rule] makes it a variable limit, type 721, that holds only at the times the rule gives.
+ * A [rule] makes it a variable limit, type 721, that holds only at the times the rule gives. [placements]
+ * are where NVDB places it on the road network, for finding the limit along the road ahead.
  */
 data class LimitStretch(
     val id: Long,
@@ -61,7 +63,14 @@ data class LimitStretch(
     val lines: List<List<GeoPoint>>,
     val travel: Travel = Travel.BOTH,
     val rule: VariableRule? = null,
+    val placements: List<LimitPlacement> = emptyList(),
 )
+
+/**
+ * A limit on road link sequence [sequence] from relative position [from] to [to], lowest first. [travel] is
+ * the way it holds along the sequence, from its lanes: odd lanes run with the sequence, even against it.
+ */
+data class LimitPlacement(val sequence: Long, val from: Double, val to: Double, val travel: Travel = Travel.BOTH)
 
 /** 0.02° latitude by 0.04° longitude: about 2.2 km each way in southern Norway, 1.5 km wide in Finnmark. */
 data class Tile(val row: Int, val col: Int) {
@@ -134,8 +143,9 @@ private fun parsePage(text: String, variable: Boolean): LimitsPage? = try {
         }
         val wkt = obj["geometri"]?.jsonObject?.get("wkt")?.jsonPrimitive?.content ?: return@mapNotNull null
         val lines = parseWkt(wkt).filter { it.size >= 2 }
-        val travel = travelOf(obj["lokasjon"] as? JsonObject)
-        if (kmh <= 0 || lines.isEmpty()) null else LimitStretch(id, kmh, lines, travel, rule)
+        val location = obj["lokasjon"] as? JsonObject
+        val travel = travelOf(location)
+        if (kmh <= 0 || lines.isEmpty()) null else LimitStretch(id, kmh, lines, travel, rule, placementsOf(location))
     }
     val meta = root["metadata"]?.jsonObject
     val returned = meta?.get("returnert")?.jsonPrimitive?.intOrNull ?: objects.size
@@ -169,6 +179,28 @@ internal fun travelOf(location: JsonObject?): Travel {
         else -> return Travel.BOTH
     }
     return if (withLink == (way == "MED")) Travel.WITH else Travel.AGAINST
+}
+
+/**
+ * Where a limit lies on the road network. A placement whose numbers are missing is left out; one without
+ * lanes, or with lanes both ways or of no number, holds both ways.
+ */
+internal fun placementsOf(location: JsonObject?): List<LimitPlacement> {
+    val placements = (location?.get("stedfestinger") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+    return placements.mapNotNull { placement ->
+        val sequence = placement["veglenkesekvensid"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+        val from = placement["startposisjon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+        val to = placement["sluttposisjon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+        val lanes = (placement["kjørefelt"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+        val parities = lanes.map { lane -> lane.takeWhile(Char::isDigit).toIntOrNull()?.rem(2) }.toSet()
+        val travel = when {
+            lanes.isEmpty() -> Travel.BOTH
+            parities == setOf(1) -> Travel.WITH
+            parities == setOf(0) -> Travel.AGAINST
+            else -> Travel.BOTH
+        }
+        LimitPlacement(sequence, minOf(from, to), maxOf(from, to), travel)
+    }
 }
 
 /**

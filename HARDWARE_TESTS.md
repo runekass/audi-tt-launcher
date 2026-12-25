@@ -281,3 +281,18 @@ For example Ellingsøytunnelen or Eiksundtunnelen, and one in the open.
 | Turning off the road before the end: the banner goes within a few seconds | |
 | The other direction on a divided road: no average speed check | |
 | The average shown roughly matches the trip computer over the same stretch | |
+
+## 13. Next speed limit (Phase 3c)
+For example Rv 658 between Ålesund and Ellingsøytunnelen (60 and 80), and a 50 zone into a village.
+
+| Check | Result |
+|---|---|
+| About 15 s before a lower limit: "New speed limit" with the new limit and the distance counting down | |
+| Over the new limit when it is shown: one chime; under it: no sound | |
+| A higher limit ahead: shown, no sound | |
+| The banner goes once the sign is passed, and the speed sign then shows the new limit | |
+| The new limit is where the real sign stands, give or take a car length or two | |
+| A side road or a road beside with another limit: no alert | |
+| The other direction on a divided road: only its own limits | |
+| Near a speed camera: the camera has the banner, the new limit shows as an icon | |
+| A school zone in school hours: its limit is the one shown ahead | |

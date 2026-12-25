@@ -15,7 +15,7 @@ import no.kasseth.ttlauncher.feature.speed.SpeedSignModel
  * The road alerts from NVDB for as long as the app runs, so they also come while Google Maps is in front:
  * once a second the objects on the road ahead go to the alert centre (see [RoadAlertPlanner]). The speed
  * camera's extra sound when over the limit follows Settings > Speed warning, like the over-limit chime.
- * Average speed checks are followed by [AverageSpeedTracker].
+ * Average speed checks are followed by [AverageSpeedTracker], and the next speed limit by [NextLimitPlanner].
  */
 class RoadAlertModel(
     private val road: RoadTracker,
@@ -26,6 +26,7 @@ class RoadAlertModel(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val planner = RoadAlertPlanner()
     private val average = AverageSpeedTracker()
+    private val nextLimit = NextLimitPlanner()
     private var started = false
 
     /** Safe to call again. */
@@ -44,10 +45,8 @@ class RoadAlertModel(
         val position = (road.state.value as? RoadState.OnRoad)?.position
         val sign = speedSign.state.value
         // While unsure, the road ahead is only the car's own link; the planner starts nothing new on it.
-        val ahead = position?.let {
-            val pieces = roadAhead(it, road.graph, planner.lookaheadMeters(it.speedMps?.toDouble()))
-            objectsAhead(pieces, road.objects)
-        }.orEmpty()
+        val pieces = position?.let { roadAhead(it, road.graph, planner.lookaheadMeters(it.speedMps?.toDouble())) }.orEmpty()
+        val ahead = objectsAhead(pieces, road.objects)
         val live = sign.sign?.takeIf { it.live }?.kmh
         // Where the sign cannot know the limit, as in a tunnel, NVDB's for the road position; never the kept one.
         val checks = average.update(position, ahead, road.objects, live ?: position?.let(speedSign::limitOnRoad), clock())
@@ -67,5 +66,11 @@ class RoadAlertModel(
             if (alert.type != AlertType.OVER_LIMIT || sign.soundOn) alerts.post(alert)
         }
         plan.passed.forEach(alerts::passed)
+        speedSign.roadLimits()?.let { limits ->
+            val kept = sign.sign?.takeIf { !it.live }?.kmh
+            val next = nextLimit.update(position, pieces, limits, live, sign.speed, speedSign::warningSpeedFor, clock(), keptKmh = kept)
+            next.posts.forEach(alerts::post)
+            next.passed.forEach(alerts::passed)
+        }
     }
 }
