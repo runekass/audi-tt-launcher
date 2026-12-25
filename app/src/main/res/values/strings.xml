@@ -362,6 +362,8 @@
     <string name="alert_wildlife">Wildlife</string>
     <string name="alert_pedestrian_crossing">Pedestrian crossing</string>
     <string name="alert_service">Service due</string>
+    <string name="alert_toll">Toll station</string>
+    <string name="alert_speed">%1$d km/h</string>
     <string name="alert_over_limit">Over the speed limit</string>
     <string name="alert_meters">%1$d m</string>
     <string name="alert_kilometers">%1$s km</string>

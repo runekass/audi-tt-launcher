@@ -743,3 +743,39 @@ it on for his Google Cloud project and has a key (2026-12-24).
 - GitHub runs the unit tests and the debug build on every pull request and on `main`
   (`.github/workflows/build.yml`). It has no keys, so its app has no map and is not kept. The emulator tests
   still run on the Mac only.
+
+## 2026-12-25: Road alerts from NVDB (Phase 3a)
+
+- Object types from NVDB's data catalogue, checked against real answers: 162 ATK-punkt (speed camera), 103
+  Fartsdemper, 100 Jernbanekryssing, 174 Gangfelt, 45 Bomstasjon and 291 Viltfare. 823 Streknings-ATK is
+  the average speed check for 3b; its ATK points are linked to it.
+- Saved as tile files beside the road network, with the same fresh, usable and retry times (Rune,
+  2026-12-25), not Room: one way of caching for everything from NVDB. Fetched for the same tiles as the road
+  network, after it, so the speed sign never waits for them. Six requests a tile, once a week.
+- A camera's direction of control is given against the road's metering. The sequence it lies on may run
+  against the metering, which its road reference says (`strekning.retning` MOT), so the two are combined.
+  Checked on four cameras on E18 by their names: Mosseveien and Svartskog "mot Oslo" and "mot Moss".
+- Lanes in a carriageway's place on the centre line count along the centre line, not the metering: on E18
+  Mosseveien the centre line runs against the metering, and the east carriageway, with lanes 1 and 3, runs
+  north. The road network already reads them this way.
+- An object holds where it lies on the car's own sequence or, on a divided road, on the centre line its
+  carriageway belongs to. Objects on other roads are never alerted, however close.
+- Alerted 6 s before (15 s for cameras), never later than 50 m. Posted again every second while ahead; gone
+  the moment it is behind the car. One that drops out further ahead, as at an unclear junction, only lapses.
+  A passed object is not alerted again for 5 minutes.
+- An object placed on several sequences, as a stretch running over two, is one object: it is passed at its
+  first placement, seen when its distance jumps up right after being near, and alerted once, at its first
+  entry (Rune's review of PR #3).
+- While the road is unsure no new alert starts. Alerts already given go on while the car stays on the same
+  link, and stop if it is on another (Rune's review of PR #3). In a tunnel, on the estimated position,
+  alerts go on.
+- Two objects of a kind within 30 m, such as an old and a new camera at one spot, give one alert, and are
+  passed together: the second is never alerted as new once the first is behind (Rune's review of PR #3).
+- A camera shows the speed sign's limit only when it is live, and the car's speed. One more sound when the
+  speed sign says over the limit. It follows Settings > Speed warning > sound and also the Speed camera
+  setting in Settings > Alerts (`Alert.alsoFollows`), so turning Speed camera off silences it.
+- Pedestrian crossings default to Chime in Settings, but ask for it only at a limit of 60 or more or when
+  the speed sign says over the limit, with the margin and delay set for the warning; otherwise an icon.
+  Every other low type stays icon only.
+- Wildlife is alerted where the stretch begins, with a chime (Rune left it to Claude Code). Toll stations are
+  a new type, icon only. Sharp bends wait for a study of the curvature data.

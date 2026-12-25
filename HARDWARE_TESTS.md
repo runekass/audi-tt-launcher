@@ -244,3 +244,20 @@ Turn on Settings > Trips > Record trips before driving, so the drives can be rep
 | A tunnel longer than 3 km: the position goes on moving to the end | |
 | Out of the tunnel: green again within a few seconds | |
 | Settings > Trips shows the trips; Copy to Downloads puts them in Download/TTLauncher | |
+
+## 11. Road alerts from NVDB (Phase 3a)
+Speed cameras, speed bumps, level crossings, pedestrian crossings, toll stations and wildlife.
+
+| Check | Result |
+|---|---|
+| A speed camera: the banner comes about 15 s before, with the limit, the speed and the distance counting down, and one chime | |
+| The banner goes as soon as the camera is passed | |
+| A camera for the other direction on a divided road (E6, E18): no alert | |
+| A camera in a tunnel (Operatunnelen): alerted although the GPS is gone | |
+| Over the limit near a camera: one more chime; none with Speed camera Off in Settings > Alerts | |
+| A speed bump: a chime about 6 s before | |
+| A pedestrian crossing at 50 km/h: an icon, no sound; at 60 km/h or more: a chime | |
+| A toll station: an icon, no sound | |
+| A road beside a camera road, or a bridge over it: no alert | |
+| Each type turned Off in Settings > Alerts: not alerted | |
+| With Google Maps in front: the camera chime is heard | |
