@@ -832,3 +832,14 @@ it on for his Google Cloud project and has a key (2026-12-24).
   Ellingsøytunnelen, where they are not linked. With Average speed check Off in Settings, the cameras
   alert on their own. Other cameras along a check alert as usual, as icons beside it (Rune's review of
   PR #4).
+
+## 2026-12-25: the map widget's buttons and position (first drive with the XTRONS)
+- A tap on the map shows its round buttons instead of opening Google Maps (Rune). They hide again 8 s
+  after the last tap on the map or a button, but not while the kinds of map are open. This replaces
+  "A tap opens Google Maps" (2026-12-21). Google Maps is still opened from the top button during a route
+  and from Navigation apps. A long press still opens the editor, and page swipes still pass through.
+- The map follows the road tracker's position instead of listening to each provider itself. It took the
+  newest position from any of fused, GPS and network, at the default quality, and in the car it jumped
+  every 10 to 15 s before it centred again (Rune). The tracker keeps the better position: a clearly less
+  accurate one only once the better one is 2 s old (`replacesFix`, now shared and tested), and asks for
+  high accuracy. One position for the whole app also means the map, the speed sign and the alerts agree.

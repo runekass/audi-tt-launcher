@@ -65,6 +65,7 @@ import no.kasseth.ttlauncher.feature.radio.RadioScreen
 import no.kasseth.ttlauncher.feature.speed.SpeedWarningScreen
 import no.kasseth.ttlauncher.feature.maps.GuidanceState
 import no.kasseth.ttlauncher.feature.maps.LocalMapControls
+import no.kasseth.ttlauncher.feature.maps.MapButtonsState
 import no.kasseth.ttlauncher.feature.maps.MapControls
 import no.kasseth.ttlauncher.feature.maps.NavigationScreen
 import no.kasseth.ttlauncher.feature.maps.Place
@@ -143,6 +144,8 @@ fun LauncherApp(
             var appsHub by rememberSaveable { mutableStateOf<AppHub?>(null) }
             // The map on the whole screen above the dock, from the map's own button.
             var mapFullscreen by rememberSaveable { mutableStateOf(false) }
+            // The map's round buttons, hidden until the map is tapped.
+            val mapButtons = remember { MapButtonsState() }
             // Each profile starts on its first page.
             val pagerState = key(session.activeId) { rememberPagerState { pages.orEmpty().size } }
             val scope = rememberCoroutineScope()
@@ -484,6 +487,7 @@ fun LauncherApp(
             mapFullscreen = false
             onContinueInMaps()
         },
+        buttons = mapButtons,
     )
                     CompositionLocalProvider(LocalRadio provides radio, LocalMapControls provides mapControls) {
                     HomeScreen(

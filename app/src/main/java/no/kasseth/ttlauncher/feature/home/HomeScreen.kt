@@ -1,6 +1,7 @@
 package no.kasseth.ttlauncher.feature.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -35,12 +36,12 @@ import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.DestinationConfig
-import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.alerts.AlertBanner
 import no.kasseth.ttlauncher.feature.alerts.AlertMutedIndicator
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
+import no.kasseth.ttlauncher.feature.maps.LocalMapControls
 import no.kasseth.ttlauncher.feature.maps.MapWidget
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.ui.theme.Tile
@@ -58,9 +59,6 @@ import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private val ScreenMargin = 16.dp
 private val DockHeight = 72.dp
-
-/** Opened by the map widget. Another start screen of the same app is used if this one has been renamed. */
-private val GoogleMapsApp = AppShortcutConfig(GOOGLE_MAPS, "com.google.android.maps.MapsActivity", "Google Maps")
 
 /**
  * [onEdit] (a long press on the page) and [onProfile] are null when saved data cannot be used. [onPhone] is
@@ -100,7 +98,8 @@ fun HomeScreen(
             BackHandler(onBack = onExitMapFullscreen)
             // The dock stays, so End route is still one tap away.
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenMargin)) {
-                Tile(Modifier.fillMaxSize()) { MapWidget() }
+                val buttons = LocalMapControls.current?.buttons
+                Tile(Modifier.fillMaxSize().clip(LocalSkin.current.shape).clickable { buttons?.show() }) { MapWidget() }
                 AlertBanner(Modifier.padding(8.dp))
             }
             Dock(onApps, onNavigation, onMedia, onPhone, onSettings, routeActive)
@@ -243,10 +242,12 @@ private fun PageContent(
         }
     } else {
         val radio = LocalRadio.current
+        val mapButtons = LocalMapControls.current?.buttons
         WidgetGridView(page.layout, Modifier.fillMaxSize()) { instance, modifier ->
             val open: (() -> Unit)? = when (instance.type) {
                 WidgetType.RADIO -> radio?.onOpen
-                WidgetType.MAP -> { { onOpenApp(GoogleMapsApp) } }
+                // Shows the map's own buttons; Google Maps is one of them while a route runs, and in Navigation apps.
+                WidgetType.MAP -> mapButtons?.let { { it.show() } }
                 WidgetType.APP_SHORTCUT -> (instance.config as? AppShortcutConfig)?.let { { onOpenApp(it) } } ?: { onEdit?.invoke() }
                 WidgetType.DESTINATION -> (instance.config as? DestinationConfig)?.let { { onNavigate(it) } } ?: { onEdit?.invoke() }
                 else -> null

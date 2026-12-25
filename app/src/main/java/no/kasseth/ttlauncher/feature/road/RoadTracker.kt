@@ -41,9 +41,6 @@ private const val SpeedAccuracyMetersPerSecond = 2f
 /** While the car stays this close to where its heading was last trusted, as at a red light, that heading is kept. */
 private const val KeepBearingMeters = 25f
 
-/** A worse position from another provider is taken only when the better one is this old. */
-private const val PreferBetterMillis = 2_000L
-
 sealed interface RoadState {
     /** Not started, or no permission to use the position. */
     data object Off : RoadState
@@ -186,11 +183,8 @@ class RoadTracker(
         if (!tiles.containsAll(wanted)) loadTiles(wanted)
     }
 
-    private fun better(new: Location, old: Location): Boolean {
-        if (new.elapsedRealtimeNanos <= old.elapsedRealtimeNanos) return false
-        val newer = (new.elapsedRealtimeNanos - old.elapsedRealtimeNanos) / 1_000_000
-        return new.accuracy <= old.accuracy + 10 || newer > PreferBetterMillis
-    }
+    private fun better(new: Location, old: Location): Boolean =
+        replacesFix(new.elapsedRealtimeNanos, new.accuracy, old.elapsedRealtimeNanos, old.accuracy)
 
     private fun match(fix: RoadFix) {
         if (graph.links.isEmpty()) {

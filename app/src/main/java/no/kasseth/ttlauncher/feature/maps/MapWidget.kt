@@ -1,11 +1,9 @@
 package no.kasseth.ttlauncher.feature.maps
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -34,7 +32,9 @@ import androidx.annotation.DrawableRes
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,9 +48,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.location.LocationListenerCompat
-import androidx.core.location.LocationManagerCompat
-import androidx.core.location.LocationRequestCompat
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
@@ -90,14 +87,40 @@ private const val FollowZoom = 15f
 
 /**
  * The map's own buttons on the home screen: [fullscreen] is whether it fills the screen above the dock;
- * [onContinueInMaps] hands the running route to the Google Maps app. Null in the editor, where the map
- * has no buttons.
+ * [onContinueInMaps] hands the running route to the Google Maps app; [buttons] says whether they show.
+ * Null in the editor, where the map has no buttons.
  */
 class MapControls(
     val fullscreen: Boolean,
     val onToggleFullscreen: () -> Unit,
     val onContinueInMaps: () -> Unit,
+    val buttons: MapButtonsState,
 )
+
+/**
+ * Whether the map's round buttons show. They are hidden, so the map is clear; a tap on the map shows
+ * them, and they hide again [MapButtonsMillis] after the last tap on the map or a button.
+ */
+@Stable
+class MapButtonsState {
+    var shown by mutableStateOf(false)
+        private set
+
+    /** Counts the taps, so each one starts the time again. */
+    var taps by mutableIntStateOf(0)
+        private set
+
+    fun show() {
+        shown = true
+        taps++
+    }
+
+    fun hide() {
+        shown = false
+    }
+}
+
+private const val MapButtonsMillis = 8_000L
 
 val LocalMapControls = compositionLocalOf<MapControls?> { null }
 
@@ -154,7 +177,7 @@ fun hasLocationPermission(context: Context) =
 /**
  * A map that follows the car, following Google's safety requirements for use while driving: it cannot be
  * touched, shows traffic only while online (never stale traffic as if live), and says when the position
- * may be wrong. Taps go to the widget around it, which opens Google Maps.
+ * may be wrong. Taps go to the widget around it, which shows the map's buttons ([MapButtonsState]).
  */
 @Composable
 fun MapWidget() {
@@ -194,7 +217,11 @@ private class MapLook(val layer: MapLayer, val onLayer: (MapLayer) -> Unit)
 private fun LiveMap(look: MapLook) {
     val context = LocalContext.current
     val permitted = remember { hasLocationPermission(context) }
-    val location = if (permitted) rememberLocation() else null
+    // The road tracker's position, which keeps the best of the providers: listening to each provider here
+    // let a rough network position pull the map off the car every 10 to 15 seconds (XTRONS, 2026-12-25).
+    val road = remember { (context.applicationContext as? LauncherApplication)?.road }
+    val tracked = road?.location?.collectAsStateWithLifecycle()?.value
+    val location = if (permitted) tracked else null
     val online = rememberOnline()
     val now by produceState(SystemClock.elapsedRealtime()) {
         while (true) {
@@ -268,7 +295,7 @@ private fun LiveMap(look: MapLook) {
 }
 
 /**
- * Round buttons at the bottom right, clear of Google's logo, its copyright line and its compass: the kind
+ * Round buttons at the bottom right, shown after a tap on the map ([MapButtonsState]), clear of Google's logo, its copyright line and its compass: the kind
  * of map, full screen and back, and while guiding, the voice on and off and the route on in Google Maps.
  * Big enough to hit while driving. The kinds of map open beside the layers button, one tap each.
  */
@@ -283,7 +310,20 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
             choosing = false
         }
     }
-    if (choosing && controls != null) {
+    val buttons = controls?.buttons
+    val shown = buttons?.shown == true
+    LaunchedEffect(shown) { if (!shown) choosing = false }
+    // Not while the kinds of map are open: they close by themselves, and the time starts again then.
+    LaunchedEffect(buttons?.taps, shown, choosing) {
+        if (shown && !choosing) {
+            delay(MapButtonsMillis)
+            buttons.hide()
+        }
+    }
+    if (controls == null || !shown) return
+    // A tap on a button keeps them shown for the full time again.
+    val touched = { controls.buttons.show() }
+    if (choosing) {
         Row(
             Modifier
                 .align(Alignment.BottomEnd)
@@ -296,6 +336,7 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
                 LayerChoice(option, chosen = option == look.layer) {
                     look.onLayer(option)
                     choosing = false
+                    touched()
                 }
             }
         }
@@ -304,7 +345,7 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
         Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (guiding && controls != null) {
+        if (guiding) {
             MapButton(
                 R.drawable.ic_open_in_new,
                 stringResource(R.string.navigation_continue_in_maps),
@@ -317,17 +358,21 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
                 if (voice) R.drawable.ic_volume_on else R.drawable.ic_volume_off,
                 stringResource(if (voice) R.string.navigation_mute else R.string.navigation_unmute),
                 highlighted = !voice,
-            ) { scope.launch { guidance.setVoice(!voice) } }
-        }
-        if (controls != null) {
-            MapButton(
-                if (controls.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                stringResource(if (controls.fullscreen) R.string.map_fullscreen_exit else R.string.map_fullscreen),
-                onClick = controls.onToggleFullscreen,
-            )
-            MapButton(R.drawable.ic_layers, stringResource(R.string.map_layers), highlighted = choosing) {
-                choosing = !choosing
+            ) {
+                touched()
+                scope.launch { guidance.setVoice(!voice) }
             }
+        }
+        MapButton(
+            if (controls.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+            stringResource(if (controls.fullscreen) R.string.map_fullscreen_exit else R.string.map_fullscreen),
+        ) {
+            touched()
+            controls.onToggleFullscreen()
+        }
+        MapButton(R.drawable.ic_layers, stringResource(R.string.map_layers), highlighted = choosing) {
+            touched()
+            choosing = !choosing
         }
     }
 }
@@ -421,14 +466,8 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook)
     }
     Box(Modifier.fillMaxSize()) {
         AndroidView(factory = { view }, modifier = Modifier.matchParentSize())
-        // Takes every touch, so a tap does not also open Google Maps while the launcher is guiding.
-        Box(
-            Modifier.matchParentSize().pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
-                }
-            },
-        )
+        // Keeps every touch from Google's map, so a tap reaches the widget around it and shows the buttons.
+        Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
         if (state is GuidanceState.Routing) {
             MapNote(stringResource(R.string.navigation_routing, state.name), Modifier.align(Alignment.Center))
         }
@@ -533,34 +572,6 @@ private fun NetworkCapabilities.reachesInternet() =
         hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 
 internal fun Location.elapsedRealtimeMillis() = elapsedRealtimeNanos / 1_000_000
-
-/** The newest position while shown. Needs the location permission. */
-@SuppressLint("MissingPermission") // Lint cannot see the check through hasLocationPermission.
-@Composable
-internal fun rememberLocation(): Location? {
-    val context = LocalContext.current
-    var location by remember { mutableStateOf<Location?>(null) }
-    DisposableEffect(context) {
-        val manager = context.getSystemService(LocationManager::class.java)
-        val listener = LocationListenerCompat { location = it }
-        val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .filter { LocationManagerCompat.hasProvider(manager, it) }
-        // Checked again here, because the permission can be taken back at any time.
-        if (!hasLocationPermission(context)) return@DisposableEffect onDispose {}
-        try {
-            location = providers.mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.elapsedRealtimeNanos }
-            // Every second even when standing still, so a car waiting at a light is not shown as uncertain.
-            val request = LocationRequestCompat.Builder(1_000).setMinUpdateDistanceMeters(0f).build()
-            providers.forEach {
-                LocationManagerCompat.requestLocationUpdates(manager, it, request, ContextCompat.getMainExecutor(context), listener)
-            }
-        } catch (_: SecurityException) {
-            // Permission taken back in the meantime: the map stays, without a position.
-        }
-        onDispose { LocationManagerCompat.removeUpdates(manager, listener) }
-    }
-    return location
-}
 
 @Composable
 private fun MapMessage(text: String) {
