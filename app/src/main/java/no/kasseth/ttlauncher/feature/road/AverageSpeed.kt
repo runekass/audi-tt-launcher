@@ -55,7 +55,10 @@ fun averageKey(id: Long) = "avg-$id"
  * `allowed = so far + (L - d) / G; time left = allowed - t; target = (L - d) / time left; shown = min(target, G)`
  *
  * The target is rounded down, so it never says more than the average allows, and never more than the
- * limit, however low the average. Without a limit, only the average.
+ * limit, however low the average. With no time left (time left <= 0) the car has already used more than the
+ * time allowed, as after a queue, so no speed up to the limit can bring the average over it: the target is
+ * the limit. "Slow down" only when the target is under 30 km/h or half the limit. Without a limit, only the
+ * average.
  */
 fun averageReading(
     lengthMeters: Double,
@@ -71,7 +74,8 @@ fun averageReading(
     if (limitKmh == null || limitKmh <= 0 || left <= 0.0) return AverageReading(average, null, slowDown = false, estimated)
     val allowed = allowedSoFarSeconds + left / (limitKmh / 3.6)
     val timeLeft = allowed - seconds
-    if (timeLeft <= 0.0) return AverageReading(average, null, slowDown = true, estimated)
+    // Behind the time allowed: the average ends under the limit at any speed up to it.
+    if (timeLeft <= 0.0) return AverageReading(average, limitKmh, slowDown = false, estimated)
     val target = left / timeLeft * 3.6
     if (target < max(MinTargetKmh, limitKmh / 2)) return AverageReading(average, null, slowDown = true, estimated)
     return AverageReading(average, min(floor(target).toInt(), limitKmh), slowDown = false, estimated)

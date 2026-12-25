@@ -80,9 +80,9 @@ data class Alert(
 
 /**
  * An average speed check under way: the average so far ([averageKmh], null for the first seconds), and the
- * speed to keep for the average to end at the limit, never over it ([targetKmh]); or [slowDown] without a
- * number when the time is up or the speed would be unreasonably low. [estimated] once part of it was driven
- * without GPS, as in a tunnel.
+ * speed to keep for the average to end at the limit, never over it ([targetKmh]), which is the limit once
+ * the time allowed is used up; or [slowDown] without a number when the speed would be unreasonably low.
+ * [estimated] once part of it was driven without GPS, as in a tunnel.
  */
 data class AverageReading(
     val averageKmh: Int?,

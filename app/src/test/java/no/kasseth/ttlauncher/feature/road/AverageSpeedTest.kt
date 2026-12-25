@@ -33,10 +33,21 @@ class AverageSpeedTest {
     }
 
     @Test
-    fun noTimeLeftSaysSlowDownWithoutANumber() {
+    fun noTimeLeftMeansTheAverageCannotEndOverTheLimitSoTheLimitIsKept() {
+        // 1,000 m in 140 s: more than the 135 s allowed for all of it, so even the limit cannot bring it over.
         val reading = averageReading(3_000.0, 1_000.0, 140_000, allowedSoFarSeconds = 45.0, limitKmh = 80, estimated = false)
-        assertTrue(reading.slowDown)
-        assertNull(reading.targetKmh)
+        assertFalse(reading.slowDown)
+        assertEquals(80, reading.targetKmh)
+    }
+
+    @Test
+    fun afterAThreeMinuteQueueInAnEightyZoneTheLimitIsKept() {
+        // 2,400 m in 220 s with three minutes in a queue: about 39 km/h. 108 s were allowed for it and 27 s
+        // for the 600 m left, so the time is long gone and the average ends under the limit at any speed up to it.
+        val reading = averageReading(3_000.0, 2_400.0, 220_000, allowedSoFarSeconds = 108.0, limitKmh = 80, estimated = false)
+        assertEquals(39, reading.averageKmh)
+        assertEquals(80, reading.targetKmh)
+        assertFalse(reading.slowDown)
     }
 
     @Test
@@ -316,6 +327,9 @@ class AverageSpeedTest {
         val after = tracker.drive(221, along(1_090.5, speed = 0.5f)).posts.single()
         assertEquals(7L, tracker.runningId)
         assertEquals(2309.5, after.metersAway!!.toDouble(), 3.0)
+        // Far behind the time allowed: the limit, never "Slow down".
+        assertEquals(80, after.average!!.targetKmh)
+        assertFalse(after.average!!.slowDown)
     }
 
     @Test

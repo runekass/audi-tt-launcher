@@ -276,6 +276,7 @@ For example Ellingsøytunnelen or Eiksundtunnelen, and one in the open.
 | No "Speed camera" banner at the start or end camera; the check stays the main banner throughout | |
 | A speed bump or another camera along the check shows as an icon beside it | |
 | In a queue on the check: the distance left does not run away | |
+| After a long queue on the check: "keep" shows the limit, never "Slow down" | |
 | The banner goes at the end of the stretch | |
 | Turning off the road before the end: the banner goes within a few seconds | |
 | The other direction on a divided road: no average speed check | |

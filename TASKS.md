@@ -354,8 +354,10 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   the start ahead; ended at the end, given up if the car leaves the road
 - [x] Shows the distance left, the average and the speed that ends the average at the limit:
   `allowed time = so far + (L - d) / G; time left = allowed time - t; target = (L - d) / time left;
-  shown = min(target, G)`. Never a speed over the limit. "Slow down" without a number when no time is
-  left or the target is under 30 or half the limit. A changed limit counts per part. Goes on through
+  shown = min(target, G)`. Never a speed over the limit. With no time left (time left <= 0) the car has
+  already used more than the time allowed, so the average cannot end over the limit: the limit is shown.
+  "Slow down" without a number only when the target is under 30 or half the limit (Rune's correction of
+  the plan, which said "Slow down" for no time left). A changed limit counts per part. Goes on through
   tunnels; the average is then marked estimated (≈)
 - [x] Started also when the position is lost at the start, as at a tunnel mouth, if the car is found no
   further in than it could have driven (found on the emulator in Ellingsøytunnelen)

@@ -817,8 +817,11 @@ it on for his Google Cloud project and has a key (2026-12-24).
   to keep to its end (Rune's review of PR #4).
 - The allowed time is added per part at the limit then in force, and the rest counted at the current
   limit, so a changed limit counts per part.
-- The target is rounded down and never over the limit. Under 30 km/h or half the limit, or with no time
-  left, "Slow down" without a number. The average shows after 5 s.
+- The target is rounded down and never over the limit. Under 30 km/h or half the limit, "Slow down"
+  without a number. With no time left (time left <= 0) the car has already used more than the time
+  allowed, as after a queue, so the average cannot end over the limit at any speed up to it: the target is
+  the limit, not "Slow down". The plan had this wrong (Rune's correction in PR #4). The average shows
+  after 5 s.
 - Once any part was on an estimated position (tunnel), the average stays marked ≈ to the end.
 - It ends when the car is surely outside the check within 200 m of its length, or 500 m past it. It is
   given up after three sure positions in a row off the check, or 60 s without a road. Estimated and unsure
