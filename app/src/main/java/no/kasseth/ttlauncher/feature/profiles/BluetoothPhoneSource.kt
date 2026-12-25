@@ -82,22 +82,28 @@ class BluetoothPhoneSource(private val context: Context) : PhoneSource {
          * Only phones: not the car's own units, headsets, watches or OBD2 scanners. A device that does not
          * say what it is counts as a phone, as some Bluetooth stacks report no class for a phone paired from
          * the phone's side; but OBD2 scanners do not say either, and one was listed as a phone in the car
-         * (Rune, 2026-12-25), so a device named like one is left out whatever its class. The name is only
-         * compared here, never kept or logged.
+         * (Rune, 2026-12-25), so one named like a scanner is left out. A device that says it is a phone always
+         * is one, whatever its name. The name is only compared here, never kept or logged.
          */
         fun isPhone(majorDeviceClass: Int?, name: String? = null): Boolean {
-            if (name != null && isObdScanner(name)) return false
-            return majorDeviceClass == null ||
-                majorDeviceClass == BluetoothClass.Device.Major.PHONE ||
-                majorDeviceClass == BluetoothClass.Device.Major.UNCATEGORIZED
+            if (majorDeviceClass == BluetoothClass.Device.Major.PHONE) return true
+            val unknown = majorDeviceClass == null || majorDeviceClass == BluetoothClass.Device.Major.UNCATEGORIZED
+            return unknown && (name == null || !isObdScanner(name))
         }
 
-        /** Words in the names OBD2 adapters are sold under. */
-        private val ObdNames = listOf("obd", "elm327", "vgate", "vlinker", "veepeak", "konnwei", "carista")
+        /** The names OBD2 adapters are sold under, as also written "ELM 327" or "V-Gate". */
+        private val ObdNames = listOf("elm327", "vgate", "vlink", "veepeak", "konnwei", "carista")
 
+        /**
+         * Only from the start of a word, and "obd" only within one: anywhere in the name it is also in
+         * "Jakob Dahl" and "Jacob D".
+         */
         private fun isObdScanner(name: String): Boolean {
-            val plain = name.lowercase().filter(Char::isLetterOrDigit)
-            return ObdNames.any { it in plain }
+            val words = name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            return words.any { it.startsWith("obd") } || words.indices.any { i ->
+                val rest = words.drop(i).joinToString("")
+                ObdNames.any { rest.startsWith(it) }
+            }
         }
 
         /**
