@@ -29,9 +29,10 @@ class RoadMatcherTest {
         vararg xy: Pair<Double, Double>,
         travel: Travel = Travel.BOTH,
         category: RoadCategory = RoadCategory.E,
+        kind: LinkKind = LinkKind.ROAD,
     ) = RoadLink(
         id = id, sequence = id.hashCode().toLong(), from = 0.0, to = 1.0, startNode = start, endNode = end,
-        kind = LinkKind.ROAD, category = category, road = "E6", street = null,
+        kind = kind, category = category, road = "E6", street = null,
         points = xy.map { (x, y) -> p(x, y) }, travel = travel,
     )
 
@@ -219,5 +220,118 @@ class RoadMatcherTest {
         val graph = RoadGraph(listOf(a, left, right))
         val position = RoadMatcher().update(fix(0.0, 300.0, 0), graph)!!
         assertEquals(listOf("A"), roadAhead(position, graph, 1_000.0).map { it.link.id })
+    }
+
+    @Test
+    fun roadAheadGoesPastAMotorwayExit() {
+        val exit = link("R", "n1", "r1", 0.0 to 500.0, 6.0 to 560.0, 40.0 to 700.0, travel = Travel.WITH, kind = LinkKind.RAMP)
+        val graph = RoadGraph(listOf(a, b, exit))
+        val position = RoadMatcher().update(fix(0.0, 300.0, 0), graph)!!
+        assertEquals(listOf("A", "B"), roadAhead(position, graph, 500.0).map { it.link.id })
+        // On a ramp that splits in two ramps, no way on is clear.
+        val onRamp = link("O", "o0", "n1", 0.0 to 0.0, 0.0 to 500.0, kind = LinkKind.RAMP)
+        assertNull(RoadGraph(listOf(onRamp, b, exit)).next(onRamp, true))
+    }
+
+    /** A two-lane road, A, that becomes divided at n1: N goes on north, S comes the other way. */
+    private val north = link("N", "n1", "x1", 0.0 to 500.0, 8.0 to 560.0, 8.0 to 1500.0, travel = Travel.WITH)
+    private val south = link("S", "y1", "n1", -8.0 to 1500.0, -8.0 to 560.0, 0.0 to 500.0, travel = Travel.WITH)
+
+    @Test
+    fun roadAheadTakesTheRightCarriagewayWhereTheRoadDivides() {
+        val graph = RoadGraph(listOf(a, north, south))
+        assertEquals("N", graph.next(a, true)?.first?.id)
+        // And back again: from the southbound carriageway onto the two-lane road, against its points.
+        assertEquals("A" to false, graph.next(south, true)?.let { it.first.id to it.second })
+        // Drawn against the traffic, as NVDB may have it.
+        val drawnBack = link("N", "x1", "n1", 8.0 to 1500.0, 8.0 to 560.0, 0.0 to 500.0, travel = Travel.AGAINST)
+        assertEquals("N" to false, RoadGraph(listOf(a, drawnBack, south)).next(a, true)?.let { it.first.id to it.second })
+    }
+
+    @Test
+    fun oneBadPositionDoesNotMoveTheCarToAParallelRoad() {
+        val other = link("Q", "q0", "q1", 25.0 to 0.0, 25.0 to 1000.0)
+        val graph = RoadGraph(listOf(a, b, other))
+        val matcher = RoadMatcher()
+        for (t in 0..4) matcher.update(fix(0.0, 100.0 + 25 * t, t), graph)
+        // 25 m off, though the GPS claims 5 m: the car goes on along its own road, unsure.
+        val bad = matcher.update(fix(25.0, 225.0, 5), graph)!!
+        assertEquals("A", bad.link.id)
+        assertEquals(225.0, bad.offset, 1.0)
+        assertEquals(Certainty.UNSURE, bad.certainty)
+        val good = matcher.update(fix(0.0, 250.0, 6), graph)!!
+        assertEquals("A", good.link.id)
+        assertEquals(Certainty.SURE, good.certainty)
+        // Really on the other road: taken on the third position in a row.
+        assertEquals("A", matcher.update(fix(25.0, 275.0, 7), graph)!!.link.id)
+        assertEquals("A", matcher.update(fix(25.0, 300.0, 8), graph)!!.link.id)
+        assertEquals("Q", matcher.update(fix(25.0, 325.0, 9), graph)!!.link.id)
+    }
+
+    @Test
+    fun aStrayPositionAwayFromEveryRoadDoesNotLoseTheRoad() {
+        val graph = RoadGraph(listOf(a, b))
+        val matcher = RoadMatcher()
+        for (t in 0..4) matcher.update(fix(0.0, 100.0 + 25 * t, t), graph)
+        assertEquals("A", matcher.update(fix(80.0, 225.0, 5), graph)!!.link.id)
+        assertEquals(true, matcher.position!!.forward)
+        // Leaving the road for good, as into a car park, is believed on the third.
+        assertEquals("A", matcher.update(fix(90.0, 225.0, 6), graph)!!.link.id)
+        assertNull(matcher.update(fix(100.0, 225.0, 7), graph))
+    }
+
+    @Test
+    fun shortLinksPassedBetweenTwoPositionsAreFollowedAtOnce() {
+        val short = link("X", "n1", "n2", 0.0 to 500.0, 0.0 to 510.0)
+        val turn = link("Y", "n2", "n3", 0.0 to 510.0, 300.0 to 510.0)
+        val graph = RoadGraph(listOf(a, short, turn))
+        val matcher = RoadMatcher()
+        matcher.update(fix(0.0, 490.0, 0), graph)
+        assertEquals("Y", matcher.update(fix(25.0, 510.0, 1, bearing = 90f), graph)!!.link.id)
+    }
+
+    @Test
+    fun aPoorGpsIsNotSureBesideAnotherRoad() {
+        val other = link("Q", "q0", "q1", 14.0 to 0.0, 14.0 to 1000.0)
+        val graph = RoadGraph(listOf(a, b, other))
+        assertEquals(Certainty.UNSURE, RoadMatcher().update(fix(0.0, 200.0, 0, accuracy = 45f), graph)!!.certainty)
+        assertEquals(Certainty.SURE, RoadMatcher().update(fix(0.0, 200.0, 0, accuracy = 5f), graph)!!.certainty)
+    }
+
+    @Test
+    fun aPoorGpsIsStillSureAmongShortLinksOfTheSameRoad() {
+        val ways = listOf(Travel.BOTH, Travel.WITH)
+        ways.forEach { way ->
+            val road = (0 until 10).map { i ->
+                link("L$i", "m$i", "m${i + 1}", 0.0 to i * 10.0, 0.0 to (i + 1) * 10.0, travel = way)
+            }
+            val position = RoadMatcher().update(fix(0.0, 45.0, 0, accuracy = 25f), RoadGraph(road))!!
+            assertEquals("L4", position.link.id)
+            assertEquals(Certainty.SURE, position.certainty)
+        }
+    }
+
+    @Test
+    fun tunnelUsesTheLastKnownSpeedWhenTheLastPositionHasNone() {
+        val graph = RoadGraph(listOf(a, b))
+        val matcher = RoadMatcher()
+        for (t in 0..4) matcher.update(fix(0.0, t * 25.0, t), graph)
+        matcher.update(fix(0.0, 125.0, 5, speed = null), graph)
+        val estimated = matcher.estimate(15_000, graph)!!
+        assertEquals(375.0, estimated.offset, 1.0)
+        assertTrue(estimated.uncertaintyMeters > 30)
+    }
+
+    @Test
+    fun aLongTunnelGoesOnWhenTheNextRoadsAreLoaded() {
+        val far = link("F", "n2", "n9", 0.0 to 1000.0, 0.0 to 9000.0)
+        val matcher = RoadMatcher()
+        for (t in 0..4) matcher.update(fix(0.0, t * 25.0, t), RoadGraph(listOf(a, b)))
+        for (t in 5..30) matcher.estimate(t * 1_000L, RoadGraph(listOf(a, b)))
+        // The estimate asks for the tiles ahead of it, so their roads arrive before the loaded ones end.
+        var last: RoadPosition? = null
+        for (t in 31..300) last = matcher.estimate(t * 1_000L, RoadGraph(listOf(a, b, far)))
+        assertEquals("F", last!!.link.id)
+        assertEquals(6_500.0, last.offset, 1.0)
     }
 }

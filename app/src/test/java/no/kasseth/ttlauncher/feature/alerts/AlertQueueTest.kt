@@ -99,10 +99,29 @@ class AlertQueueTest {
     }
 
     @Test
-    fun `an expired object is not alerted again at once either`() {
+    fun `an alert that expired in a GPS gap goes on, without a second sound`() {
         queue.post(alert("camera", expiresIn = 1_000))
-        time += 1_000
+        queue.nextSound(asked)
+        time += 4_000
         assertFalse(queue.isActive("camera"))
+        assertTrue(queue.post(alert("camera")))
+        assertEquals("camera", queue.shown(asked).main?.key)
+        assertNull(queue.nextSound(asked))
+    }
+
+    @Test
+    fun `an alert that expired before it was sounded still sounds when it goes on`() {
+        queue.post(alert("camera", expiresIn = 1_000))
+        time += 4_000
+        queue.post(alert("camera"))
+        assertEquals("camera", queue.nextSound(asked)?.first?.key)
+    }
+
+    @Test
+    fun `an object passed while its alert was expired is not alerted again`() {
+        queue.post(alert("camera", expiresIn = 1_000))
+        time += 4_000
+        queue.passed("camera")
         assertFalse(queue.post(alert("camera")))
     }
 

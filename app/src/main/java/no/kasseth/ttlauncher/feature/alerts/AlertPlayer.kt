@@ -91,7 +91,7 @@ class AlertPlayer(context: Context) {
 
     /**
      * Plays [level] for an alert of [priority]: speech saying [text], or the chime when speech is not
-     * possible. [done] runs on the main thread when the sound is over, also after a failure, but not when
+     * possible or fails. [done] runs on the main thread when the sound is over, also after a failure, but not when
      * it is cut off by [stop].
      */
     fun play(level: AlertLevel, text: String, priority: AlertPriority, done: () -> Unit) {
@@ -114,6 +114,11 @@ class AlertPlayer(context: Context) {
 
     private fun chime() {
         if (!takeFocus(chimeFocus)) return finish()
+        startChime()
+    }
+
+    /** The chime itself, with the focus already taken. */
+    private fun startChime() {
         val next = AudioTrack.Builder()
             .setAudioAttributes(chimeAttributes)
             .setAudioFormat(
@@ -137,8 +142,20 @@ class AlertPlayer(context: Context) {
         if (!takeFocus(speechFocus)) return finish()
         utterance += 1
         val id = "alert-$utterance"
-        if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) return finish()
+        if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) return chimeInstead()
         main.postDelayed(finishLater, SpeechTimeoutMillis)
+    }
+
+    /** Speech failed, so the alert chimes rather than passing in silence. The focus taken for the speech is kept. */
+    private fun chimeInstead() {
+        main.removeCallbacks(finishLater)
+        // The failed utterance may report in again; it must not end the chime.
+        utterance += 1
+        try {
+            startChime()
+        } catch (_: Exception) {
+            finish()
+        }
     }
 
     private fun onSpeechReady(status: Int) {
@@ -156,9 +173,9 @@ class AlertPlayer(context: Context) {
                 override fun onDone(utteranceId: String?) = ended(utteranceId)
 
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) = ended(utteranceId)
+                override fun onError(utteranceId: String?) = failed(utteranceId)
 
-                override fun onError(utteranceId: String?, errorCode: Int) = ended(utteranceId)
+                override fun onError(utteranceId: String?, errorCode: Int) = failed(utteranceId)
 
                 override fun onStop(utteranceId: String?, interrupted: Boolean) = ended(utteranceId)
             },
@@ -169,6 +186,10 @@ class AlertPlayer(context: Context) {
     /** Only the utterance playing now ends the sound; one cut off earlier may report in late. */
     private fun ended(utteranceId: String?) {
         main.post { if (utteranceId == "alert-$utterance" && playing != null) finish() }
+    }
+
+    private fun failed(utteranceId: String?) {
+        main.post { if (utteranceId == "alert-$utterance" && playing != null) chimeInstead() }
     }
 
     private fun applyLanguage() {
