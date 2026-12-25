@@ -61,6 +61,7 @@ private fun spokenName(type: AlertType, language: SpeechLanguage): String = when
         AlertType.WILDLIFE -> "Viltfare"
         AlertType.PEDESTRIAN_CROSSING -> "Gangfelt"
         AlertType.SERVICE -> "Service"
+        AlertType.TOLL -> "Bomstasjon"
         AlertType.OVER_LIMIT -> "Over fartsgrensen"
     }
     SpeechLanguage.ENGLISH -> when (type) {
@@ -75,6 +76,7 @@ private fun spokenName(type: AlertType, language: SpeechLanguage): String = when
         AlertType.WILDLIFE -> "Wildlife"
         AlertType.PEDESTRIAN_CROSSING -> "Pedestrian crossing"
         AlertType.SERVICE -> "Service due"
+        AlertType.TOLL -> "Toll station"
         AlertType.OVER_LIMIT -> "Over the speed limit"
     }
 }

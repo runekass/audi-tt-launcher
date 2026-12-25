@@ -41,9 +41,11 @@ class SpeechTest {
         AlertType.entries.filter { it.priority < AlertPriority.CRITICAL }.forEach {
             assert(it.defaultLevel < AlertLevel.SPEECH) { "${it.name} speaks by default" }
         }
-        AlertType.entries.filter { it.priority == AlertPriority.LOW }.forEach {
+        // A pedestrian crossing may chime, but only where the road alerts ask for it (fast roads or too fast).
+        AlertType.entries.filter { it.priority == AlertPriority.LOW && it != AlertType.PEDESTRIAN_CROSSING }.forEach {
             assertEquals(AlertLevel.ICON, it.defaultLevel)
         }
+        assertEquals(AlertLevel.CHIME, AlertType.PEDESTRIAN_CROSSING.defaultLevel)
     }
 
     @Test

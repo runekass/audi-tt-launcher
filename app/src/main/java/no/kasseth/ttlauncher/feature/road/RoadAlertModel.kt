@@ -1,0 +1,61 @@
+package no.kasseth.ttlauncher.feature.road
+
+import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import no.kasseth.ttlauncher.feature.alerts.AlertCentre
+import no.kasseth.ttlauncher.feature.alerts.AlertType
+import no.kasseth.ttlauncher.feature.speed.SpeedSignModel
+
+/**
+ * The road alerts from NVDB for as long as the app runs, so they also come while Google Maps is in front:
+ * once a second the objects on the road ahead go to the alert centre (see [RoadAlertPlanner]). The speed
+ * camera's extra sound when over the limit follows Settings > Speed warning, like the over-limit chime.
+ */
+class RoadAlertModel(
+    private val road: RoadTracker,
+    private val speedSign: SpeedSignModel,
+    private val alerts: AlertCentre,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val planner = RoadAlertPlanner()
+    private var started = false
+
+    /** Safe to call again. */
+    fun start() {
+        if (started) return
+        started = true
+        scope.launch {
+            while (isActive) {
+                delay(1_000)
+                tick()
+            }
+        }
+    }
+
+    private fun tick() {
+        val position = (road.state.value as? RoadState.OnRoad)?.position
+        val sign = speedSign.state.value
+        val ahead = position?.takeIf { it.certainty != Certainty.UNSURE }?.let {
+            val pieces = roadAhead(it, road.graph, planner.lookaheadMeters(it.speedMps?.toDouble()))
+            objectsAhead(pieces, road.objects)
+        }.orEmpty()
+        val plan = planner.update(
+            position = position,
+            ahead = ahead,
+            limitKmh = sign.sign?.takeIf { it.live }?.kmh,
+            speedKmh = sign.speed,
+            over = sign.over,
+            now = clock(),
+        )
+        plan.posts.forEach { alert ->
+            if (alert.type != AlertType.OVER_LIMIT || sign.soundOn) alerts.post(alert)
+        }
+        plan.passed.forEach(alerts::passed)
+    }
+}

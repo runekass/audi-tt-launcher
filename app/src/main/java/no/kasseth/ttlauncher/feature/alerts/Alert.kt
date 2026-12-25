@@ -35,7 +35,9 @@ enum class AlertType(
     NEW_LIMIT(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_new_limit, R.drawable.ic_warning),
     SLIPPERY_ROAD(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_slippery_road, R.drawable.ic_warning),
     WILDLIFE(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_wildlife, R.drawable.ic_warning),
-    PEDESTRIAN_CROSSING(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_pedestrian_crossing, R.drawable.ic_warning),
+    /** An icon, chiming only where the road alerts ask for it: at 60 km/h and up, or over the limit. */
+    PEDESTRIAN_CROSSING(AlertPriority.LOW, AlertLevel.CHIME, R.string.alert_pedestrian_crossing, R.drawable.ic_warning),
+    TOLL(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_toll, R.drawable.ic_toll),
     SERVICE(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_service, R.drawable.ic_build),
     OVER_LIMIT(
         AlertPriority.HIGH,
@@ -53,7 +55,8 @@ enum class AlertType(
  * this pass. [wants] is the most the source asks for, such as a chime only when over the limit; Settings
  * can only lower it. [expiresAt] is in [android.os.SystemClock.elapsedRealtime] time.
  *
- * [title] replaces the type's name, shown and spoken. [limitKmh] shows a speed sign beside the alert.
+ * [title] replaces the type's name, shown and spoken. [limitKmh] shows a speed sign beside the alert, and
+ * [speedKmh] the car's own speed beside the distance.
  */
 data class Alert(
     val key: String,
@@ -64,6 +67,7 @@ data class Alert(
     val secondsAway: Int? = null,
     val title: String? = null,
     val limitKmh: Int? = null,
+    val speedKmh: Int? = null,
 ) {
     val priority: AlertPriority get() = type.priority
 }

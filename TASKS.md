@@ -314,24 +314,36 @@ One shared service for every road feature, reusing and extending the speed sign'
 - [ ] Later: a test that replays recorded trips from a git-ignored folder on the Mac, against saved tiles
 
 ### Phase 3: Road alerts from NVDB
-NVDB API Les v4 (already used for the speed limits). The ids below are from Rune's plan. Each type's
-entry in the data catalogue (datakatalogen.atlas.vegvesen.no) is read when it is built: the id, and the
-properties used, such as direction of control and the link between cameras (Rune, 2026-12-25).
-- [ ] Speed camera (ATK point, 162?): chime, with distance and limit
-- [ ] Speed bump (103?): chime
-- [ ] Level crossing (100?): speech; only crossings at road level, not bridges or underpasses
-- [ ] Pedestrian crossing (174?): icon only; sound at a limit of 60+ or when too fast
-- [ ] On divided roads NVDB places most objects on the centre line, so look them up through
-  `RoadLink.parent`; `AheadPiece.metersTo` only knows the link's own sequence
-- [ ] Look up the ids for average speed checks, toll stations, wildlife danger and sharp bends
-- [ ] Fetch objects for an area around the car and further ahead; store them in Room; fetch the next area
-  before the car reaches the edge. Everything works without coverage where fetched. `X-Client` header and
-  growing waits after errors (as for the speed limits)
-- [ ] Timing: about 6 s before the object (80 m at 50 km/h, 130 m at 80 km/h); speed cameras about 15 s
-  before, for time to slow down calmly
-- [ ] Speed camera: read its direction of control and alert only when it matches the direction of travel
-  (alert anyway when missing). Distance counting down, the limit and own speed; an extra sound only when
-  over the limit; gone as soon as it is passed
+NVDB API Les v4 (already used for the speed limits). Each type's entry in the data catalogue
+(datakatalogen.atlas.vegvesen.no) was read, and its properties checked against real answers (Rune,
+2026-12-25). In three pull requests: 3a point alerts, 3b average speed check, 3c next speed limit.
+
+**3a: point alerts (built 2026-12-25; works on the emulator, not yet in the car)**
+- [x] Speed camera (162 ATK-punkt): chime, with distance, limit and own speed
+- [x] Speed bump (103 Fartsdemper): chime; humps, cushions and raised junctions, and those without a type.
+  Not rumble strips or narrowings
+- [x] Level crossing (100 Jernbanekryssing): speech; only "I plan" (at road level), not "Veg over" or "Veg under"
+- [x] Pedestrian crossing (174 Gangfelt): icon only; a chime at a limit of 60+ or when over the limit
+- [x] Wildlife (291 Viltfare, a stretch): chime where the stretch begins (decided by Claude Code, Rune left it open)
+- [x] Toll station (45 Bomstasjon): icon only, a new alert type; not ferry points or ended ones
+- [x] On divided roads NVDB places most objects on the centre line: found through `RoadLink.parent`
+- [x] Ids found: average speed check 823 Streknings-ATK (its ATK points are linked to it), toll stations 45,
+  wildlife 291. Sharp bends: later, from 639 Kurvatur or the warning signs, needs its own study
+- [x] Fetched per tile with the road network, around the car and 1.5 km ahead, and saved on the unit as
+  files like the road network and limits (Rune, 2026-12-25, instead of Room). Works without coverage where
+  fetched. `X-Client` header, and tried again after 30 s
+- [x] Timing: 6 s before the object (80 m at 50 km/h, 130 m at 80 km/h); speed cameras 15 s before; never
+  later than 50 m before
+- [x] Speed camera: its direction of control, turned into the sequence's way through the road reference,
+  must match the direction of travel (alerted anyway when missing). Distance counting down, the limit and
+  own speed; one more sound when over the limit (follows Settings > Speed warning > sound); gone as soon as
+  it is passed
+- [x] Nothing is alerted while the road is unsure; in a tunnel the estimate goes on alerting
+- [x] Emulator: a drive north on E18 Mosseveien showed "Speed camera 370 m, 89 km/h" with a 60 sign,
+  counting down, gone after the camera
+- [ ] In the car: HARDWARE_TESTS section 11
+
+**3b and 3c, still to build**
 - [ ] Average speed check: pair start and end cameras by NVDB's link, never by being close. Start at the
   first, stop at the last, cancel if the car leaves the road. Average = distance driven along the road /
   time since start. Show the average, the limit, the distance left and the speed that gives an average

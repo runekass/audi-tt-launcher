@@ -44,8 +44,8 @@ class AlertQueueTest {
 
     @Test
     fun `an alert set to icon only shows but never sounds`() {
-        queue.post(alert("crossing", AlertType.PEDESTRIAN_CROSSING))
-        assertEquals("crossing", queue.shown(asked).main?.key)
+        queue.post(alert("toll", AlertType.TOLL))
+        assertEquals("toll", queue.shown(asked).main?.key)
         assertNull(queue.nextSound(asked))
     }
 

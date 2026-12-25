@@ -122,13 +122,14 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The road position and speed sign for the whole app, kept going behind other apps by [RoadService].
-     * Started each time the launcher is shown, since Android allows the service only from the front.
+     * The road position, speed sign and road alerts for the whole app, kept going behind other apps by
+     * [RoadService]. Started each time the launcher is shown, since Android allows the service only from the front.
      */
     fun startRoad() {
         RoadService.start(this)
         launcher.road.start()
         launcher.speedSign.start()
+        launcher.roadAlerts.start()
     }
 
     override fun onNewIntent(intent: Intent) {

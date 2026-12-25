@@ -110,8 +110,11 @@ private fun AlertBannerContent(main: Alert, small: List<Alert>, muted: Boolean, 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            main.metersAway?.let {
-                Text(distanceText(it), style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
+            val distance = main.metersAway?.let { distanceText(it) }
+            val speed = main.speedKmh?.let { stringResource(R.string.alert_speed, it) }
+            val line = listOfNotNull(distance, speed).joinToString("  ·  ")
+            if (line.isNotEmpty()) {
+                Text(line, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
             }
         }
         small.forEach { alert ->
@@ -159,7 +162,7 @@ private fun AlertPriority.color(): Color = when (this) {
 private fun AlertBannerPreview() {
     LauncherTheme {
         AlertBannerContent(
-            main = Alert("1", AlertType.SPEED_CAMERA, expiresAt = Long.MAX_VALUE, metersAway = 240, limitKmh = 80),
+            main = Alert("1", AlertType.SPEED_CAMERA, expiresAt = Long.MAX_VALUE, metersAway = 240, limitKmh = 80, speedKmh = 84),
             small = listOf(
                 Alert("2", AlertType.SLIPPERY_ROAD, expiresAt = Long.MAX_VALUE),
                 Alert("3", AlertType.PEDESTRIAN_CROSSING, expiresAt = Long.MAX_VALUE),

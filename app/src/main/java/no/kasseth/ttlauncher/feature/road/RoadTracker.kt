@@ -76,6 +76,10 @@ class RoadTracker(
         dir = File(context.applicationContext.cacheDir, "nvdb-roads"),
         fetch = { url -> fetchText(url, timeoutMs = 15_000, headers = mapOf("X-Client" to NvdbClient)) },
     )
+    private val objectRepository = RoadObjectRepository(
+        dir = File(context.applicationContext.cacheDir, "nvdb-objects"),
+        fetch = { url -> fetchText(url, timeoutMs = 15_000, headers = mapOf("X-Client" to NvdbClient)) },
+    )
     private val manager = context.getSystemService(LocationManager::class.java)
     private val listener = LocationListenerCompat(::onLocation)
 
@@ -89,6 +93,10 @@ class RoadTracker(
 
     /** The road network around the car, for the road ahead. */
     var graph: RoadGraph = RoadGraph(emptyList())
+        private set
+
+    /** The road objects in the same tiles, for the road alerts. */
+    var objects: RoadObjectIndex = RoadObjectIndex(emptyList())
         private set
 
     private val matcher = RoadMatcher()
@@ -215,7 +223,14 @@ class RoadTracker(
                 }
                 // The previous tiles stay while the next ones load, as they cover the road near the edge.
                 if (loaded.second.links.isNotEmpty() || graph.links.isEmpty()) graph = loaded.second
-                if (loaded.first.values.all { it != null }) break
+                // The objects come after the roads, so the speed sign does not wait for them.
+                val found = withContext(Dispatchers.Default) {
+                    val all = objectRepository.load(wanted)
+                    all to RoadObjectIndex(all.values.filterNotNull().flatten())
+                }
+                val allObjects = found.first.values.all { it != null }
+                if (allObjects || !found.second.isEmpty || objects.isEmpty) objects = found.second
+                if (loaded.first.values.all { it != null } && allObjects) break
                 delay(RetryAfterMillis)
             }
         }

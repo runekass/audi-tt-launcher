@@ -83,6 +83,11 @@ The car's GPS speed shows under the sign.
 School zones and other variable limits (NVDB type 721) are used when their schedule holds; a limit that
 holds one way only is used once the car is moving and its heading is known.
 
+## Road alerts
+Speed cameras, speed bumps, level crossings, pedestrian crossings, toll stations and wildlife danger come
+from NVDB too, by tile like the limits, and are saved on the unit. They show in the alert banner and sound
+as set in Settings > Alerts, only for objects on the car's own road and in its direction.
+
 ## Troubleshooting
 - **Map widget stays blank or beige:** the key is wrong, Maps SDK for Android is not enabled for it, or
   its Android restriction does not match this app. See the key's page in Google Cloud.
