@@ -592,6 +592,13 @@ it on for his Google Cloud project and has a key (2026-12-24).
   to ...?" Keep going / End route), as a slip would cost a new route. The End route button on the map is
   gone, which also leaves more of the map clear.
 - Ending a route while Google is still finding it ends quietly, without the "No route" message.
+- 2026-12-25, after the first drive: results come while typing (Rune). From 3 letters, the lookup runs
+  once typing has paused for 0.5 s (`typedSearch`); a newer lookup replaces one still running, and the
+  places found stay while the next one runs. Search, or the keyboard's search key, looks up at once and
+  puts the keyboard away. Still Android's Geocoder, so no new dependency or cost: it finds whole names and
+  addresses, not the beginning of a word ("Moa" finds nothing, "Moa Amfi" does). Google's Places
+  autocomplete would suggest from the first letters, but is a new library, a paid API and a key change,
+  so it waits for Rune's word.
 
 ## 2026-12-24: Map buttons for the voice and the full screen
 

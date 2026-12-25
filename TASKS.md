@@ -73,6 +73,8 @@ an architecture overview and a plan for Phase 1, for Rune's approval.
 - [x] The dock's Navigation button opens a Navigation screen: search for a place (parked), recent places,
   Navigation apps and the route count; while guiding it reads End route (Rune, 2026-12-24). Settings >
   Navigation and the End route button on the map are gone
+- [x] Place search shows results while typing, from 3 letters after a 0.5 s pause (Rune, after the first
+  drive, 2026-12-25). Works on the emulator; not yet in the car
 - [x] Map buttons: mute Google's voice (kept for the next route, also on the Navigation screen) and full
   screen above the dock and back (Rune, 2026-12-24)
 - [x] Map button during a route: continue in the Google Maps app, which ends the launcher's route (Rune,

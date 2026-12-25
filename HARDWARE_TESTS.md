@@ -153,6 +153,7 @@ SDK. Accept Google's terms yourself, parked: it says Google collects the GPS pos
 | The map still shows, dark and with traffic, after installing this version (it now runs on the Navigation SDK) | |
 | The dock's **Navigation** opens the Navigation screen; **Read** beside the terms line asks "I am parked", then shows Google's terms | |
 | **Search for a place** asks "I am parked"; a place name and a street address both give results, with the keyboard gone after searching | |
+| Results come while typing, half a second after a pause, with the keyboard still open (Rune asked for this, 2026-12-25) | |
 | **Go** on a result starts guidance and the place shows under Recent places next time | |
 | A destination button starts guidance in the Live map widget: route line, turn arrow, distance, instruction | |
 | The instruction is in Norwegian (it follows the unit's language) | |
