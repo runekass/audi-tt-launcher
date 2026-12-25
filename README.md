@@ -88,6 +88,10 @@ Speed cameras, speed bumps, level crossings, pedestrian crossings, toll stations
 from NVDB too, by tile like the limits, and are saved on the unit. They show in the alert banner and sound
 as set in Settings > Alerts, only for objects on the car's own road and in its direction.
 
+On an average speed check the banner shows the distance left, the average so far and the speed that
+brings the average down to the limit (never over it), or "Slow down". An average marked ≈ was partly
+estimated, as in a tunnel.
+
 ## Troubleshooting
 - **Map widget stays blank or beige:** the key is wrong, Maps SDK for Android is not enabled for it, or
   its Android restriction does not match this app. See the key's page in Google Cloud.

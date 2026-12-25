@@ -60,7 +60,7 @@ fun objectsAhead(pieces: List<AheadPiece>, index: RoadObjectIndex): List<ObjectA
 private const val Slack = 0.01
 
 /** Whether an object that holds [this] way along its sequence holds for a car driving it [along]. */
-private fun Travel.holdsFor(along: Boolean) = this == Travel.BOTH || (this == Travel.WITH) == along
+internal fun Travel.holdsFor(along: Boolean) = this == Travel.BOTH || (this == Travel.WITH) == along
 
 /** Where a car driving [along] the sequence meets the object: a stretch's near end. */
 private fun RoadObject.entry(along: Boolean) = if (along) from else to

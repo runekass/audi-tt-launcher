@@ -93,6 +93,30 @@ class RoadObjectsTest {
     }
 
     @Test
+    fun averageSpeedCheckHasItsLengthFromTheRoadReferencesAndNeedsItsNumber() {
+        // Norvikmyra-Mølnåsen on Rv 83, cut down: two parts of the road, two placements.
+        val check = """
+            {"id":457930138,"egenskaper":[${prop(12510, "1945003")},${prop(9519, "Med metreringsretning")}],"lokasjon":{
+              "vegsystemreferanser":[
+                {"strekning":{"retning":"MED","fra_meter":10777.96,"til_meter":11050.866}},
+                {"strekning":{"retning":"MED","fra_meter":0.0,"til_meter":3236.094}}],
+              "stedfestinger":[
+                {"type":"Linje","veglenkesekvensid":1126308,"startposisjon":0.0814,"sluttposisjon":0.4328,"retning":"MED"},
+                {"type":"Linje","veglenkesekvensid":1126309,"startposisjon":0.0,"sluttposisjon":0.2,"retning":"MED"}]}}
+        """.trimIndent()
+        // An Eiksund piece: no number, 36 m.
+        val piece = """
+            {"id":373983116,"egenskaper":[${prop(9519, "Med metreringsretning")}],"lokasjon":{
+              "vegsystemreferanser":[{"strekning":{"retning":"MED","fra_meter":4402.07,"til_meter":4438.092}}],
+              "stedfestinger":[{"type":"Linje","veglenkesekvensid":1678245,"startposisjon":0.98,"sluttposisjon":1.0,"retning":"MED"}]}}
+        """.trimIndent()
+        val parsed = parseRoadObjectPage(RoadObjectKind.AVERAGE_SPEED, page("$check,$piece", 2))!!.objects
+        assertEquals(listOf(1126308L, 1126309L), parsed.map { it.sequence })
+        assertTrue(parsed.all { it.id == 457930138L && it.travel == Travel.WITH })
+        assertEquals(3508.999, parsed.first().lengthMeters!!, 0.01)
+    }
+
+    @Test
     fun anObjectPlacedOnTwoSequencesGivesOneEach() {
         val crossing = obj(5, "", "${point(1, 0.2)},${point(2, 0.7)}")
         val parsed = parseRoadObjectPage(RoadObjectKind.PEDESTRIAN_CROSSING, page(crossing))!!
@@ -119,6 +143,7 @@ class RoadObjectsTest {
         val objects = listOf(
             RoadObject(1, RoadObjectKind.SPEED_CAMERA, 625292, 0.24, 0.24, Travel.WITH),
             RoadObject(2, RoadObjectKind.WILDLIFE, 443558, 0.08, 0.73),
+            RoadObject(3, RoadObjectKind.AVERAGE_SPEED, 1126308, 0.08, 0.43, Travel.AGAINST, lengthMeters = 3509.0),
         )
         val text = encodeObjectTile(123L, objects)
         assertEquals(123L to objects, decodeObjectTile(text.lines()))

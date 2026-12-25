@@ -261,3 +261,18 @@ Speed cameras, speed bumps, level crossings, pedestrian crossings, toll stations
 | A road beside a camera road, or a bridge over it: no alert | |
 | Each type turned Off in Settings > Alerts: not alerted | |
 | With Google Maps in front: the camera chime is heard | |
+
+## 12. Average speed check (Phase 3b)
+For example Ellingsøytunnelen or Eiksundtunnelen, and one in the open.
+
+| Check | Result |
+|---|---|
+| About 15 s before the start: "Average speed check" with the distance, and one chime | |
+| From the start: the distance left counting down, "avg N" after a few seconds, and "keep N" | |
+| "keep N" is never over the limit, also when driving slowly | |
+| Driving too fast for a while: "Slow down" without a number | |
+| In a tunnel without GPS: it goes on, with "avg ≈N" | |
+| The banner goes at the end of the stretch | |
+| Turning off the road before the end: the banner goes within a few seconds | |
+| The other direction on a divided road: no average speed check | |
+| The average shown roughly matches the trip computer over the same stretch | |

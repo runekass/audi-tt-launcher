@@ -15,6 +15,7 @@ import no.kasseth.ttlauncher.feature.speed.SpeedSignModel
  * The road alerts from NVDB for as long as the app runs, so they also come while Google Maps is in front:
  * once a second the objects on the road ahead go to the alert centre (see [RoadAlertPlanner]). The speed
  * camera's extra sound when over the limit follows Settings > Speed warning, like the over-limit chime.
+ * Average speed checks are followed by [AverageSpeedTracker].
  */
 class RoadAlertModel(
     private val road: RoadTracker,
@@ -24,6 +25,7 @@ class RoadAlertModel(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val planner = RoadAlertPlanner()
+    private val average = AverageSpeedTracker()
     private var started = false
 
     /** Safe to call again. */
@@ -58,5 +60,9 @@ class RoadAlertModel(
             if (alert.type != AlertType.OVER_LIMIT || sign.soundOn) alerts.post(alert)
         }
         plan.passed.forEach(alerts::passed)
+        // The kept limit too, as in a tunnel, where the check goes on.
+        val checks = average.update(position, ahead, road.objects, sign.sign?.kmh, clock())
+        checks.posts.forEach(alerts::post)
+        checks.passed.forEach(alerts::passed)
     }
 }

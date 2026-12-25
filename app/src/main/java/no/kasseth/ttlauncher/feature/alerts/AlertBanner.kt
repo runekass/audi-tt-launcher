@@ -110,9 +110,11 @@ private fun AlertBannerContent(main: Alert, small: List<Alert>, muted: Boolean, 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            val average = main.average
             val distance = main.metersAway?.let { distanceText(it) }
+                ?.let { if (average != null) stringResource(R.string.alert_average_left, it) else it }
             val speed = main.speedKmh?.let { stringResource(R.string.alert_speed, it) }
-            val line = listOfNotNull(distance, speed).joinToString("  ·  ")
+            val line = (listOfNotNull(distance, speed) + averageParts(average)).joinToString("  ·  ")
             if (line.isNotEmpty()) {
                 Text(line, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
             }
@@ -137,6 +139,21 @@ private fun AlertBannerContent(main: Alert, small: List<Alert>, muted: Boolean, 
             )
         }
     }
+}
+
+/**
+ * An average speed check: the average so far, marked as estimated after a tunnel, and the speed to keep, or
+ * "Slow down" when no speed would do.
+ */
+@Composable
+private fun averageParts(average: AverageReading?): List<String> {
+    if (average == null) return emptyList()
+    return listOfNotNull(
+        average.averageKmh?.let {
+            stringResource(if (average.estimated) R.string.alert_average_estimated else R.string.alert_average_now, it)
+        },
+        if (average.slowDown) stringResource(R.string.alert_average_slow_down) else average.targetKmh?.let { stringResource(R.string.alert_average_keep, it) },
+    )
 }
 
 /** To 10 m under 1 km, then to a tenth of a km, as the countdown is read at a glance. */
@@ -167,6 +184,23 @@ private fun AlertBannerPreview() {
                 Alert("2", AlertType.SLIPPERY_ROAD, expiresAt = Long.MAX_VALUE),
                 Alert("3", AlertType.PEDESTRIAN_CROSSING, expiresAt = Long.MAX_VALUE),
             ),
+            muted = false,
+            onMute = {},
+            modifier = Modifier,
+        )
+    }
+}
+
+@Preview(widthDp = 990, heightDp = 100, showBackground = true, backgroundColor = 0xFF101114)
+@Composable
+private fun AlertBannerAveragePreview() {
+    LauncherTheme {
+        AlertBannerContent(
+            main = Alert(
+                "1", AlertType.AVERAGE_SPEED, expiresAt = Long.MAX_VALUE, metersAway = 2400, limitKmh = 80,
+                average = AverageReading(averageKmh = 84, targetKmh = 76, slowDown = false, estimated = false),
+            ),
+            small = emptyList(),
             muted = false,
             onMute = {},
             modifier = Modifier,

@@ -779,3 +779,28 @@ it on for his Google Cloud project and has a key (2026-12-24).
   Every other low type stays icon only.
 - Wildlife is alerted where the stretch begins, with a chime (Rune left it to Claude Code). Toll stations are
   a new type, icon only. Sharp bends wait for a study of the curvature data.
+
+## 2026-12-25: Average speed check (Phase 3b)
+
+- NVDB's 823 Streknings-ATK is the check itself, one object per direction, placed from start to end on
+  the road. So start and end need no pairing, and cameras near each other are never paired by being close.
+  Its direction is Kontrollretning (9519), read as for a camera.
+- Of 88 stretches in Norway some are fragments of a few metres without an Id nummer (Eiksund). Only
+  stretches with an Id nummer (12510) and at least 500 m are used.
+- The length is the sum of the stretch's road references (`til_meter - fra_meter`), NVDB's own metres,
+  not the drawn line. Saved in the object tile, now format O2.
+- Alerted 15 s before the start like a camera. Started when the car is inside the stretch in its direction
+  and the start was seen ahead in the last 30 s, no further in than it could have driven since. This also
+  covers losing the road at a tunnel mouth, which the emulator showed in Ellingsøytunnelen. Joining in the
+  middle from another road does not start it.
+- The distance is what the car drives along its road: offsets on one link, speed times time across links
+  and without a road. The allowed time is added per part at the limit then in force, and the rest is
+  counted at the current limit, so a changed limit counts per part.
+- The target is rounded down and never over the limit. Under 30 km/h or half the limit, or with no time
+  left, "Slow down" without a number. The average shows after 5 s.
+- Once any part was on an estimated position (tunnel), the average stays marked ≈ to the end.
+- It ends when the car is outside the stretch within 200 m of its length, or 500 m past it. It is given up
+  after three sure positions in a row off the stretch, or 60 s without a road. Unsure positions do not
+  count. A finished check is not started again for 5 minutes.
+- The ATK points at the start and end still alert as cameras. At the start, the camera and the average
+  speed check come at the same time, and the alert centre shows one of them.

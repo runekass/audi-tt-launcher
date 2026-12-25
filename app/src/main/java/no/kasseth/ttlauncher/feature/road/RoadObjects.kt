@@ -39,13 +39,17 @@ enum class RoadObjectKind(val nvdbType: Int) {
 
     /** Viltfare: a stretch, alerted where it begins. */
     WILDLIFE(291),
+
+    /** Streknings-ATK: the average speed check, a stretch measured from its start to its end. */
+    AVERAGE_SPEED(823),
 }
 
 /**
  * One object, placed on road link sequence [sequence] from relative position [from] to [to] (the same for
  * a point). [travel] is the way it holds along the sequence, such as a camera's direction of control:
  * [Travel.WITH] in the sequence's own direction. Most objects on a divided road are placed on its centre
- * line, which the road links know as [RoadLink.parent].
+ * line, which the road links know as [RoadLink.parent]. [lengthMeters] is the whole object's length
+ * along the road, over all its placements, for an average speed check.
  */
 data class RoadObject(
     val id: Long,
@@ -54,6 +58,7 @@ data class RoadObject(
     val from: Double,
     val to: Double,
     val travel: Travel = Travel.BOTH,
+    val lengthMeters: Double? = null,
 )
 
 // Property ids from the data catalogue.
@@ -63,6 +68,11 @@ private const val BumpType = 1156
 private const val TollDirection = 9414
 private const val TollKind = 9390
 private const val TollStatus = 13465
+private const val AverageDirection = 9519
+private const val AverageNumber = 12510
+
+/** Shorter average speed checks are pieces of one, as in the Eiksund tunnel, and are left out. */
+private const val MinAverageMeters = 500.0
 
 /** One page of a tile's objects of [kind] for motor traffic; [start] is the token from the previous page. */
 fun roadObjectsUrl(kind: RoadObjectKind, tile: Tile, start: String? = null): String = buildString {
@@ -99,6 +109,7 @@ private fun parseObject(kind: RoadObjectKind, obj: JsonObject): List<RoadObject>
         ?.get("verdi")?.jsonPrimitive?.content
     val location = obj["lokasjon"] as? JsonObject
     var metering: Boolean? = null
+    var length: Double? = null
     when (kind) {
         RoadObjectKind.SPEED_CAMERA -> metering = meteringWay(property(CameraDirection))
         // Only at road level: "I plan" with or without lights and barriers, never a bridge or underpass.
@@ -113,6 +124,12 @@ private fun parseObject(kind: RoadObjectKind, obj: JsonObject): List<RoadObject>
             metering = meteringWay(property(TollDirection))
         }
         RoadObjectKind.WILDLIFE -> Unit
+        RoadObjectKind.AVERAGE_SPEED -> {
+            // Pieces without the check's number are not a check of their own.
+            if (property(AverageNumber).isNullOrBlank()) return emptyList()
+            metering = meteringWay(property(AverageDirection))
+            length = averageLength(location)?.takeIf { it >= MinAverageMeters } ?: return emptyList()
+        }
     }
     val travel = metering?.let { withMetering ->
         val sequenceWithMetering = sequenceRunsMetering(location) ?: return@let Travel.BOTH
@@ -124,11 +141,26 @@ private fun parseObject(kind: RoadObjectKind, obj: JsonObject): List<RoadObject>
         val point = placement["relativPosisjon"]?.jsonPrimitive?.doubleOrNull
         val from = point ?: placement["startposisjon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
         val to = point ?: placement["sluttposisjon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
-        RoadObject(id, kind, sequence, minOf(from, to), maxOf(from, to), travel)
+        RoadObject(id, kind, sequence, minOf(from, to), maxOf(from, to), travel, length)
     }
 }
 
 private val Bumps = setOf(null, "Fartshump", "Fartsputer", "Opphøyd kryssområde")
+
+/**
+ * An average speed check's length, from its road references: the metres from and to on each part of the
+ * road it covers (Norvikmyra-Mølnåsen on Rv 83: 272.9 + 3,236.1 = 3,509 m). Null without them.
+ */
+private fun averageLength(location: JsonObject?): Double? {
+    val references = (location?.get("vegsystemreferanser") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+    if (references.isEmpty()) return null
+    return references.sumOf { reference ->
+        val part = reference["strekning"] as? JsonObject ?: return null
+        val from = part["fra_meter"]?.jsonPrimitive?.doubleOrNull ?: return null
+        val to = part["til_meter"]?.jsonPrimitive?.doubleOrNull ?: return null
+        kotlin.math.abs(to - from)
+    }
+}
 
 /** "Med metreringsretning" (camera) or "Med metrering" (toll) is true, "Mot …" false, both ways null. */
 private fun meteringWay(value: String?): Boolean? = when {
@@ -156,15 +188,18 @@ private fun sequenceRunsMetering(location: JsonObject?): Boolean? {
 }
 
 /** The tile file's format, so a change can be recognised and the tile fetched again. */
-private const val ObjectTileFormat = "O1"
+private const val ObjectTileFormat = "O2"
 
-/** First line `O1;fetch time`, then one object a line, split by tabs: id, kind, sequence, from, to and travel. */
+/**
+ * First line `O2;fetch time`, then one object a line, split by tabs: id, kind, sequence, from, to, travel
+ * and length (`-` when none).
+ */
 internal fun encodeObjectTile(fetchedAt: Long, objects: List<RoadObject>): String = buildString {
     append(ObjectTileFormat).append(';').append(fetchedAt).append('\n')
     objects.forEach {
         listOf(
             it.id.toString(), it.kind.name, it.sequence.toString(), it.from.toString(), it.to.toString(),
-            it.travel.name.first().toString(),
+            it.travel.name.first().toString(), it.lengthMeters?.toString() ?: "-",
         ).joinTo(this, "\t")
         append('\n')
     }
@@ -177,7 +212,7 @@ internal fun decodeObjectTile(lines: List<String>): Pair<Long, List<RoadObject>>
     val time = fetchedAt.toLongOrNull() ?: return null
     val objects = lines.drop(1).filter { it.isNotBlank() }.map { row ->
         val f = row.split('\t')
-        if (f.size != 6) return null
+        if (f.size != 7) return null
         RoadObject(
             id = f[0].toLongOrNull() ?: return null,
             kind = RoadObjectKind.entries.find { it.name == f[1] } ?: return null,
@@ -185,6 +220,7 @@ internal fun decodeObjectTile(lines: List<String>): Pair<Long, List<RoadObject>>
             from = f[3].toDoubleOrNull() ?: return null,
             to = f[4].toDoubleOrNull() ?: return null,
             travel = Travel.entries.find { it.name.first().toString() == f[5] } ?: return null,
+            lengthMeters = if (f[6] == "-") null else f[6].toDoubleOrNull() ?: return null,
         )
     }
     return time to objects

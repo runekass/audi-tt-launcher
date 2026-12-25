@@ -57,7 +57,8 @@ enum class AlertType(
  *
  * [title] replaces the type's name, shown and spoken. [limitKmh] shows a speed sign beside the alert, and
  * [speedKmh] the car's own speed beside the distance. [alsoFollows] is a second type whose setting the
- * alert must obey too, as a camera's over-limit chime goes when Speed camera is turned off.
+ * alert must obey too, as a camera's over-limit chime goes when Speed camera is turned off. [average] is
+ * what an average speed check under way shows.
  */
 data class Alert(
     val key: String,
@@ -70,6 +71,20 @@ data class Alert(
     val limitKmh: Int? = null,
     val speedKmh: Int? = null,
     val alsoFollows: AlertType? = null,
+    val average: AverageReading? = null,
 ) {
     val priority: AlertPriority get() = type.priority
 }
+
+/**
+ * An average speed check under way: the average so far ([averageKmh], null for the first seconds), and the
+ * speed to keep for the average to end at the limit, never over it ([targetKmh]); or [slowDown] without a
+ * number when the time is up or the speed would be unreasonably low. [estimated] once part of it was driven
+ * without GPS, as in a tunnel.
+ */
+data class AverageReading(
+    val averageKmh: Int?,
+    val targetKmh: Int?,
+    val slowDown: Boolean,
+    val estimated: Boolean,
+)

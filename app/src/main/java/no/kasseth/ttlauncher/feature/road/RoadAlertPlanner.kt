@@ -96,7 +96,8 @@ class RoadAlertPlanner {
         // Those already alerted first, so a twin never takes the place of the one alerted.
         for (next in ahead.sortedBy { it.obj.id !in active }) {
             val id = next.obj.id
-            if (id in passedAt) continue
+            // An average speed check is followed from start to end by AverageSpeedTracker.
+            if (next.obj.kind == RoadObjectKind.AVERAGE_SPEED || id in passedAt) continue
             val last = active[id]
             if (last != null) {
                 if (last <= behind && next.meters > last + JumpMeters) {
@@ -200,4 +201,5 @@ val RoadObjectKind.alertType: AlertType
         RoadObjectKind.PEDESTRIAN_CROSSING -> AlertType.PEDESTRIAN_CROSSING
         RoadObjectKind.TOLL -> AlertType.TOLL
         RoadObjectKind.WILDLIFE -> AlertType.WILDLIFE
+        RoadObjectKind.AVERAGE_SPEED -> AlertType.AVERAGE_SPEED
     }
