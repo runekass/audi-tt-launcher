@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +51,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import no.kasseth.ttlauncher.app.LauncherApplication
+import no.kasseth.ttlauncher.feature.alerts.Alert
+import no.kasseth.ttlauncher.feature.alerts.AlertType
 import no.kasseth.ttlauncher.core.model.GlobalSettings
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.feature.maps.PositionStatus
@@ -72,6 +73,9 @@ private const val SpeedAccuracyMetersPerSecond = 2f
 
 /** While the car stays this close to where its heading was last trusted, as at a red light, that heading is kept. */
 private const val KeepBearingMeters = 25f
+
+/** A chime that cannot start within this long, as behind a long spoken alert, is dropped: it would come too late. */
+private const val OverLimitChimeMillis = 3_000L
 
 /** A touch target big enough to hit while driving. */
 private val SoundButtonSize = 52.dp
@@ -162,15 +166,18 @@ fun SpeedLimitWidget() {
     val soundOn = warning.settings.speedWarningSound
     val margin = kmh?.let { warning.settings.speedMarginFor(it) } ?: 0
     val delayMillis = warning.settings.speedWarningDelaySeconds * 1_000L
-    val chime = remember { Chime(context) }
-    DisposableEffect(chime) { onDispose { chime.release() } }
+    // The chime goes through the alert centre, so it never plays over another alert's sound.
+    val alerts = remember { (context.applicationContext as? LauncherApplication)?.alerts }
     val tracker = remember { OverLimitTracker() }
     var over by remember { mutableStateOf(false) }
     // Runs for every new position and whenever the limit or the position's status changes.
     LaunchedEffect(location, kmh, margin, delayMillis) {
-        val state = tracker.update(SystemClock.elapsedRealtime(), speed, kmh, margin, delayMillis)
+        val time = SystemClock.elapsedRealtime()
+        val state = tracker.update(time, speed, kmh, margin, delayMillis)
         over = state.over
-        if (state.chime && soundOn) chime.play()
+        if (state.chime && soundOn) {
+            alerts?.post(Alert(key = "over-limit-$time", type = AlertType.OVER_LIMIT, expiresAt = time + OverLimitChimeMillis))
+        }
     }
     val variable = (match as? Match.Limit)?.variable?.takeIf { status == PositionStatus.GOOD && limits is Limits.Ready }
     val variableNote = variable?.let {

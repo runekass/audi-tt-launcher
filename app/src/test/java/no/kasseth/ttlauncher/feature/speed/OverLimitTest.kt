@@ -3,6 +3,7 @@ package no.kasseth.ttlauncher.feature.speed
 import kotlin.math.abs
 import no.kasseth.ttlauncher.core.model.GlobalSettings
 import no.kasseth.ttlauncher.core.model.SpeedMarginMode
+import no.kasseth.ttlauncher.feature.alerts.chimeSamples
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -644,3 +644,30 @@ it on for his Google Cloud project and has a key (2026-12-24).
   if the launcher is ever made public.
 - NVDB object types are built from their entry in the data catalogue, not from ids or fields guessed.
 - The speed warning's chime will move onto the alert centre, so no feature plays sound by itself.
+
+## 2026-12-25: The alert centre (Phase 1)
+
+- Not a widget. `AlertCentre` lives in `LauncherApplication`, like guidance, and features post alerts
+  to it. The banner is drawn over the top of the home screen's pages and the full-screen map, so an
+  alert never depends on the page layout and nothing moves under the driver's finger. It has no
+  buttons to answer, only the mute.
+- The rules are in `AlertQueue`, plain Kotlin with the clock given, so they are unit tested: priority,
+  then time to the point; one main alert and two icons; expired or passed alerts are dropped before
+  they sound; an object is alerted once per pass and not again for 5 minutes, against GPS jitter. Only
+  a Critical alert cuts off a lower sound.
+- Each type has a level in Settings: Off, Icon, Chime or Speech. The alert says the most it wants (a
+  speed camera may chime only when the car is over the limit), and Settings can only lower it.
+- Sound: Android's own text-to-speech, so no new library; the chime moved from the speed sign. Both ask
+  for `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` as navigation guidance, and give it back when done, on
+  error, when cut off, or after 12 s at the latest. Without focus, as during a call, nothing plays.
+- Podcasts are now marked as speech and the radio as music, so Media3 pauses a podcast while an alert
+  speaks and only lowers the radio.
+- Speech is Norwegian by default, English as a setting. The phrases are in code, not in translated
+  resources, so the screen stays English whatever is spoken. Distances are rounded as they are said.
+- The launcher cannot tell when Google's voice speaks, so during a route with its voice on, only
+  Critical alerts speak and the rest chime.
+- The mute lasts This trip (until the screen goes off, the nearest sign of the ignition going off, or a
+  restart), 1 hour, or Until on, which is kept over restarts. A crossed-out speaker by the clock shows
+  it, so a forgotten mute is seen. It also silences the speed warning's chime; the red sign stays.
+- The over-limit warning stays a red sign and a chime, never a banner (2026-12-23); it is an alert type
+  that is not listed in Settings > Alerts, since Settings > Speed warning sets its sound.

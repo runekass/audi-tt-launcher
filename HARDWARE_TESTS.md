@@ -209,3 +209,21 @@ Do not write down the camera's Wi-Fi name, password or serial number here.
 | Joined to the FitCamX Wi-Fi: the internet radio keeps playing and the map keeps loading over the SIM | |
 | The FitCamX app installs on the head unit from Play | Yes (Rune, 2026-12-22) |
 | Live view and the clip list work in the FitCamX app on the head unit | |
+
+## 9. Alerts
+While parked: Settings > Alerts > Send test alerts, then Home. A test alert counts down from 300 m over
+20 seconds.
+
+| Check | Result |
+|---|---|
+| Settings > Alerts shows no "no voice" note with Norsk chosen (the XTRONS has a Norwegian voice) | |
+| Road closed is spoken in Norwegian ("Stengt vei om 300 meter"), and in English after choosing English | |
+| Speed camera chimes; the banner shows the sign, the name and the distance counting down | |
+| With the radio playing: it drops during the sound and comes back at full volume afterwards | |
+| With a podcast playing: it pauses during speech and carries on from the same place | |
+| Two test alerts sent quickly: never two sounds at once; the critical one first | |
+| Mute on the banner: no sound, the banner still shows, a crossed-out speaker by the clock | |
+| Mute lasts This trip: after ignition off and on, the sounds are on again (the screen turning off ends it) | |
+| During a route with Google's voice on: Road closed still speaks, Speed camera chimes | |
+| The over-limit chime still plays, through the alert centre, and the mute silences it | |
+| Alerts are heard with Google Maps in front (sound only, no banner) | |

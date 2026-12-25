@@ -56,6 +56,7 @@ before making it the home app; it includes the way back to the original launcher
 | Map widget: Google map that follows the car, with traffic while online; tap opens Google Maps | Built; needs your own Google Maps key |
 | Speed limit widget: the limit of the road from NVDB, guidance only, with school zones and other variable limits and limits that differ by direction | Working on the emulator with test positions; not yet tried in the car |
 | Over-limit warning: red sign, speed and a soft chime; mute on the widget; sound, the margin (same km/h or % for all, or per sign) and the delay in Settings > Speed warning | Built; not yet tried at speed |
+| Alert centre: one banner over the home screen, one sound at a time by priority, chime or speech in Norwegian or English, a mute for the trip, an hour or until turned on; Settings > Alerts per type, and test alerts while parked. Road alerts themselves come later | Working on the emulator; not yet tried in the car |
 | Navigation: the dock's Navigation button searches for a place (parked) or picks a recent one, and destination buttons start a route with one tap; turn-by-turn guidance in the map widget (Google's Navigation SDK, 1,000 free routes a month, counted on the unit, Google Maps after that); the dock button reads End route while guiding; a map button hands the route to the Google Maps app | Working on the emulator with a simulated drive; not yet tried in the car |
 | DAB, Bluetooth music, Spotify as sources; phone, vehicle, TPMS | Not started |
 

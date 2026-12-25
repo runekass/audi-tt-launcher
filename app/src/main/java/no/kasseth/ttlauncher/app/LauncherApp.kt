@@ -34,6 +34,10 @@ import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.DefaultHomeLayout
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.ThemeId
+import java.io.IOException
+import no.kasseth.ttlauncher.feature.alerts.AlertPrefs
+import no.kasseth.ttlauncher.feature.alerts.AlertTestScreen
+import no.kasseth.ttlauncher.feature.alerts.AlertsScreen
 import no.kasseth.ttlauncher.feature.apps.AppsScreen
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.apps.find
@@ -71,7 +75,8 @@ import no.kasseth.ttlauncher.ui.theme.screenBackground
 
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
-    SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, CONFIRM_SEARCH, SEARCH, CONFIRM_END_ROUTE, RADIO
+    SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, CONFIRM_SEARCH, SEARCH, CONFIRM_END_ROUTE, RADIO,
+    ALERTS, CONFIRM_ALERT_TEST, ALERT_TEST,
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -260,6 +265,7 @@ fun LauncherApp(
                     onPages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed || pages == null },
                     onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
                     onSpeedWarning = { destination = Destination.SPEED_WARNING },
+                    onAlerts = { destination = Destination.ALERTS },
                     onClose = goHome,
                 )
                 destination == Destination.NAVIGATION -> {
@@ -355,6 +361,45 @@ fun LauncherApp(
                         onBack = { destination = Destination.SETTINGS },
                     )
                 }
+                destination == Destination.ALERTS -> {
+                    val alerts = launcher.alerts
+                    val prefs by alerts.settings.prefs.collectAsStateWithLifecycle(AlertPrefs())
+                    val muted by alerts.muted.collectAsStateWithLifecycle()
+                    val voice by alerts.voice.collectAsStateWithLifecycle()
+                    val save = { block: suspend () -> Unit ->
+                        scope.launch {
+                            try {
+                                block()
+                            } catch (_: IOException) {
+                                // The row stays as it was and can be tapped again.
+                            }
+                        }
+                        Unit
+                    }
+                    AlertsScreen(
+                        prefs = prefs,
+                        muted = muted,
+                        voice = voice,
+                        onEnabled = { on -> save { alerts.settings.setEnabled(on) } },
+                        onMuted = { on -> if (on) alerts.mute() else alerts.unmute() },
+                        onMuteMode = { mode -> save { alerts.settings.setMuteMode(mode) } },
+                        onLanguage = { language -> save { alerts.settings.setLanguage(language) } },
+                        onLevel = { type, level -> save { alerts.settings.setLevel(type, level) } },
+                        onTest = { destination = Destination.CONFIRM_ALERT_TEST },
+                        onHome = goHome,
+                        onBack = { destination = Destination.SETTINGS },
+                    )
+                }
+                destination == Destination.CONFIRM_ALERT_TEST -> ConfirmParked(
+                    question = stringResource(R.string.parked_question_alerts),
+                    onConfirm = { destination = Destination.ALERT_TEST },
+                    onCancel = { destination = Destination.ALERTS },
+                )
+                destination == Destination.ALERT_TEST -> AlertTestScreen(
+                    onSend = launcher.alerts::sendTest,
+                    onHome = goHome,
+                    onBack = { destination = Destination.ALERTS },
+                )
                 destination == Destination.RADIO -> RadioScreen(
                     radio = radio,
                     podcast = PodcastHandle(

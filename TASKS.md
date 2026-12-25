@@ -246,30 +246,41 @@ Rune's plan, in Norwegian, is kept outside the repository; this is it in English
   2026-12-25)
 - Every alert type and feature can be turned off in Settings
 
-### Phase 1: Alert centre
-One shared system that takes alerts, picks what is shown and controls the sound.
-- [ ] Proposed (2026-12-25, for Rune's approval): not a widget, since an alert must not depend on what is
-  on the page. It runs while the launcher runs and shows as a banner over the pages, on every page and
-  over the full-screen map. With another app in front, such as Google Maps, sound only; a banner over
-  other apps would need Android's "Display over other apps" permission, decided later
-- [ ] Proposed: Settings > Alerts: alerts on or off; per type on or off and its sound (none, chime,
-  speech), with defaults from the priority; the mute for this trip; and, while parked, a button that
-  sends a fake alert of each type (the test screen below)
-- [ ] Proposed: the speed sign stays a widget; the next limit and speed camera countdowns come in the banner
-- [ ] An alert has: id, type, priority, title, icon, distance or time to the point, expiry and sound
-  (none, chime, speech)
-- [ ] Priorities: Critical (accident or closed road ahead, level crossing): speech, may interrupt lower
-  ones. High (speed camera, average speed check, speed bump): chime or short speech. Normal (new limit,
-  slippery road, wildlife): icon and maybe a chime. Low (pedestrian crossing, service reminder): icon only
-- [ ] One main alert and at most two small icons at a time
-- [ ] Never two sounds at once; the sound queue is sorted by priority, then time to the point
-- [ ] Drop alerts that expired or were passed before they were played
-- [ ] The same object is alerted once per pass
-- [ ] Audio focus with `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` for radio and music; a podcast pauses during
-  speech and goes on afterwards. Always release audio focus, also on errors
-- [ ] A mute button for the rest of the trip; the icons still show
-- [ ] Done when: unit tests cover priority, queue, expiry and duplicates, and a test screen can send fake
-  alerts of every type
+### Phase 1: Alert centre (built 2026-12-25; works on the emulator, not yet in the car)
+One shared system that takes alerts, picks what is shown and controls the sound (`feature/alerts`).
+- [x] Not a widget: it runs while the launcher runs and shows as a banner over the top of the pages, on
+  every page and over the full-screen map (Rune, 2026-12-25). With another app in front, such as Google
+  Maps, sound only; a banner over other apps would need Android's "Display over other apps"
+  permission, decided later
+- [x] Settings > Alerts: alerts on or off; per type Off, Icon, Chime or Speech, with defaults from the
+  priority; alert sounds on or muted; how long the mute lasts; the spoken language; and, while parked,
+  Send test alerts for every type
+- [x] The speed sign stays a widget; its over-limit chime now goes through the centre (no banner, as
+  decided 2026-12-23). The next limit and speed camera countdowns come in the banner in Phase 3
+- [x] An alert has: key (the object), type, priority (from the type), title, icon, distance and time to
+  the point, expiry, the sound it asks for, and an optional speed sign
+- [x] Priorities: Critical (accident, closed road, level crossing): speech, interrupts lower sounds.
+  High (speed camera, average speed check, speed bump): chime. Normal (new limit, slippery road,
+  wildlife): chime. Low (pedestrian crossing, service): icon only. Settings can only lower what an alert
+  asks for
+- [x] One main alert and at most two small icons at a time
+- [x] Never two sounds at once; the sound queue is sorted by priority, then time to the point
+- [x] Drop alerts that expired or were passed before they were played
+- [x] The same object is alerted once per pass; it is not alerted again for 5 minutes after it was passed
+- [x] Audio focus with `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, as navigation guidance; given back when the
+  sound ends, fails or is cut off, and after 12 s at the latest. A podcast is marked as speech, so it
+  pauses during alerts and goes on afterwards; the radio only drops. Checked in Android's audio log on
+  the emulator: two chimes one after the other, and Norwegian speech, each released
+- [x] Spoken in Norwegian by default, English as a setting (Rune, 2026-12-25). Without a voice for the
+  language, alerts chime and Settings says so. The emulator's Google voice speaks Norwegian
+- [x] During a route with Google's voice on, only Critical alerts speak; the rest chime (Rune, 2026-12-25)
+- [x] Mute on the banner and in Settings; the icons still show, and a crossed-out speaker shows in the
+  status bar while muted. Mute lasts: This trip (until the screen goes off, default), 1 hour, or Until
+  on (kept over restarts) (Rune, 2026-12-25). The mute also silences the speed warning's chime
+- [x] Done when: unit tests cover priority, queue, expiry and duplicates (22 new tests), and a test screen
+  can send fake alerts of every type
+- [ ] In the car: HARDWARE_TESTS section 9
+- [ ] Later, if wanted: the banner on the other launcher screens too (Radio, Settings)
 
 ### Phase 2: Road position and tunnel mode
 One shared service for every road feature, reusing and extending the speed sign's road matching.

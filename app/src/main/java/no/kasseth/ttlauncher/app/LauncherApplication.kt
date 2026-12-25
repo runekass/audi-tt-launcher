@@ -28,7 +28,11 @@ import no.kasseth.ttlauncher.core.data.RoomProfileRepository
 import no.kasseth.ttlauncher.core.data.SettingsRepository
 import no.kasseth.ttlauncher.feature.apps.AndroidAppCatalog
 import no.kasseth.ttlauncher.feature.apps.AppCatalog
+import kotlinx.coroutines.flow.combine
+import no.kasseth.ttlauncher.feature.alerts.AlertCentre
+import no.kasseth.ttlauncher.feature.alerts.AlertSettings
 import no.kasseth.ttlauncher.feature.maps.Guidance
+import no.kasseth.ttlauncher.feature.maps.GuidanceState
 import no.kasseth.ttlauncher.feature.maps.NavigationSettings
 import no.kasseth.ttlauncher.feature.profiles.BluetoothPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.PhoneSource
@@ -66,6 +70,14 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
     val guidance: Guidance by lazy {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         Guidance(this, navigationSettings, simulate = debuggable && isEmulator())
+    }
+
+    /** Every alert and its sound, for as long as the app runs. */
+    val alerts: AlertCentre by lazy {
+        val googleSpeaks = combine(guidance.state, navigationSettings.voice) { route, voice ->
+            route is GuidanceState.Guiding && voice
+        }
+        AlertCentre(this, AlertSettings(settingsStore), googleSpeaks)
     }
 
     val profileRepository: ProfileRepository by lazy {

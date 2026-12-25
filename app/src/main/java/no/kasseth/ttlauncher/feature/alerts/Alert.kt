@@ -1,0 +1,69 @@
+package no.kasseth.ttlauncher.feature.alerts
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import no.kasseth.ttlauncher.R
+
+/** In rising order, so a higher one compares greater. */
+enum class AlertPriority { LOW, NORMAL, HIGH, CRITICAL }
+
+/**
+ * How an alert is given, in rising order. [OFF] is only a setting: the type is not alerted at all.
+ * [ICON] is shown without a sound.
+ */
+enum class AlertLevel { OFF, ICON, CHIME, SPEECH }
+
+/**
+ * Every kind of alert. [defaultLevel] is the most it gives until changed in Settings > Alerts. [banner] is
+ * false for the over-limit warning, which is the red sign and its chime, never a banner. [listed] is
+ * false for types set elsewhere: the over-limit chime follows Settings > Speed warning.
+ */
+enum class AlertType(
+    val priority: AlertPriority,
+    val defaultLevel: AlertLevel,
+    @StringRes val label: Int,
+    @DrawableRes val icon: Int,
+    val banner: Boolean = true,
+    val listed: Boolean = true,
+) {
+    ACCIDENT(AlertPriority.CRITICAL, AlertLevel.SPEECH, R.string.alert_accident, R.drawable.ic_warning),
+    ROAD_CLOSED(AlertPriority.CRITICAL, AlertLevel.SPEECH, R.string.alert_road_closed, R.drawable.ic_block),
+    LEVEL_CROSSING(AlertPriority.CRITICAL, AlertLevel.SPEECH, R.string.alert_level_crossing, R.drawable.ic_warning),
+    SPEED_CAMERA(AlertPriority.HIGH, AlertLevel.CHIME, R.string.alert_speed_camera, R.drawable.ic_camera),
+    AVERAGE_SPEED(AlertPriority.HIGH, AlertLevel.CHIME, R.string.alert_average_speed, R.drawable.ic_timer),
+    SPEED_BUMP(AlertPriority.HIGH, AlertLevel.CHIME, R.string.alert_speed_bump, R.drawable.ic_warning),
+    NEW_LIMIT(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_new_limit, R.drawable.ic_warning),
+    SLIPPERY_ROAD(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_slippery_road, R.drawable.ic_warning),
+    WILDLIFE(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_wildlife, R.drawable.ic_warning),
+    PEDESTRIAN_CROSSING(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_pedestrian_crossing, R.drawable.ic_warning),
+    SERVICE(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_service, R.drawable.ic_build),
+    OVER_LIMIT(
+        AlertPriority.HIGH,
+        AlertLevel.CHIME,
+        R.string.alert_over_limit,
+        R.drawable.ic_warning,
+        banner = false,
+        listed = false,
+    ),
+}
+
+/**
+ * One alert. [key] names the object it is about, such as one speed camera: posting the same key again
+ * updates the alert (a countdown) without sounding it again, and once passed it is not alerted again on
+ * this pass. [wants] is the most the source asks for, such as a chime only when over the limit; Settings
+ * can only lower it. [expiresAt] is in [android.os.SystemClock.elapsedRealtime] time.
+ *
+ * [title] replaces the type's name, shown and spoken. [limitKmh] shows a speed sign beside the alert.
+ */
+data class Alert(
+    val key: String,
+    val type: AlertType,
+    val expiresAt: Long,
+    val wants: AlertLevel = type.defaultLevel,
+    val metersAway: Int? = null,
+    val secondsAway: Int? = null,
+    val title: String? = null,
+    val limitKmh: Int? = null,
+) {
+    val priority: AlertPriority get() = type.priority
+}

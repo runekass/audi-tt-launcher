@@ -38,6 +38,8 @@ import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetType
+import no.kasseth.ttlauncher.feature.alerts.AlertBanner
+import no.kasseth.ttlauncher.feature.alerts.AlertMutedIndicator
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.maps.MapWidget
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
@@ -97,7 +99,10 @@ fun HomeScreen(
         if (mapFullscreen) {
             BackHandler(onBack = onExitMapFullscreen)
             // The dock stays, so End route is still one tap away.
-            Tile(Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenMargin)) { MapWidget() }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenMargin)) {
+                Tile(Modifier.fillMaxSize()) { MapWidget() }
+                AlertBanner(Modifier.padding(8.dp))
+            }
             Dock(onApps, onNavigation, onMedia, onPhone, onSettings, routeActive)
             return@Column
         }
@@ -118,7 +123,11 @@ fun HomeScreen(
                     }
                 }
             }
-            if (banner != null) Box(Modifier.padding(horizontal = ScreenMargin)) { banner() }
+            // Over the top of the page, so nothing moves under the driver's finger.
+            Column(Modifier.padding(horizontal = ScreenMargin), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AlertBanner()
+                if (banner != null) banner()
+            }
         }
         Dock(onApps, onNavigation, onMedia, onPhone, onSettings, routeActive)
     }
@@ -210,6 +219,7 @@ private fun StatusBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        AlertMutedIndicator()
         Text(formatTime(now), style = MaterialTheme.typography.titleLarge, maxLines = 1)
     }
 }

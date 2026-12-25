@@ -51,6 +51,7 @@ class RadioService : MediaSessionService() {
             .setSeekForwardIncrementMs(SkipForwardMs)
             .build()
         exoPlayer.addListener(RepeatStationsOnly(exoPlayer))
+        exoPlayer.addListener(SpeechForEpisodes(exoPlayer))
         reconnector = Reconnector(exoPlayer, Handler(Looper.getMainLooper())).also(exoPlayer::addListener)
 
         val openLauncher = PendingIntent.getActivity(
@@ -148,6 +149,23 @@ private object CatalogOnly : MediaSession.Callback {
 private class RepeatStationsOnly(private val player: ExoPlayer) : Player.Listener {
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         player.repeatMode = if (mediaItem.isEpisode) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+    }
+}
+
+/**
+ * An episode is marked as speech and the radio as music. Media3 then pauses an episode while an alert or
+ * a navigation prompt speaks, and carries on after it, instead of talking under it; the radio only drops
+ * in volume.
+ */
+@OptIn(UnstableApi::class)
+private class SpeechForEpisodes(private val player: ExoPlayer) : Player.Listener {
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        val content = if (mediaItem.isEpisode) C.AUDIO_CONTENT_TYPE_SPEECH else C.AUDIO_CONTENT_TYPE_MUSIC
+        if (player.audioAttributes.contentType == content) return
+        player.setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(content).build(),
+            /* handleAudioFocus = */ true,
+        )
     }
 }
 
