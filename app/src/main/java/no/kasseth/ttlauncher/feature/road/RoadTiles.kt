@@ -31,3 +31,22 @@ fun roadTiles(lat: Double, lon: Double, heading: Double?): Set<Tile> = buildSet 
         ahead += AheadStepMeters
     }
 }
+
+/** The tiles to have the speed limits for: [center], where the car is, must be there; [around] should be. */
+data class LimitTiles(val center: Tile, val around: Set<Tile>) {
+    /** Whether these tiles already cover what [wanted] asks for, so a load is not started over. */
+    fun covers(wanted: LimitTiles) = center == wanted.center && around.containsAll(wanted.around)
+}
+
+/**
+ * The speed limit tiles for a car whose last position is [lat], [lon]. On an estimated position, as in a
+ * tunnel, that position stays at the tunnel's mouth, so the tiles follow the estimate along the road
+ * instead. Tiles ahead are included when the way the car drives is known.
+ */
+fun limitTiles(position: RoadPosition?, lat: Double, lon: Double): LimitTiles {
+    val estimate = position?.takeIf { it.certainty == Certainty.ESTIMATED }?.point
+    val atLat = estimate?.lat ?: lat
+    val atLon = estimate?.lon ?: lon
+    val heading = position?.takeIf { it.certainty != Certainty.UNSURE }?.heading
+    return LimitTiles(Tile.of(atLat, atLon), roadTiles(atLat, atLon, heading))
+}

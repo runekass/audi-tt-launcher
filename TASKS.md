@@ -396,6 +396,7 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   zone, then the camera took the banner. A drop could not be driven there: the emulator's fixes have no
   heading and southwards is matched the wrong way. Replayed on the same NVDB tiles with headings, the
   60 was found ahead southwards from 500 m, counting down
+- [x] The limits are loaded along the estimated position in long tunnels, and further ahead. Unit tests only
 - [ ] In the car: HARDWARE_TESTS section 13
 
 ### Phase 4: Traffic, weather and mountain passes

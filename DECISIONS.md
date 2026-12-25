@@ -876,5 +876,8 @@ it on for his Google Cloud project and has a key (2026-12-24).
 - The search follows the road from limit to limit and stops where a limit cannot be known: a gap, two
   limits that differ, or a variable limit whose schedule is not known, since the change could then be
   earlier. A school limit in force counts as the limit there.
+- The limits are fetched along the estimated position in a tunnel, and up to 1.5 km ahead in the direction
+  of travel, as the roads are (`limitTiles`). Before, they stayed around the last GPS position, so a long
+  tunnel ran out of limits. Without coverage in the tunnel, only saved limits are there.
 - The alert is NEW_LIMIT at normal priority, so a camera or an average speed check takes the banner and
   the new limit shows as an icon beside it.
