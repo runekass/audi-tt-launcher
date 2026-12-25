@@ -30,14 +30,13 @@ import no.kasseth.ttlauncher.feature.maps.hasLocationPermission
 import no.kasseth.ttlauncher.feature.maps.positionStatus
 import no.kasseth.ttlauncher.feature.road.Certainty
 import no.kasseth.ttlauncher.feature.road.LimitIndex
+import no.kasseth.ttlauncher.feature.road.LimitTiles
 import no.kasseth.ttlauncher.feature.road.RoadPosition
 import no.kasseth.ttlauncher.feature.road.limitOnRoad
+import no.kasseth.ttlauncher.feature.road.limitTiles
 import no.kasseth.ttlauncher.feature.road.RoadState
 import no.kasseth.ttlauncher.feature.road.RoadTracker
 import no.kasseth.ttlauncher.feature.road.speedMps
-
-/** Tiles within this distance of the car are fetched too, so the next one is ready before it is reached. */
-private const val PrefetchMeters = 400.0
 
 /** Below this speed the GPS bearing is noise, so it is not used to pick the road. */
 private const val BearingFromSpeed = 3f
@@ -88,7 +87,7 @@ class SpeedSignModel(
     private var settings = GlobalSettings()
     private var online = false
     private var limits: Limits = Limits.Loading
-    private var tiles: Pair<Tile, Set<Tile>>? = null
+    private var tiles: LimitTiles? = null
     private var tileJob: Job? = null
     private var lastBearing: Location? = null
     private var held: Int? = null
@@ -139,8 +138,9 @@ class SpeedSignModel(
         val permitted = hasLocationPermission(app)
         val location = road.location.value?.takeIf { permitted }
         val now = SystemClock.elapsedRealtime()
-        location?.let(::loadTiles)
-        val estimated = (road.state.value as? RoadState.OnRoad)?.position?.certainty == Certainty.ESTIMATED
+        val position = (road.state.value as? RoadState.OnRoad)?.position
+        location?.let { loadTiles(limitTiles(position, it.latitude, it.longitude)) }
+        val estimated = position?.certainty == Certainty.ESTIMATED
         val status = positionStatus(permitted, location?.accuracy, location?.let { now - it.elapsedRealtimeMillis() })
         val ready = limits as? Limits.Ready
         val match = if (location == null || ready == null || estimated) null
@@ -197,9 +197,8 @@ class SpeedSignModel(
         )
     }
 
-    private fun loadTiles(location: Location) {
-        val wanted = Tile.of(location.latitude, location.longitude) to Tile.near(location.latitude, location.longitude, PrefetchMeters)
-        if (wanted == tiles) return
+    private fun loadTiles(wanted: LimitTiles) {
+        if (tiles?.covers(wanted) == true) return
         tiles = wanted
         tileJob?.cancel()
         tileJob = scope.launch {
