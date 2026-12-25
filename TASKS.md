@@ -434,9 +434,8 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   the car (HARDWARE_TESTS.md, section 6).
 - [x] A tap on the map shows its round buttons instead of opening Google Maps; they hide after 8 s.
   Checked on the emulator.
-- [ ] Place search shows results while typing
-- [ ] Google's voice keeps quiet when muted, and speaks Norwegian
-- [ ] The iPhone is not listed in Phones, and an OBD2 scanner is listed as a phone
+- The other findings of that drive are under Milestone 3 (place search, Google's voice and language) and
+  Milestone 2 (the iPhone and the OBD2 scanner in Phones).
 
 ## Milestones 5-7
 Not started. One check is brought forward from Milestone 7: whether the XTRONS firmware
