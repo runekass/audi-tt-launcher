@@ -11,6 +11,8 @@ The radio screen modelled on MBUX, logos and what is on work on the emulator (20
 NRK podcasts work on the emulator as a second source on the radio screen (2026-12-22).
 **Next:** more audio sources (DAB, Bluetooth, Spotify). Try the current version
 on the XTRONS, especially sections 6 and 7 of HARDWARE_TESTS.md. Proposed: speed limits and traffic, below.
+Rune's plan (2026-12-25) adds six phases, from an alert centre to OBD2; see "Plan" below. It starts with
+an architecture overview and a plan for Phase 1, for Rune's approval.
 **Still to confirm on the XTRONS:** screen size, Android version and home app selection, see [HARDWARE_TESTS.md](HARDWARE_TESTS.md).
 
 ## Milestone 0: environment and baseline
@@ -187,7 +189,8 @@ Guidance only: the driver's own reading of the signs always comes first.
   - [x] Rune has the account; DATEX_USER and DATEX_PASSWORD are in `local.properties` (2026-12-23)
   - [ ] The v3.1 GetSituation snapshot answers 401 Unauthorized with them (2026-12-23). Rune: check the user
     name and password against the two emails from datex@vegvesen.no, or ask them whether the account is active.
-    The browser login fails too, and the user name matches the email, so Rune is asking datex@vegvesen.no
+    The browser login fails too, and the user name matches the email, so Rune is asking datex@vegvesen.no.
+    Rune reports it works now (2026-12-24), probably after activation; not yet tried from the launcher
   - Notes from NPRA's DATEX II 3.1 specification (2023-10-01): Basic Authentication, HTTP GET returns XML.
     Use `?srti=True` (safety-related traffic information only) and `If-Modified-Since` / `Last-Modified`
     (304 when nothing is new) to save mobile data. Filters by type: `/filter/Accident` and others. A record
@@ -220,6 +223,136 @@ Dash camera, FitCamX for Audi, GD2-7708 (Model A). The phone app reaches it by j
 - [ ] Dash camera widget: recording status, and a button that saves the last clip (if the camera allows)
 - [ ] Live view and the list of clips on a full screen, only while parked
 - [ ] Copying clips to the head unit or phone, also only while parked
+
+## Plan: alerts, road data and car (from Rune's LAUNCHER_PLAN.md, 2026-12-25, not started)
+Rune's plan, in Norwegian, is kept outside the repository; this is it in English, merged with what exists.
+
+**How we work on it**
+- Before Phase 1: a short overview of the architecture, how the speed sign finds the road, and which NVDB
+  version it uses (API Les v4)
+- One phase at a time: propose a plan for the phase, wait for Rune's approval, then build. Build and run
+  the tests before calling it done
+- Follow the patterns, UI framework and libraries in use; ask before adding a dependency
+- Never guess API fields or ids: check them against the documentation or a real answer
+- Keys and passwords only in `local.properties`, never in Git
+
+**Rules for everything**
+- The launcher never crashes or hangs because the network, GPS or an API is missing
+- Show nothing rather than wrong data; mark data that is old or uncertain
+- While driving: large touch targets, little text, no dialogs that must be answered
+- Every alert goes through the alert centre (Phase 1); no feature plays sound itself. The speed
+  warning's chime and Google's voice will need moving onto it, or a rule for sharing with it
+- Every alert type and feature can be turned off in Settings
+
+### Phase 1: Alert centre
+One shared system that takes alerts, picks what is shown and controls the sound.
+- [ ] An alert has: id, type, priority, title, icon, distance or time to the point, expiry and sound
+  (none, chime, speech)
+- [ ] Priorities: Critical (accident or closed road ahead, level crossing): speech, may interrupt lower
+  ones. High (speed camera, average speed check, speed bump): chime or short speech. Normal (new limit,
+  slippery road, wildlife): icon and maybe a chime. Low (pedestrian crossing, service reminder): icon only
+- [ ] One main alert and at most two small icons at a time
+- [ ] Never two sounds at once; the sound queue is sorted by priority, then time to the point
+- [ ] Drop alerts that expired or were passed before they were played
+- [ ] The same object is alerted once per pass
+- [ ] Audio focus with `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` for radio and music; a podcast pauses during
+  speech and goes on afterwards. Always release audio focus, also on errors
+- [ ] A mute button for the rest of the trip; the icons still show
+- [ ] Done when: unit tests cover priority, queue, expiry and duplicates, and a test screen can send fake
+  alerts of every type
+
+### Phase 2: Road position and tunnel mode
+One shared service for every road feature, reusing and extending the speed sign's road matching.
+- [ ] Delivers: the road, the position along it, the direction of travel along the road link, the speed,
+  and how sure the match is
+- [ ] Uses distance, heading and the previous position; copes with parallel roads, crossing bridges and
+  ramps. Never changes road on one GPS point. Ignores the GPS heading at very low speed (partly done for
+  the speed sign: heading kept at a red light, the previous road preferred)
+- [ ] Finds objects **ahead** of the car along the road, not as the crow flies
+- [ ] Where the road splits and no route is known: alert only for the most likely road, only when sure
+- [ ] Tunnel mode: when GPS drops out, estimate the position from the last speed and the road's shape;
+  OBD2 speed when it exists (Phase 6). Mark it as estimated, with uncertainty growing over time; correct
+  smoothly when GPS returns
+- [ ] Done when: a recorded GPS log can be replayed in tests, including an artificial GPS outage
+
+### Phase 3: Road alerts from NVDB
+NVDB API Les v4 (already used for the speed limits). The ids below are from Rune's plan and must be
+checked in the data catalogue (datakatalogen.atlas.vegvesen.no) before use.
+- [ ] Speed camera (ATK point, 162?): chime, with distance and limit
+- [ ] Speed bump (103?): chime
+- [ ] Level crossing (100?): speech; only crossings at road level, not bridges or underpasses
+- [ ] Pedestrian crossing (174?): icon only; sound at a limit of 60+ or when too fast
+- [ ] Look up the ids for average speed checks, toll stations, wildlife danger and sharp bends
+- [ ] Fetch objects for an area around the car and further ahead; store them in Room; fetch the next area
+  before the car reaches the edge. Everything works without coverage where fetched. `X-Client` header and
+  growing waits after errors (as for the speed limits)
+- [ ] Timing: about 6 s before the object (80 m at 50 km/h, 130 m at 80 km/h); speed cameras about 15 s
+  before, for time to slow down calmly
+- [ ] Speed camera: read its direction of control and alert only when it matches the direction of travel
+  (alert anyway when missing). Distance counting down, the limit and own speed; an extra sound only when
+  over the limit; gone as soon as it is passed
+- [ ] Average speed check: pair start and end cameras by NVDB's link, never by being close. Start at the
+  first, stop at the last, cancel if the car leaves the road. Average = distance driven along the road /
+  time since start. Show the average, the limit, the distance left and the speed that gives an average
+  equal to the limit:
+  `allowed time = L / G; time left = allowed time - t; target = (L - d) / time left; shown = min(target, G)`.
+  **Never** suggest a speed over the limit, even when the average is low. If the time left is 0 or less,
+  or the target is unreasonably low: "Slow down" without a number. If the limit changes along the way,
+  allowed time is the sum of length / limit per part. Goes on through tunnels in tunnel mode, then the
+  average is marked as estimated
+- [ ] Next speed limit: e.g. "60 in 300 m" when the limit ahead differs; sound only when it drops and the
+  car is over the new one
+- [ ] Done when: tests cover the wrong direction, passing, a parallel road, the average, a target over
+  the limit and negative time left
+
+### Phase 4: Traffic, weather and mountain passes
+- [ ] DATEX: accidents, closed roads, road works and convoy driving; alert only for events ahead of the
+  car or on the chosen route. Builds on the DATEX item above (Rune reports the account works since
+  2026-12-24; not yet fetched from the launcher)
+- [ ] Mountain pass card: status, height, weather and a webcam picture when the route crosses a pass. No
+  webcam while the car moves
+- [ ] Slippery road: MET's Locationforecast; alert when the temperature along the route is near zero with
+  precipitation now or lately. Say "Risk of slippery road", never that it is slippery. Follow MET's terms
+  for `User-Agent` and caching. MET asks for contact details in the User-Agent: Rune to decide what goes
+  there
+- [ ] Toll cost: count passes and show a sum per trip and month as "approx."; the hourly rule and
+  discounts only if the data exists
+
+### Phase 5: Driving mode and everyday features
+- [ ] Driving mode: a simpler view while moving, with different speeds for on and off so it does not
+  flicker in queues
+- [ ] Night theme: switch at sunrise and sunset where the car is; red to match the TT's instruments;
+  manual override. Also covers the dark map item under Milestone 3
+- [ ] Destination suggestions from time, weekday and starting place, with travel time. History only on
+  the unit, can be deleted, never logged
+- [ ] Ahead of me: one button showing the next fuel station, rest area and toilet ahead, with distance
+- [ ] Media: carry on where it stopped at start (the "auto-resume" item under Milestone 4); suggest a
+  podcast episode that fits the travel time; switch to a downloaded podcast when the network drops (the
+  download item under Milestone 4)
+- [ ] Radio switching: first find out whether the XTRONS gives access to DAB or FM (the audio sources
+  item under Milestone 4). If not, drop it and say so
+
+### Phase 6: Car and trip
+- [ ] OBD2 over Bluetooth: coolant, voltage, speed and boost; ask the car what it supports and show only
+  that. Read only: never write to the car or clear fault codes. **Rune to decide first:** it goes against
+  "no CAN" in the spec and the "no car speed through CAN" item above, as OBD2 reads the car's data bus
+  through an adapter
+- [ ] Trip log: length, time and average speed per trip, on the unit only
+- [ ] Trip summary when parked: time, length, average speed and toll cost
+- [ ] Parking memory: the last good position when the unit loses ignition; saved regularly while driving,
+  since power can go at once. Never logged
+- [ ] Service book: oil, EU inspection and tyre change by date and km; the odometer can be corrected by hand
+- [ ] Start animation: a car and sweeping needles, at most 2 s, never delaying the reversing camera or
+  the rest of the start
+
+### Car test after every phase (add to HARDWARE_TESTS.md per phase)
+- [ ] Cold start and waking from sleep
+- [ ] The reversing camera comes up as before
+- [ ] Alerts are heard over the radio, and the sound comes back afterwards
+- [ ] Alerts work while the Google Maps app is in front (needs the alerts to run outside the home screen)
+- [ ] Everything copes with losing mobile data
+- [ ] The screen is readable in sunshine and in the dark
+- A passenger watches the screen and takes notes, or the test runs from a recorded GPS log
 
 ## Milestones 5-7
 Not started. One check is brought forward from Milestone 7: whether the XTRONS firmware
