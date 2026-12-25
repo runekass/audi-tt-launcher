@@ -28,7 +28,12 @@ import no.kasseth.ttlauncher.core.data.RoomProfileRepository
 import no.kasseth.ttlauncher.core.data.SettingsRepository
 import no.kasseth.ttlauncher.feature.apps.AndroidAppCatalog
 import no.kasseth.ttlauncher.feature.apps.AppCatalog
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import no.kasseth.ttlauncher.feature.maps.applyDirectionsLanguage
 import no.kasseth.ttlauncher.feature.alerts.AlertCentre
 import no.kasseth.ttlauncher.feature.alerts.AlertSettings
 import no.kasseth.ttlauncher.feature.maps.Guidance
@@ -47,6 +52,18 @@ import no.kasseth.ttlauncher.feature.profiles.UnavailablePhoneSource
 
 /** Holds the objects that live as long as the app. */
 class LauncherApplication : Application(), SingletonImageLoader.Factory {
+    private val scope = MainScope()
+
+    override fun onCreate() {
+        super.onCreate()
+        // Google's directions follow the launcher's language, which follows Settings > Alerts > Spoken in.
+        scope.launch {
+            alertSettings.prefs.map { it.language }.distinctUntilChanged().collect {
+                applyDirectionsLanguage(this@LauncherApplication, it)
+            }
+        }
+    }
+
     /** Station logos and programme pictures. NRK's logos are SVG. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
@@ -82,8 +99,10 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
         val googleSpeaks = combine(guidance.state, navigationSettings.voice) { route, voice ->
             route is GuidanceState.Guiding && voice
         }
-        AlertCentre(this, AlertSettings(settingsStore), googleSpeaks)
+        AlertCentre(this, alertSettings, googleSpeaks)
     }
+
+    val alertSettings: AlertSettings by lazy { AlertSettings(settingsStore) }
 
     val tripSettings: TripSettings by lazy { TripSettings(settingsStore) }
 

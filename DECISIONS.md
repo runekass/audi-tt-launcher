@@ -613,6 +613,18 @@ it on for his Google Cloud project and has a key (2026-12-24).
   Maps, as there is no page around it. Google's map view is made anew when it moves; the route goes on,
   and the map takes a few seconds to follow the car again.
 - The speed sign is on the page, so it is hidden while the map fills the screen.
+- 2026-12-25, after the first drive: muted, Google still spoke (Rune). Reproduced on the emulator by
+  `dumpsys audio`: with the voice off, the SDK took audio focus for speech 2 to 3 times in the first
+  25 s of a route. In SDK 8.2.0 `setAudioGuidanceSettings(SILENT)` is not enough; the older, deprecated
+  `setAudioGuidance(SILENT)` silences it, both from the start and when muted during a route, so both are
+  set. Applying the setting again after `startGuidance` alone did not help.
+- 2026-12-25: Google's directions were not in Norwegian (Rune). Google: the SDK has the languages of
+  Google Maps, and an app cannot change the unit's language. It does follow the app's own language
+  (Android 13+ per-app language): on the English emulator, with the launcher alone set to nb-NO, the
+  instructions were Norwegian. So the launcher sets its language to Settings > Alerts > **Spoken in**, one
+  choice for all speech: Norsk gives nb-NO, English en-GB. The screens stay English (they have no
+  translation), but times and numbers follow the language, as the 24-hour clock. The XTRONS itself is
+  most likely set to English. Not possible on Android 12 and older, where the unit's language holds.
 
 ## 2026-12-24: Handing a route to the Google Maps app
 

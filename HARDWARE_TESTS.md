@@ -156,11 +156,13 @@ SDK. Accept Google's terms yourself, parked: it says Google collects the GPS pos
 | Results come while typing, half a second after a pause, with the keyboard still open (Rune asked for this, 2026-12-25) | |
 | **Go** on a result starts guidance and the place shows under Recent places next time | |
 | A destination button starts guidance in the Live map widget: route line, turn arrow, distance, instruction | |
-| The instruction is in Norwegian (it follows the unit's language) | |
+| The instruction is in Norwegian (it follows the unit's language) | 2026-12-25: not Norwegian, spoken or written (Rune) |
+| With this version and Settings > Alerts > Spoken in **Norsk**: the instruction and Google's voice are Norwegian; with **English**, both English (the launcher's own screens stay English) | |
 | "Arrive" with the time and distance shows at the bottom left, and Google's logo stays visible | |
 | Voice guidance is heard, and how it mixes with the radio (note if it is too loud or cut off) | |
 | A wrong turn gives a new route without a new count on the Navigation screen | |
-| The round speaker button on the map mutes Google's voice at once, and **Spoken directions** on the Navigation screen shows the same; the next route stays muted | |
+| The round speaker button on the map mutes Google's voice at once, and **Spoken directions** on the Navigation screen shows the same; the next route stays muted | 2026-12-25: muted, Google still spoke after a destination was entered (Rune) |
+| With this version: muted before the route, no word from Google from the start; muted during it, silent from then on | |
 | The full-screen button puts the map over the whole screen above the dock and back, during a route too; Back and Home also put it back | |
 | The layers button opens Default and Satellite beside it; the choice shows at once, also during a route, and is kept after a restart. Satellite stays readable in sunlight (note if not) | |
 | During a route, the top map button opens Google Maps already navigating to the same place; only Google Maps speaks, and Home shows the ordinary map with the dock reading Navigation | |

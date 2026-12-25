@@ -77,6 +77,9 @@ an architecture overview and a plan for Phase 1, for Rune's approval.
   drive, 2026-12-25). Works on the emulator; not yet in the car
 - [x] Map buttons: mute Google's voice (kept for the next route, also on the Navigation screen) and full
   screen above the dock and back (Rune, 2026-12-24)
+- [x] Fixed after the first drive (Rune, 2026-12-25): muted, Google's voice still spoke; and its
+  directions were not in Norwegian. They now follow Settings > Alerts > Spoken in. Both checked on the
+  emulator; not yet in the car (HARDWARE_TESTS 6a)
 - [x] Map button during a route: continue in the Google Maps app, which ends the launcher's route (Rune,
   2026-12-24)
 - [x] Map layers button: Default or Satellite, kept for the live map and guidance (Rune, 2026-12-24)
