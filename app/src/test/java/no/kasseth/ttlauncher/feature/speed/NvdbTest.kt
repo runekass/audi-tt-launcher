@@ -91,6 +91,25 @@ class NvdbTest {
     }
 
     @Test
+    fun eachPlacementKnowsItsPlaceAndWayAlongItsOwnSequence() {
+        fun at(link: Long, from: Double, to: Double, way: String, vararg lanes: String) =
+            """{"veglenkesekvensid": $link, "startposisjon": $from, "sluttposisjon": $to, "retning": "$way",
+                "kjørefelt": [${lanes.joinToString(",") { "\"$it\"" }}]}"""
+        val stretch = parseLimitsPage(
+            page(1, 800, placed(at(1, 0.2, 0.6, "MED", "1"), at(2, 0.9, 0.3, "MOT", "2"), at(3, 0.0, 1.0, "MED"), placement(4, "MED", "1"))),
+        )!!.stretches.single()
+        // Lanes count along the sequence, whichever way the placement runs; the one without positions is left out.
+        assertEquals(
+            listOf(
+                LimitPlacement(1, 0.2, 0.6, Travel.WITH),
+                LimitPlacement(2, 0.3, 0.9, Travel.AGAINST),
+                LimitPlacement(3, 0.0, 1.0, Travel.BOTH),
+            ),
+            stretch.placements,
+        )
+    }
+
+    @Test
     fun anythingLessCertainHoldsBothWays() {
         assertEquals(Travel.BOTH, travelOf(placement(1, "MED")))
         assertEquals(Travel.BOTH, travelOf(placement(1, "MED", "1", "2")))

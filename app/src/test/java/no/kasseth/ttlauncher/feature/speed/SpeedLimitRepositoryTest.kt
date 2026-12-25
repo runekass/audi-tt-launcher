@@ -69,12 +69,26 @@ class SpeedLimitRepositoryTest {
     }
 
     @Test
-    fun directionAndRuleSurviveTheFile() {
+    fun directionRuleAndPlacesSurviveTheFile() {
         val rule = VariableRule.fromNvdb(VariableKind.SCHOOL, "Hverdager u/ lørdag", null, null, "07:00", "17:00")
-        val stretch = LimitStretch(3, 30, listOf(listOf(GeoPoint(60.0, 10.0), GeoPoint(60.01, 10.0))), Travel.AGAINST, rule)
+        val placements = listOf(LimitPlacement(625292, 0.1, 0.4, Travel.WITH), LimitPlacement(625293, 0.0, 1.0))
+        val stretch = LimitStretch(3, 30, listOf(listOf(GeoPoint(60.0, 10.0), GeoPoint(60.01, 10.0))), Travel.AGAINST, rule, placements)
         val (fetchedAt, stretches) = decodeTileText(encodeTile(5L, listOf(stretch)).lines())!!
         assertEquals(5L, fetchedAt)
         assertEquals(stretch, stretches.single())
+        val unplaced = stretch.copy(placements = emptyList())
+        assertEquals(unplaced, decodeTileText(encodeTile(5L, listOf(unplaced)).lines())!!.second.single())
+    }
+
+    @Test
+    fun aFileWithoutPlacesIsUsedButFetchedAgain() = runTest {
+        val dir = temporaryDir()
+        File(dir, "${tile.row}_${tile.col}.txt").writeText("2;1000\n1;80;B;-;60.0 10.0,60.01 10.0\n")
+        val net = FakeNet { null }
+        val limits = SpeedLimitRepository(dir, net::fetch) { 2_000L }.load(tile, setOf(tile)) as Limits.Ready
+        assertEquals(80, limits.stretches.single().kmh)
+        assertTrue(limits.stretches.single().placements.isEmpty())
+        assertEquals(1, net.asked.size)
     }
 
     @Test
@@ -139,8 +153,9 @@ class SpeedLimitRepositoryTest {
 
     @Test
     fun damagedFileIsIgnored() {
-        assertEquals(null, decodeStretches(listOf("1;80;B;-;60.0 10.0,60.01")))
-        assertEquals(null, decodeStretches(listOf("1;80;B;S/9/-/-/-/-;60.0 10.0,60.01 10.0")))
+        assertEquals(null, decodeStretches(listOf("1;80;B;-;60.0 10.0,60.01"), placed = false))
+        assertEquals(null, decodeStretches(listOf("1;80;B;S/9/-/-/-/-;60.0 10.0,60.01 10.0"), placed = false))
+        assertEquals(null, decodeStretches(listOf("1;80;B;-;60.0 10.0,60.01 10.0;5 0.1 x W")))
         val text = encodeTile(5L, listOf(LimitStretch(1, 80, listOf(listOf(GeoPoint(60.0, 10.0), GeoPoint(60.01, 10.0))))))
         assertEquals(80, decodeStretches(text.lines().drop(1))!!.single().kmh)
     }

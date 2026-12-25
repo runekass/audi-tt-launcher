@@ -29,6 +29,7 @@ import no.kasseth.ttlauncher.feature.maps.elapsedRealtimeMillis
 import no.kasseth.ttlauncher.feature.maps.hasLocationPermission
 import no.kasseth.ttlauncher.feature.maps.positionStatus
 import no.kasseth.ttlauncher.feature.road.Certainty
+import no.kasseth.ttlauncher.feature.road.LimitIndex
 import no.kasseth.ttlauncher.feature.road.RoadPosition
 import no.kasseth.ttlauncher.feature.road.limitOnRoad
 import no.kasseth.ttlauncher.feature.road.RoadState
@@ -121,6 +122,18 @@ class SpeedSignModel(
      */
     fun limitOnRoad(position: RoadPosition): Int? =
         (limits as? Limits.Ready)?.let { limitOnRoad(position, it.stretches, previous = roadLimit) }
+
+    private var limitIndex: Pair<Limits.Ready, LimitIndex>? = null
+
+    /** The loaded limits by where they lie on the road, for the limit ahead; null until loaded. */
+    fun roadLimits(): LimitIndex? {
+        val ready = limits as? Limits.Ready ?: return null
+        limitIndex?.takeIf { it.first === ready }?.let { return it.second }
+        return LimitIndex(ready.stretches).also { limitIndex = ready to it }
+    }
+
+    /** The speed over which the speed warning counts the car as over [limitKmh], with its margin. */
+    fun warningSpeedFor(limitKmh: Int): Int = warningSpeed(limitKmh, settings.speedMarginFor(limitKmh))
 
     private fun update(newLocation: Boolean) {
         val permitted = hasLocationPermission(app)

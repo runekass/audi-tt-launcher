@@ -832,3 +832,30 @@ it on for his Google Cloud project and has a key (2026-12-24).
   Ellingsøytunnelen, where they are not linked. With Average speed check Off in Settings, the cameras
   alert on their own. Other cameras along a check alert as usual, as icons beside it (Rune's review of
   PR #4).
+
+## 2026-12-25: Next speed limit (Phase 3c)
+
+- The limit ahead is found along the road, not by distance on the map: the same road ahead as the
+  alerts (`roadAhead`), and the limits placed on its sequences. A limit on a road beside or a bridge over
+  it never counts. On a divided road NVDB places the limits on the centre line, so a carriageway also takes
+  those on its parent, the way it is driven.
+- So each limit now keeps its placements: sequence, from, to, and which way it holds, read from the lanes
+  (`kjørefelt`: all odd lanes run with the sequence, all even against it, else both). Saved in the speed
+  tile, now format 3. An old format 2 tile is still used for the sign but counts as stale, so it is
+  fetched again; until then there is no next limit there.
+- Alerted 15 s ahead like a camera, at least 100 m, as "New speed limit" with the new limit on the sign
+  and the distance. A chime only when the limit drops and the car is over the new one by the speed
+  warning's margin; a rise, or a drop the car is not over, is an icon. Gone when passed.
+- The limit where the car is must be known before a change can be: NVDB's limit for the road position.
+  It must equal a live sign, since otherwise one of them is wrong and nothing is shown. Without a live sign
+  it stands in an estimated position (tunnel), and on a sure position when it is the limit the sign keeps
+  (grey, not live), so nothing on the screen disagrees. The sign is sometimes not live where the road is
+  sure, as on the emulator in the 80 zone of Rv 658 by Ellingsøytunnelen. Nothing while the road is
+  unsure.
+- The emulator's `geo fix` has no heading and the car is reported heading north, so a drive southwards
+  is matched the wrong way. Drives on the emulator are northwards only; southwards waits for the car.
+- The search follows the road from limit to limit and stops where a limit cannot be known: a gap, two
+  limits that differ, or a variable limit whose schedule is not known, since the change could then be
+  earlier. A school limit in force counts as the limit there.
+- The alert is NEW_LIMIT at normal priority, so a camera or an average speed check takes the banner and
+  the new limit shows as an icon beside it.

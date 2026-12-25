@@ -372,11 +372,26 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   under way stays the main banner below critical alerts, with its own start and end cameras folded in
 - [ ] In the car: HARDWARE_TESTS section 12
 
-**3c, still to build**
-- [ ] Next speed limit: e.g. "60 in 300 m" when the limit ahead differs; sound only when it drops and the
-  car is over the new one
-- [ ] Done when: tests cover the wrong direction, passing, a parallel road, the average, a target over
-  the limit and negative time left
+**3c: next speed limit (branch `feature/next-speed-limit`)**
+- [x] Next speed limit: "New speed limit [60] 300 m" when the limit ahead on the car's own road and way
+  differs from the current one. Found along NVDB's road sequences, not by distance on the map: each limit
+  now keeps its placements (sequence, from, to, and the lanes' way), saved in speed tile format 3. Old
+  format 2 tiles are used and fetched again
+- [x] Alerted 15 s ahead, at least 100 m. A chime only when the limit drops and the car is over the new
+  one (with the margin from Settings); otherwise an icon. Gone when passed
+- [x] Nothing when the road position is unsure, or when the live sign shows another limit than NVDB has
+  for the road. Without a live sign: the road's limit in a tunnel estimate, or on a sure road when it is
+  the limit the sign keeps. A variable limit whose schedule is not known stops the search; a school limit
+  in force counts
+- [x] Tests: a drop with a chime, not over gives an icon, a rise gives an icon, only within 15 s, the
+  other direction, a road beside, passing, the sign disagreeing, no live sign, a kept sign, unsure, a
+  tunnel, a gap and
+  an unknown variable limit, a school limit, a limit placed on the centre line; placements and the file
+- [x] Emulator: on the way to Ellingsøytunnelen from Ålesund "New speed limit [80] 170 m" in the 60
+  zone, then the camera took the banner. A drop could not be driven there: the emulator's fixes have no
+  heading and southwards is matched the wrong way. Replayed on the same NVDB tiles with headings, the
+  60 was found ahead southwards from 500 m, counting down
+- [ ] In the car: HARDWARE_TESTS section 13
 
 ### Phase 4: Traffic, weather and mountain passes
 - [ ] DATEX: accidents, closed roads, road works and convoy driving; alert only for events ahead of the

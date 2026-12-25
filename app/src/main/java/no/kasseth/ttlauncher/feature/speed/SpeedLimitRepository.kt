@@ -124,8 +124,8 @@ class SpeedLimitRepository(
     }
 
     /**
-     * A file from before variable and one-way limits is still used offline, but counts as stale so it is
-     * fetched again as soon as there is a connection.
+     * A file from before variable and one-way limits, or before the limits' places on the road, is still
+     * used offline, but counts as stale so it is fetched again as soon as there is a connection.
      */
     private fun decodeTileLines(lines: List<String>): Pair<Long, List<LimitStretch>>? {
         val header = lines.firstOrNull() ?: return null
@@ -134,7 +134,9 @@ class SpeedLimitRepository(
             val stretches = decodeOldStretches(lines.drop(1)) ?: return null
             return minOf(old, now() - FreshForMillis) to stretches
         }
-        return decodeTileText(lines)
+        val (fetchedAt, stretches) = decodeTileText(lines) ?: return null
+        val stale = header.startsWith("$PlacelessTileFormat;")
+        return (if (stale) minOf(fetchedAt, now() - FreshForMillis) else fetchedAt) to stretches
     }
 
     companion object {
@@ -150,11 +152,15 @@ class SpeedLimitRepository(
 }
 
 /** The tile file's format. The first files had only the fetch time on the first line. */
-private const val TileFormat = "2"
+private const val TileFormat = "3"
+
+/** The format before the limits' places on the road: read, without them. */
+private const val PlacelessTileFormat = "2"
 
 /**
- * First line `2;fetch time`, then one stretch a line:
- * `id;kmh;travel;rule;lat lon,lat lon|lat lon,...`, with travel B, W or A and rule `-` for an ordinary limit.
+ * First line `3;fetch time`, then one stretch a line:
+ * `id;kmh;travel;rule;lat lon,lat lon|lat lon,...;placements`, with travel B, W or A, rule `-` for an ordinary
+ * limit, and placements `sequence from to travel|...` or `-`.
  */
 internal fun encodeTile(fetchedAt: Long, stretches: List<LimitStretch>): String = buildString {
     append(TileFormat).append(';').append(fetchedAt).append('\n')
@@ -162,7 +168,8 @@ internal fun encodeTile(fetchedAt: Long, stretches: List<LimitStretch>): String 
         append(stretch.id).append(';').append(stretch.kmh).append(';')
         append(stretch.travel.name.first()).append(';')
         append(stretch.rule?.encode() ?: "-").append(';')
-        append(encodeLines(stretch.lines))
+        append(encodeLines(stretch.lines)).append(';')
+        append(stretch.placements.ifEmpty { null }?.joinToString("|") { "${it.sequence} ${it.from} ${it.to} ${it.travel.name.first()}" } ?: "-")
         append('\n')
     }
 }
@@ -170,8 +177,25 @@ internal fun encodeTile(fetchedAt: Long, stretches: List<LimitStretch>): String 
 /** The fetch time and stretches of a tile file, or null if it is damaged or of an unknown format. */
 internal fun decodeTileText(lines: List<String>): Pair<Long, List<LimitStretch>>? {
     val (version, fetchedAt) = lines.firstOrNull()?.split(';')?.takeIf { it.size == 2 } ?: return null
-    if (version != TileFormat) return null
-    return (fetchedAt.toLongOrNull() ?: return null) to (decodeStretches(lines.drop(1)) ?: return null)
+    val placed = when (version) {
+        TileFormat -> true
+        PlacelessTileFormat -> false
+        else -> return null
+    }
+    return (fetchedAt.toLongOrNull() ?: return null) to (decodeStretches(lines.drop(1), placed) ?: return null)
+}
+
+private fun decodePlacements(text: String): List<LimitPlacement>? {
+    if (text == "-") return emptyList()
+    return text.split('|').map { part ->
+        val f = part.split(' ').takeIf { it.size == 4 } ?: return null
+        LimitPlacement(
+            sequence = f[0].toLongOrNull() ?: return null,
+            from = f[1].toDoubleOrNull() ?: return null,
+            to = f[2].toDoubleOrNull() ?: return null,
+            travel = Travel.entries.find { it.name.first().toString() == f[3] } ?: return null,
+        )
+    }
 }
 
 private fun encodeLines(lines: List<List<GeoPoint>>) =
@@ -184,15 +208,16 @@ private fun decodeLines(text: String): List<List<GeoPoint>>? = text.split('|').m
     }
 }
 
-/** Null if any line is damaged, so a half-written file is never trusted. */
-internal fun decodeStretches(lines: List<String>): List<LimitStretch>? = lines.filter { it.isNotBlank() }.map { row ->
+/** Null if any line is damaged, so a half-written file is never trusted. [placed] files have the placements. */
+internal fun decodeStretches(lines: List<String>, placed: Boolean = true): List<LimitStretch>? = lines.filter { it.isNotBlank() }.map { row ->
     val fields = row.split(';')
-    if (fields.size != 5) return null
+    if (fields.size != if (placed) 6 else 5) return null
     val id = fields[0].toLongOrNull() ?: return null
     val kmh = fields[1].toIntOrNull() ?: return null
     val travel = Travel.entries.find { it.name.first().toString() == fields[2] } ?: return null
     val rule = if (fields[3] == "-") null else VariableRule.decode(fields[3]) ?: return null
-    LimitStretch(id, kmh, decodeLines(fields[4]) ?: return null, travel, rule)
+    val placements = if (placed) decodePlacements(fields[5]) ?: return null else emptyList()
+    LimitStretch(id, kmh, decodeLines(fields[4]) ?: return null, travel, rule, placements)
 }
 
 /** The first format, `id;kmh;lines`: limits that hold both ways. */

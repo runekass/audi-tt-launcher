@@ -92,6 +92,9 @@ On an average speed check the banner shows the distance left, the average so far
 brings the average down to the limit (never over it), or "Slow down". An average marked ≈ was partly
 estimated, as in a tunnel.
 
+About 15 s before the limit on the road ahead changes, the banner shows "New speed limit" with the new
+limit and the distance. It chimes only when the limit drops and the car is over the new one.
+
 ## Troubleshooting
 - **Map widget stays blank or beige:** the key is wrong, Maps SDK for Android is not enabled for it, or
   its Android restriction does not match this app. See the key's page in Google Cloud.
