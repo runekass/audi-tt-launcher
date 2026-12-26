@@ -114,7 +114,7 @@ private fun AlertBannerContent(main: Alert, small: List<Alert>, muted: Boolean, 
             val distance = main.metersAway?.let { distanceText(it) }
                 ?.let { if (average != null) stringResource(R.string.alert_average_left, it) else it }
             val speed = main.speedKmh?.let { stringResource(R.string.alert_speed, it) }
-            val line = (listOfNotNull(distance, speed) + averageParts(average)).joinToString("  ·  ")
+            val line = (listOfNotNull(distance, speed) + averageParts(average) + listOfNotNull(main.detail)).joinToString("  ·  ")
             if (line.isNotEmpty()) {
                 Text(line, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1)
             }

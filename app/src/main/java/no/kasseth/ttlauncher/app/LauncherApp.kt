@@ -371,6 +371,7 @@ fun LauncherApp(
                     val prefs by alerts.settings.prefs.collectAsStateWithLifecycle(AlertPrefs())
                     val muted by alerts.muted.collectAsStateWithLifecycle()
                     val voice by alerts.voice.collectAsStateWithLifecycle()
+                    val roadMessages by launcher.traffic.status.collectAsStateWithLifecycle()
                     val save = { block: suspend () -> Unit ->
                         scope.launch {
                             try {
@@ -385,6 +386,7 @@ fun LauncherApp(
                         prefs = prefs,
                         muted = muted,
                         voice = voice,
+                        roadMessages = roadMessages,
                         onEnabled = { on -> save { alerts.settings.setEnabled(on) } },
                         onMuted = { on -> if (on) alerts.mute() else alerts.unmute() },
                         onMuteMode = { mode -> save { alerts.settings.setMuteMode(mode) } },
