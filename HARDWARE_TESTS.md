@@ -304,3 +304,25 @@ For example Rv 658 between Ålesund and Ellingsøytunnelen (60 and 80), and a 50
 | The other direction on a divided road: only its own limits | |
 | Near a speed camera: the camera has the banner, the new limit shows as an icon | |
 | A school zone in school hours: its limit is the one shown ahead | |
+
+## 14. Road messages from Statens vegvesen (Phase 4a-1)
+Any drive with messages on the way: check [vegvesen.no/trafikk](https://www.vegvesen.no/trafikk) first for road works,
+closures or a temporary limit on the route. Settings > Alerts shows how old the messages are.
+
+| Check | Result |
+|---|---|
+| Settings > Alerts > Road messages: "Updated N min ago" while driving, N never above 5 or 6 with a network | |
+| Without mobile data for 15 min: the row turns red with the age; after 30 min "Not checked" | |
+| An accident or closure on the road ahead: spoken once, about 20 km before, then a chime about a minute before | |
+| The same with messages 13 min old or more: a chime with "N min old", never speech | |
+| Road works ahead: an icon early, a chime about a minute before, "here" while inside | |
+| Animals, convoy driving, wind or flood ahead: a chime at both steps | |
+| A message on a road beside or across the car's road: nothing | |
+| A message for the other direction only (a one-way stretch of works): nothing | |
+| A night closure seen in the daytime: nothing; seen shortly before it starts: "from 22:00" | |
+| Inside a temporary limit with a number: the sign shows it grey (not live), no over-limit chime, no "next limit" | |
+| Inside a temporary limit without a number: no sign, the note "Temporary limit, not given" | |
+| After the temporary limit ends: the sign shows NVDB's limit live again | |
+| An accident without an exact place on the car's own road number: a chime, "Accident on Fv 715, exact place unknown", and its place in words | |
+| No stutter on the map when the messages are fetched (Oslo's are 2.8 MB) | |
+| In a long tunnel: messages ahead still come | |
