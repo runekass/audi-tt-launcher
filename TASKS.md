@@ -479,6 +479,9 @@ In this order, each planned and approved on its own (Rune, 2026-12-26).
   the car (HARDWARE_TESTS.md, section 6).
 - [x] A tap on the map shows its round buttons instead of opening Google Maps; they hide after 8 s.
   Checked on the emulator.
+- [x] The speed and the speed warning dropped out when the GPS was less sure of the speed (found in two recorded
+  trips, 2026-12-26): such speeds are now smoothed (`SpeedReadings`). Unit tests and a replay of the trips;
+  not yet in the car (HARDWARE_TESTS.md, section 6).
 - The other findings of that drive are under Milestone 3 (place search, Google's voice and language) and
   Milestone 2 (the iPhone and the OBD2 scanner in Phones).
 

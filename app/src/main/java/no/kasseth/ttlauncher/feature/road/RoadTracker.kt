@@ -36,7 +36,6 @@ const val EstimateAfterMillis = 3_000L
 /** Below this speed the GPS bearing is noise, so it is not used to pick the road. */
 private const val BearingFromSpeed = 3f
 private const val BearingAccuracyDegrees = 30f
-private const val SpeedAccuracyMetersPerSecond = 2f
 
 /** While the car stays this close to where its heading was last trusted, as at a red light, that heading is kept. */
 private const val KeepBearingMeters = 25f
@@ -85,6 +84,10 @@ class RoadTracker(
     /** The newest position, from whichever provider has the best. */
     val location: StateFlow<Location?> = _location.asStateFlow()
 
+    /** The car's speed at [location], in m/s; null when the GPS does not know it well enough ([SpeedReadings]). */
+    var speedMps: Float? = null
+        private set
+
     private val _state = MutableStateFlow<RoadState>(RoadState.Off)
     val state: StateFlow<RoadState> = _state.asStateFlow()
 
@@ -98,6 +101,7 @@ class RoadTracker(
 
     private val matcher = RoadMatcher()
     private val filter = FixFilter()
+    private val speeds = SpeedReadings()
     private var tiles: Set<Tile> = emptySet()
     private var tileJob: Job? = null
     private var lastBearing: Location? = null
@@ -156,6 +160,8 @@ class RoadTracker(
         }
         matcher.reset()
         filter.reset()
+        speeds.reset()
+        speedMps = null
         setRecording(false)
         _state.value = RoadState.Off
     }
@@ -169,6 +175,12 @@ class RoadTracker(
         val report = FixReport(location.elapsedRealtimeNanos, location.accuracy, location.fromSatellites())
         val estimating = matcher.position?.certainty == Certainty.ESTIMATED
         if (!filter.takes(report, estimating, UNCERTAIN_METERS)) return
+        // Before the position is given out, so whoever reads both gets the two that belong together.
+        speedMps = speeds.update(
+            timeMillis = location.elapsedRealtimeNanos / 1_000_000,
+            speedMps = location.speed.takeIf { location.hasSpeed() },
+            accuracyMps = location.speedAccuracyMetersPerSecond.takeIf { location.hasSpeedAccuracy() },
+        )
         _location.value = location
         if (recording) trips.record(location)
         val good = location.accuracy <= UNCERTAIN_METERS
@@ -245,7 +257,7 @@ class RoadTracker(
             lon = location.longitude,
             accuracyMeters = location.accuracy,
             bearing = bearing,
-            speedMps = location.speedMps(),
+            speedMps = speedMps,
             timeMillis = location.elapsedRealtimeNanos / 1_000_000,
         )
     }
@@ -259,11 +271,4 @@ private fun Location.fromSatellites() = when (provider) {
     LocationManager.GPS_PROVIDER -> true
     LocationManager.FUSED_PROVIDER -> hasSpeed()
     else -> false
-}
-
-/** GPS speed, only when the GPS itself trusts it to within about 7 km/h. */
-fun Location.speedMps(): Float? {
-    if (!hasSpeed()) return null
-    if (hasSpeedAccuracy() && speedAccuracyMetersPerSecond > SpeedAccuracyMetersPerSecond) return null
-    return speed
 }

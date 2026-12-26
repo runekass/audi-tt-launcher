@@ -910,3 +910,17 @@ it on for his Google Cloud project and has a key (2026-12-24).
   the mountain pass card's place, which waits until it is wanted (Rune).
 - Slippery road uses Statens vegvesen's road weather stations first and MET's forecast where there are none.
   The stations stand by the road and are read every 10 minutes; a forecast is for the air.
+
+## 2026-12-26: a less sure GPS speed is smoothed, not thrown away
+
+- Found in Rune's first two recorded trips: the GPS trusted its speed to no better than 2 m/s (about 7 km/h)
+  in 39 % of the moving seconds of one trip and 4 % of the other, up to 39 s on end. All of those counted
+  as no speed, so the speed went blank and the speed warning ended and started over each time, and alerts
+  came at their shortest distance instead of 15 s ahead.
+- The speeds left out were nearly right: typically within 1 to 3 km/h of the speed between the positions.
+- So a speed trusted to 2 m/s is used as it is, one trusted to 4 m/s as the middle of the last three
+  readings, all within 3.5 s, and one trusted less is still no speed (`SpeedReadings`). This replaces the
+  7 km/h rule of 2026-12-23. "No warning on a guess" stands: an unknown speed still ends the warning.
+- The road tracker works it out once, so the sign, the road match and the alerts use the same speed.
+- Replayed on both trips: moving seconds without a speed fell from 392 to 42 of 1014, and from 41 to 0 of
+  982. The trips themselves are not in Git.
