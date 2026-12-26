@@ -142,6 +142,8 @@ offers only **Preview**.
 | The widget's sound button is easy to hit, and muting there shows in Settings > Speed warning | |
 | The chime is heard over the radio, the radio dips and comes back, and it is not startling | |
 | GPS speed under the sign compared with the speedometer (expect the speedometer a little higher) | |
+| The speed under the sign does not go blank for more than a moment on an open road, and does not jump | |
+| Staying a little over the limit: the sign stays red and does not flicker | |
 | **Settings > Speed warning > Sound: Off** stops the chime; the sign still turns red | |
 | Google Maps has its own location permission (Settings > Apps > Maps) | |
 | Destination button starts directions with **Start**, not only **Preview** | |
