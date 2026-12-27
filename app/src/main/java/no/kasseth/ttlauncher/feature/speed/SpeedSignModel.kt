@@ -36,7 +36,6 @@ import no.kasseth.ttlauncher.feature.road.limitOnRoad
 import no.kasseth.ttlauncher.feature.road.limitTiles
 import no.kasseth.ttlauncher.feature.road.RoadState
 import no.kasseth.ttlauncher.feature.road.RoadTracker
-import no.kasseth.ttlauncher.feature.road.speedMps
 import no.kasseth.ttlauncher.feature.traffic.TemporaryLimit
 
 /** Below this speed the GPS bearing is noise, so it is not used to pick the road. */
@@ -179,7 +178,7 @@ class SpeedSignModel(
             held = null
             roadLimit = null
         }
-        val speed = location?.takeIf { status == PositionStatus.GOOD && !estimated }?.speedMps()?.times(3.6f)
+        val speed = road.speedMps?.takeIf { location != null && status == PositionStatus.GOOD && !estimated }?.times(3.6f)
         val margin = kmh?.let { settings.speedMarginFor(it) } ?: 0
         // Judged once a position, and again whenever the limit or the margin changes.
         val key = Triple(location, kmh, margin)

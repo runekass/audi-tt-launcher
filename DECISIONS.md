@@ -903,3 +903,55 @@ it on for his Google Cloud project and has a key (2026-12-24).
   tunnel ran out of limits. Without coverage in the tunnel, only saved limits are there.
 - The alert is NEW_LIMIT at normal priority, so a camera or an average speed check takes the banner and
   the new limit shows as an icon beside it.
+
+## 2026-12-26: Phase 4 changed to fit where the car is driven
+
+- Rune lives in Vanvikan, so the ferry Flakk-Rørvik is used more than any mountain pass: a ferry card takes
+  the mountain pass card's place, which waits until it is wanted (Rune).
+- Slippery road uses Statens vegvesen's road weather stations first and MET's forecast where there are none.
+  The stations stand by the road and are read every 10 minutes; a forecast is for the air.
+
+## 2026-12-26: a less sure GPS speed is smoothed, not thrown away
+
+- Found in Rune's first two recorded trips: the GPS trusted its speed to no better than 2 m/s (about 7 km/h)
+  in 39 % of the moving seconds of one trip and 4 % of the other, up to 39 s on end. All of those counted
+  as no speed, so the speed went blank and the speed warning ended and started over each time, and alerts
+  came at their shortest distance instead of 15 s ahead.
+- The speeds left out were nearly right: typically within 1 to 3 km/h of the speed between the positions.
+- So a speed trusted to 2 m/s is used as it is, one trusted to 4 m/s as the middle of the last three
+  readings, all within 3.5 s, and one trusted less is still no speed (`SpeedReadings`). This replaces the
+  7 km/h rule of 2026-12-23. "No warning on a guess" stands: an unknown speed still ends the warning.
+- The road tracker works it out once, so the sign, the road match and the alerts use the same speed.
+- Replayed on both trips: moving seconds without a speed fell from 392 to 42 of 1014, and from 41 to 0 of
+  982. The trips themselves are not in Git.
+
+## 2026-12-27: road messages from the open map service, not the DATEX feed (Phase 4a-1)
+
+- Source: Statens vegvesen's WFS, layer `datex_3_1:Situation` as GeoJSON, open and without a login. It gives
+  the same DATEX 3.1 situations as the GetSituation feed, but for a box only, and each record carries its
+  NVDB place (link sequence and position, or a stretch), road number and place text. The feed has no box
+  filter (all of Norway, many MB of XML) and needs the login, so it is not used. No XML parser is added.
+- **What is sent to Statens vegvesen:** a box about 100 km across (at least 35 km from the centre every way,
+  measured at the far edge, so wider in Finnmark) around a point rounded to 0.05° north and 0.1° east. In a
+  tunnel the estimated position is used. The car's own position is never sent, and no position is logged:
+  the log has only counts and "fetch failed".
+- **What is sent to NVDB:** only the places of messages on the car's road beyond the loaded road tiles
+  (`veg?veglenkesekvens=…`) and the section lengths of that road (`segmentert?vegsystemreferanse=…`), with
+  `X-Client: TTLauncher`. Kept for 30 days.
+- Fetched every 5 minutes while driving and every 30 minutes parked, at once when the car nears the box's
+  edge, and again after 60 s when it fails. The answer is saved to a file and read off the main thread
+  (Oslo's is about 2.8 MB). Only an answer that reads in full replaces the saved copy; an error page, a cut
+  answer or a count that does not match keeps the last good copy, so a failure never looks like no messages.
+- Age: old after 12.5 minutes (shown with its age), not used after 30. Spoken only when the copy is fresh and
+  the record was confirmed by Statens vegvesen within 15 minutes; otherwise a chime and its age.
+- "Ahead" is decided only on the car's own road: on the tiles by link and position, beyond them by section
+  and metre in the same county. Never by straight-line distance alone.
+- Levels: accidents, closed roads and landslides that close the road are spoken at the early notice (within
+  20 km) and chimed at the close alert; other landslides, floods, convoy driving, wind and animals chime at both;
+  road works are an icon early and a chime close. A record left out because it has no NVDB place is counted
+  in the log by type, so an accident is never dropped unseen.
+- An accident without a place is shown only on the car's own road number and within about 20 km: a chime and
+  "Accident on Fv 715, exact place unknown" with its place text. Never speech.
+- A temporary speed limit where the car is: NVDB's limit is not shown as live, there is no next limit and no
+  "keep", and the temporary limit is shown only when the message gives its number, marked as not live.
+- The road tiles are now format R2 (they keep the road reference). Older tiles are read but fetched again.

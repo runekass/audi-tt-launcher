@@ -203,7 +203,8 @@ Guidance only: the driver's own reading of the signs always comes first.
   - [ ] The v3.1 GetSituation snapshot answers 401 Unauthorized with them (2026-12-23). Rune: check the user
     name and password against the two emails from datex@vegvesen.no, or ask them whether the account is active.
     The browser login fails too, and the user name matches the email, so Rune is asking datex@vegvesen.no.
-    Rune reports it works now (2026-12-24), probably after activation; not yet tried from the launcher
+    Rune reports it works now (2026-12-24), probably after activation. Fetched once 2026-12-26 to look at a
+    real answer; the launcher uses the open WFS layer instead (Phase 4a) and does not use the login
   - Notes from NPRA's DATEX II 3.1 specification (2023-10-01): Basic Authentication, HTTP GET returns XML.
     Use `?srti=True` (safety-related traffic information only) and `If-Modified-Since` / `Last-Modified`
     (304 when nothing is new) to save mobile data. Filters by type: `/filter/Accident` and others. A record
@@ -406,19 +407,43 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
 - [x] The limits are loaded along the estimated position in long tunnels, and further ahead. Unit tests only
 - [ ] In the car: HARDWARE_TESTS section 13
 
-### Phase 4: Traffic, weather and mountain passes
-- [ ] DATEX: accidents, closed roads, road works and convoy driving; alert only for events ahead of the
-  car or on the chosen route. Builds on the DATEX item above (Rune reports the account works since
-  2026-12-24; not yet fetched from the launcher)
-- [ ] Mountain pass card: status, height, weather and a webcam picture when the route crosses a pass. No
-  webcam while the car moves
-- [ ] Slippery road: MET's Locationforecast; alert when the temperature along the route is near zero with
+### Phase 4: Traffic, slippery roads and the ferry
+In this order, each planned and approved on its own (Rune, 2026-12-26).
+- [ ] 4a Road messages: accidents, closed roads, road works and convoy driving; alert only for events ahead
+  of the car or on the chosen route. From Statens vegvesen's open map service (WFS layer
+  `datex_3_1:Situation`), not the DATEX feed (DECISIONS 2026-12-27). Plan approved by Rune 2026-12-26
+  - [x] 4a-1 Messages on the car's own road (built 2026-12-27): fetched every 5 minutes while driving for a
+    box around a rounded point, last good copy kept, placed by NVDB section and metre; an early notice and a
+    close alert per message, spoken only for fresh accidents and closures; an accident without a place only
+    on the car's road number; temporary speed limits on the sign; the age in Settings > Alerts. Unit tests
+    and a fetch on the emulator; no alert seen on real messages yet, not yet in the car (HARDWARE_TESTS 14)
+  - [ ] 4a-2 Messages on the chosen route, and ferry messages. After 4a-1 is merged
+- [ ] 4b Slippery road: first Statens vegvesen's own road weather stations (DATEX `GetMeasuredWeatherData`
+  and `GetMeasurementWeatherSiteTable`, new readings every 10 minutes, or the same map service's weather
+  layer as 4a, checked when 4b is planned); check in a real answer whether they
+  give the road's surface temperature. MET's Locationforecast where no station is near: near zero with
   precipitation now or lately. Say "Risk of slippery road", never that it is slippery. Follow MET's terms
   for `User-Agent` and caching. The contact in the User-Agent is Rune's own email, agreed for this private
   launcher (2026-12-25). It goes in `local.properties` as `MET_CONTACT`, never in Git, and must be
   changed if the launcher is ever made public
-- [ ] Toll cost: count passes and show a sum per trip and month as "approx."; the hourly rule and
+- [ ] 4c Ferry card for Flakk-Rørvik (Fv 715), Rune's way to Trondheim:
+  - The next departures from the quay the car is heading for, and whether it is reached in time. Both quays
+    when the direction is not known
+  - Entur's journey planner: `POST https://api.entur.io/journey-planner/v3/graphql`, open data (NLOD), with an
+    `ET-Client-Name` header. Quays: Flakk ferjekai `NSR:StopPlace:58661`, Rørvik ferjekai (Indre Fosen)
+    `NSR:StopPlace:58664`, looked up in Entur's geocoder 2026-12-26. Buses use both stops too, so only
+    ferry departures count. Never look Rørvik up by name: there is another one in Namdalen
+  - To check in a real answer: whether it has live times and cancellations. If not, say "Timetable"
+  - "In time" is only about arriving before departure, with a margin. Never say there is room on the ferry:
+    the queue is not known
+  - Cancelled or late departures and messages stand out. Without a network, show the last saved timetable
+    and its age
+  - On the crossing: no road alerts, and the road is found again when driving ashore, also after the GPS
+    has been gone on the car deck. Not tested by anyone yet
+- [ ] 4d Toll cost: count passes and show a sum per trip and month as "approx."; the hourly rule and
   discounts only if the data exists
+- [ ] Later, if wanted: a mountain pass card with status, height, weather and a webcam picture when the route
+  crosses a pass. No webcam while the car moves. The ferry card took its place
 
 ### Phase 5: Driving mode and everyday features
 - [ ] Driving mode: a simpler view while moving, with different speeds for on and off so it does not
@@ -462,6 +487,9 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   the car (HARDWARE_TESTS.md, section 6).
 - [x] A tap on the map shows its round buttons instead of opening Google Maps; they hide after 8 s.
   Checked on the emulator.
+- [x] The speed and the speed warning dropped out when the GPS was less sure of the speed (found in two recorded
+  trips, 2026-12-26): such speeds are now smoothed (`SpeedReadings`). Unit tests and a replay of the trips;
+  not yet in the car (HARDWARE_TESTS.md, section 6).
 - The other findings of that drive are under Milestone 3 (place search, Google's voice and language) and
   Milestone 2 (the iPhone and the OBD2 scanner in Phones).
 

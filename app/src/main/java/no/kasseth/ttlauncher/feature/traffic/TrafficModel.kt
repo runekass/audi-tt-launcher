@@ -107,7 +107,7 @@ class TrafficModel(
     private fun tick() {
         val elapsed = SystemClock.elapsedRealtime()
         val position = (road.state.value as? RoadState.OnRoad)?.position
-        if ((position?.speedMps ?: road.location.value?.speed ?: 0f) >= DrivingMps) lastMoving = elapsed
+        if ((position?.speedMps ?: road.speedMps ?: 0f) >= DrivingMps) lastMoving = elapsed
         // In a tunnel the estimated position on the road, otherwise the newest fix.
         val here = position?.point
         val lat = here?.lat ?: road.location.value?.latitude
