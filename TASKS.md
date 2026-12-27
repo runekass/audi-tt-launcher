@@ -455,6 +455,23 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   - Before building: find in NVDB's documentation how to get only a 596 object's part inside a tile, or
     without geometry; report KB per tile for 596, 202, 204 and 208. If it cannot be cut, fetch each object
     once by id and share it between tiles
+  - Checked 2026-12-27 (Claude Code; NVDB's OpenAPI description at /api-docs/vegobjekter, and real
+    answers). Waiting for Rune before building:
+    - A 596 object cannot be cut to a tile: `kartutsnitt` compares the object's bounding box, and
+      `segmentering=true` cuts only by county, municipality, road reference, contract area, national road
+      route and road manager. But `inkludergeometri=ingen` with `inkluder=egenskaper,lokasjon` leaves the
+      geometry out and keeps where it lies (link sequence and positions), which can be matched against the
+      road network each tile already loads. Fetching by id (`ider=`) is then not needed
+    - Compressed KB per tile (12 real tiles each): 596 with geometry, as limits are fetched today, median
+      132, max 520 (Indre Fosen); 596 without geometry median 2.0, max 4.1. 202 median 1.6, max 3.9; 204
+      median 1.4, max 1.6; 208 median 1.4, max 1.7 (tiles across Norway with such a plate)
+    - Sideposisjon H/V is against the link sequence's own direction, not the metering: of 2,035 plates and
+      sign posts in Indre Fosen with their own position, 2,033 stand on the side it gives by the link,
+      including all 41 on links metered against the link direction
+    - Rule 3 on the 165 plates facing out: 137 clear-cut (one car road on the plate's side within 20 m:
+      66 municipal, 33 private, 31 county, 7 forest roads); nothing for 28: 13 with two roads, 11 with no car
+      road within 20 m, 4 with no side (M). With 30 m: 122 clear-cut, 31 with two or more. 106 of the 165
+      stand on a 596 stretch, 55 do not. Driveways are mostly not in NVDB's network, so they are not counted
   - Yellow diamond beside the speed limit while the car is surely on a 596 stretch; hidden while a 202 or
     204 is shown on the car's road, and in roundabouts. Never both
   - Plates facing along the road: on the car's road and way, with a junction of at least three car-road
