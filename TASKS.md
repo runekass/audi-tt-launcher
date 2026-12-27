@@ -507,6 +507,22 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
     on again within 5 s 14 and 18 times, every time from a second or two of an unsure match at a junction;
     now a diamond shown stays through an unsure position on the same priority road for up to 5 s, never
     comes on while unsure, and the trips give 3 and 4 periods, one gap under 5 s each, and none on under 5 s
+    Together 18 of the trips' 29 plates facing along were left out (11 kept); counted once each across both
+    trips, 10 of 17 different plates
+  - Review of #21 (2026-12-27): Rune approves the 5 s hold and counting the roads leaving a node; the diamond
+    stays off by default. The diamond now stands on the line under the sign, before the car's speed, so a
+    note can never be under it (it covered the first letter of "School zone may apply" on the emulator)
+  - Plates facing along that are left out, followed up to 300 m along their road and way to where the road
+    ends (the first junction where it does not go on). Indre Fosen has 31 such give-way plates (no stop),
+    17 kept and 14 left out; the trips' 10 left out are among the 14. Of the 14:
+    - 7 lead to a road end where a give-way plate is already placed for the same road and way (at 109-248
+      m), and all 7 have a distance plate (802) on their post: advance signs
+    - 1 leads to a road end without its own plate (at 226 m, past a private road at 98 m), with 802
+    - 6 lead to none: 3 go on past 300 m, 2 reach a node where their road splits, 1 is not on the network;
+      none of these has 802
+    Of the 17 kept, 5 also have 802: 3 are shown at their own place because a municipal or private road
+    joins 23-51 m on, while the road end 108-243 m on has its own plate (an early second alert); 2 reach a
+    split. A rule is proposed to Rune; not built
 - [ ] Google place search in Navigation, its own step and pull request (Rune approved Google Places;
   plan to be proposed): Places Autocomplete (New) near the car with a session token, checking first
   whether the Places SDK works with Navigation SDK 8.2.0 or the web service is better, and the APK size;

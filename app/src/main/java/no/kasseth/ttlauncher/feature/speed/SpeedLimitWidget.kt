@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -111,10 +112,9 @@ private fun SpeedLimitContent(state: SpeedSignState, priorityRoad: Boolean = fal
     }
     val note = if (sign == null) reason else variableNote
     Box(Modifier.fillMaxSize()) {
-        SignAndNotes(sign?.kmh, note, state.speed, state.over)
+        SignAndNotes(sign?.kmh, note, state.speed, state.over, priorityRoad)
         SignStatus(state.sync, reason, Modifier.align(Alignment.TopStart))
         if (onToggleSound != null) SoundButton(state.soundOn, onToggleSound, Modifier.align(Alignment.TopEnd))
-        if (priorityRoad) PriorityDiamond(Modifier.align(Alignment.BottomStart).padding(10.dp))
     }
 }
 
@@ -139,7 +139,8 @@ private fun PriorityDiamond(modifier: Modifier) {
     }
 }
 
-private val DiamondSize = 44.dp
+/** As tall as the speed line it stands on, so it takes room from the sign rather than covering the notes. */
+private val DiamondSize = 32.dp
 
 /** A bolt, always shown: green when the limit is known for this road, yellow while finding it, red without a signal. */
 @Composable
@@ -186,7 +187,7 @@ private fun SoundButton(on: Boolean, onClick: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun SignAndNotes(kmh: Int?, note: String?, speed: Int?, over: Boolean) {
+private fun SignAndNotes(kmh: Int?, note: String?, speed: Int?, over: Boolean, priorityRoad: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(10.dp)) {
         val showSource = maxHeight >= SourceHeight
         Column(
@@ -195,14 +196,20 @@ private fun SignAndNotes(kmh: Int?, note: String?, speed: Int?, over: Boolean) {
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
             SpeedSign(kmh, over = over, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
-            if (speed != null) {
-                Text(
-                    stringResource(R.string.speed_current, speed),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = if (over) FontWeight.Bold else null,
-                    color = if (over) SignRed else CarSpeedWhite,
-                    maxLines = 1,
-                )
+            // The diamond on the line under the sign, before the car's speed: in the layout, never over a note.
+            if (speed != null || priorityRoad) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (priorityRoad) PriorityDiamond(Modifier)
+                    if (speed != null) {
+                        Text(
+                            stringResource(R.string.speed_current, speed),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = if (over) FontWeight.Bold else null,
+                            color = if (over) SignRed else CarSpeedWhite,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
             if (note != null) {
                 Text(
@@ -285,6 +292,19 @@ private fun SpeedLimitOverPreview() {
     LauncherTheme {
         SpeedLimitContent(
             SpeedSignState(SignState(80, live = true), SyncStatus.LIVE, speed = 91, over = true, soundOn = false),
+            onToggleSound = {},
+        )
+    }
+}
+
+/** The fullest sign: three digits, over the limit, a note and the diamond, none over another. */
+@Preview(widthDp = 238, heightDp = 212, showBackground = true, backgroundColor = 0xFF101114)
+@Composable
+private fun SpeedLimitPriorityFullPreview() {
+    LauncherTheme {
+        SpeedLimitContent(
+            SpeedSignState(SignState(110, live = true), SyncStatus.LIVE, variable = VariableNote(VariableKind.SCHOOL, null), speed = 121, over = true),
+            priorityRoad = true,
             onToggleSound = {},
         )
     }

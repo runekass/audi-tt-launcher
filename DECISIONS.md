@@ -1144,9 +1144,14 @@ Road messages on the route:
   proof: Rune checks three places (HARDWARE_TESTS 19). An end plate facing out is left out.
 - **Shown** through the alert centre, never spoken: give way an icon from 150 m (or 6 s), stop with a
   chime, end of priority road from 50 m until passed. Each has its setting in Settings > Alerts.
-- **The diamond** sits at the speed sign's lower left while the car is surely on a 596 stretch, not in a
+- **The diamond** sits on the line under the speed sign, before the car's speed (32 dp), while the car is surely on a 596 stretch, not in a
   roundabout, and no give way or stop is shown on its road. A diamond already shown stays through an
   unsure match on a priority road for up to 5 s: without that it went off and on 32 times in Rune's two
   trips, each from a second or two of an unsure match at a junction. It never comes on while unsure.
 - **The diamond is off by default.** 29 of Indre Fosen's 173 sign 206 plates do not stand on a 596
   stretch, so the data miss some priority roads; Rune decides whether to turn it on after seeing it.
+- **Review of #21 (2026-12-27):** Rune approved the 5 s hold and counting the roads that leave a node. The
+  diamond moved from the sign's lower left corner into the column under the sign: in the corner it covered
+  the start of a note such as "School zone may apply". There it takes its room from the sign, which
+  shrinks a little, and no note, speed or limit can lie under it (checked at 1024x600 with 110, a note and
+  over the limit).
