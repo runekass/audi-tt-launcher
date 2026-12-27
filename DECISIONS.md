@@ -1035,3 +1035,36 @@ Road messages on the route:
   the car's road while a route runs.
 - **One alert per situation:** the route and the road give the same key, so switching between them, or the
   same record from two boxes, is one alert.
+
+## 2026-12-27: ferry messages (Phase 4a-2, second part)
+
+- **What DATEX 3.1 gives** (its Situation schema, `TransitInformation`): the kind of service and one value of
+  `transitServiceInformation`. There is no field for how long a delay is, and the only time is the
+  timetabled departure. So the launcher says "delayed", never by how much. Only `transitServiceType` ferry
+  counts; buses, rail and the rest are left out.
+- **Meaning:** suspended, withdrawn or not operating (also with a substitute) is "Ferry cancelled".
+  "cancellations" is "Some departures cancelled": DATEX defines it as "services are cancelled", not "the
+  specified service" as for withdrawn, so it may be single departures (review of #16). Every kind of delay is
+  "Ferry delayed". The rest each have their own text: "Ferry fully booked", "Ferry timetable changed", "Ferry
+  capacity changed" (DATEX says changed, not less) and "Ferry limits for long vehicles". "Other", on
+  schedule, shuttles, an ice road and "information not available" give nothing: "other" was seen to be a
+  lift out of order.
+- **Levels:** "Ferry cancelled" (`FERRY_CANCELLED`) is critical like a closed road: spoken at the early
+  notice when the copy is fresh, a chime close, and on the route at any distance ahead. "Some departures
+  cancelled" and "Ferry delayed" chime within 20 km; fully booked, timetable, capacity and long vehicles are
+  an icon (`FERRY`). Norwegian speech says "Ferge": "Ferge innstilt", "Fergemelding". The crossing's name from the place text, such as
+  "Vangsnes-Hella", is shown but never spoken. On the route a message must hold on arrival, as others.
+- **Place:** every ferry message seen is a point in the middle of the ferry's NVDB link sequence, both ways,
+  and stands for the whole crossing. Once the sequence's shape is known (`bilferje` segments, asked by its id
+  only, as in part one) the place is widened to the run of ferry segments, quay to quay, so the distance is
+  to the quay. Before that the message is held back, never given at its middle.
+- **Car's road:** the ferry is part of the road in NVDB (Fv 715 S3 is the Flakk-Rørvik crossing), so the car's
+  road finds it on the tiles or by road reference. At Flakk the tile walk stops at the quay (a short stub and
+  the ferry go on), and the road reference reaches it.
+- **Route:** Google's line over the water need not follow NVDB's, so only the quays are matched: the route
+  passes within 30 m of one quay and later of the other, the way the message holds, at most twice the
+  straight line plus 500 m between them. One quay only (the destination at the quay, or round the fjord by
+  road) is unsure and gives no route alert. A ferry's display point is checked within 40 km of the route,
+  as closures are. On the emulator Google's line passed 3 m and 0 m from Vangsnes-Hella's quays.
+- **Left out:** a line with several stops (Bodø-Moskenes) has its message on one leg's sequence only; a
+  route over another leg gets nothing.

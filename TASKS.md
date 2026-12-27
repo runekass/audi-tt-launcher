@@ -438,8 +438,8 @@ In this order, each planned and approved on its own (Rune, 2026-12-26).
     close alert per message, spoken only for fresh accidents and closures; an accident without a place only
     on the car's road number; temporary speed limits on the sign; the age in Settings > Alerts. Unit tests
     and a fetch on the emulator; no alert seen on real messages yet, not yet in the car (HARDWARE_TESTS 14)
-  - [ ] 4a-2 Messages on the chosen route, and ferry messages. Plan approved by Rune 2026-12-27 with changes;
-    two pull requests
+  - [x] 4a-2 Messages on the chosen route, and ferry messages (built 2026-12-27, not yet in the car). Plan
+    approved by Rune 2026-12-27 with changes; two pull requests
     - [x] Route changes and road messages on the route (built 2026-12-27, first pull request): "New route,
       arrival 17:12" with a chime through the alert centre, not for the first route, after leaving the route
       or within a minute, with a reason only when a closure or accident on the old route explains it.
@@ -450,8 +450,12 @@ In this order, each planned and approved on its own (Rune, 2026-12-26).
       (HARDWARE_TESTS 16). "Find another route" left out (Rune)
       - [x] Fix from the review (built 2026-12-27): route boxes are kept while they cover the route ahead,
         so they are not fetched again each time the car's box moves (simulated 400 km: 39 fetches, was 304)
-    - [ ] Ferry messages (second pull request): cancelled or changed ferries on the route or the car's
-      road. Check the DATEX 3.1 values of `transitServiceInformation` for a delay first
+    - [x] Ferry messages (built 2026-12-27, second pull request): cancelled, delayed or changed ferries on
+      the route or the car's road, placed on the whole crossing from quay to quay; on the route matched by
+      its quays. Cancelled is spoken (at any distance on the route), delayed chimes, a changed timetable is
+      an icon; "other" gives nothing. Unit tests and a route over Vangsnes-Hella on the emulator (quays 3 m
+      and 0 m from Google's line; notice at 1.3 km, close alert to the quay); not yet in the car
+      (HARDWARE_TESTS 17)
   - [ ] Google's closure prompt: show the Navigation SDK's own prompt about a suspected closure and let taps
     through to the map only while it is visible (Prompt Visibility API). It must never have to be answered.
     Planned on its own (Rune, 2026-12-27). Today the prompts are off and the map takes no taps

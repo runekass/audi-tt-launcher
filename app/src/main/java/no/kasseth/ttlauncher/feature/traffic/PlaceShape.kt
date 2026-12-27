@@ -17,8 +17,13 @@ import no.kasseth.ttlauncher.feature.speed.NvdbBase
  * never the route or the car's position.
  */
 
-/** One segment of a road link sequence: relative positions [from] to [to], its [points] in the sequence's direction. */
-data class ShapePart(val from: Double, val to: Double, val points: List<GeoPoint>)
+/**
+ * One segment of a road link sequence: relative positions [from] to [to], its [points] in the sequence's
+ * direction. [ferry] for a ferry link (`typeVeg_sosi` "bilferje" or "passasjerferje"), known only from NVDB.
+ */
+data class ShapePart(val from: Double, val to: Double, val points: List<GeoPoint>, val ferry: Boolean = false)
+
+private val FerryTypes = setOf("bilferje", "passasjerferje")
 
 /** Where to ask NVDB for a sequence's segments with their shape. */
 fun shapeUrl(sequence: Long): String = "$NvdbBase/vegnett/api/v4/veglenkesekvenser/segmentert/$sequence?srid=4326"
@@ -41,7 +46,8 @@ fun parseShape(text: String, sequence: Long): List<ShapePart>? = try {
         val to = (o["sluttposisjon"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
         val wkt = ((o["geometri"] as? JsonObject)?.get("wkt") as? JsonPrimitive)?.content ?: return@mapNotNull null
         val points = parseLineString(wkt) ?: return@mapNotNull null
-        if (points.size < 2 || to <= from) null else ShapePart(from, to, points)
+        val ferry = (o["typeVeg_sosi"] as? JsonPrimitive)?.content in FerryTypes
+        if (points.size < 2 || to <= from) null else ShapePart(from, to, points, ferry)
     }?.sortedBy { it.from }
 } catch (_: Exception) {
     null

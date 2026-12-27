@@ -20,6 +20,9 @@ enum class MessageKind {
     /** The road is closed: closed, closed for the winter, or closed at night within its hours. */
     CLOSED,
 
+    /** A ferry that is cancelled, suspended, withdrawn or not running. */
+    FERRY_STOPPED,
+
     LANDSLIDE,
     FLOOD,
     CONVOY,
@@ -38,13 +41,34 @@ enum class MessageKind {
     /** An object on the road, or damage to it. */
     OBSTRUCTION,
 
+    /** A ferry with some departures cancelled (DATEX "cancellations"): it may still run. */
+    FERRY_SOME_CANCELLED,
+
+    /** A ferry with delays, whatever their cause. */
+    FERRY_DELAYED,
+
+    /** A ferry departure that is fully booked. */
+    FERRY_FULLY_BOOKED,
+
+    /** A ferry with a temporarily changed timetable. */
+    FERRY_TIMETABLE,
+
+    /** A ferry whose load capacity is changed. */
+    FERRY_CAPACITY,
+
+    /** A ferry with restrictions for long vehicles. */
+    FERRY_LONG_VEHICLES,
+
     /** A temporary speed limit: never alerted on its own, it changes the speed sign. */
     SPEED_LIMIT,
 
     /** A diversion: never alerted on its own. */
     DIVERSION,
 
-    /** A ferry: alerted from 4a-2. */
+    /**
+     * A ferry message that says nothing to alert: "other" (such as a lift out of order), on schedule, a
+     * shuttle, an ice road, or no information. Never alerted.
+     */
     FERRY,
 
     OTHER,
@@ -98,6 +122,15 @@ data class RoadMessage(
     /** A record is one of a situation's; record ids repeat across situations, so both make the key. */
     val key: String get() = "$situationId/$recordId"
 }
+
+/** A ferry message that is alerted: its place is the whole crossing, from quay to quay. */
+val MessageKind.isFerry: Boolean
+    get() = this in AlertedFerryKinds
+
+private val AlertedFerryKinds = setOf(
+    MessageKind.FERRY_STOPPED, MessageKind.FERRY_SOME_CANCELLED, MessageKind.FERRY_DELAYED, MessageKind.FERRY_FULLY_BOOKED,
+    MessageKind.FERRY_TIMETABLE, MessageKind.FERRY_CAPACITY, MessageKind.FERRY_LONG_VEHICLES,
+)
 
 /** DATEX's road number, such as "F715", "E6", "R13" or "K8270", in NVDB's form "FV715"; null for others. */
 fun nvdbRoadName(datex: String): String? {

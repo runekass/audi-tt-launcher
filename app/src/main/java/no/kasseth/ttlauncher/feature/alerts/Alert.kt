@@ -28,6 +28,8 @@ enum class AlertType(
 ) {
     ACCIDENT(AlertPriority.CRITICAL, AlertLevel.SPEECH, R.string.alert_accident, R.drawable.ic_warning),
     ROAD_CLOSED(AlertPriority.CRITICAL, AlertLevel.SPEECH, R.string.alert_road_closed, R.drawable.ic_block),
+    /** A ferry on the way is cancelled, suspended or not running: the way is closed, as for ROAD_CLOSED. */
+    FERRY_CANCELLED(AlertPriority.CRITICAL, AlertLevel.SPEECH, R.string.alert_ferry_cancelled, R.drawable.ic_ferry),
     LEVEL_CROSSING(AlertPriority.CRITICAL, AlertLevel.SPEECH, R.string.alert_level_crossing, R.drawable.ic_warning),
     SPEED_CAMERA(AlertPriority.HIGH, AlertLevel.CHIME, R.string.alert_speed_camera, R.drawable.ic_camera),
     AVERAGE_SPEED(AlertPriority.HIGH, AlertLevel.CHIME, R.string.alert_average_speed, R.drawable.ic_timer),
@@ -41,6 +43,8 @@ enum class AlertType(
     ROAD_WORKS(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_road_works, R.drawable.ic_build),
     /** Google changed the route while guiding: a chime and "New route, arrival 17:12", never spoken. */
     ROUTE_CHANGED(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_route_changed, R.drawable.ic_navigation),
+    /** A ferry on the way is delayed (a chime) or has a changed timetable (an icon). */
+    FERRY(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_ferry, R.drawable.ic_ferry),
     /** An icon, chiming only where the road alerts ask for it: at 60 km/h and up, or over the limit. */
     PEDESTRIAN_CROSSING(AlertPriority.LOW, AlertLevel.CHIME, R.string.alert_pedestrian_crossing, R.drawable.ic_warning),
     TOLL(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_toll, R.drawable.ic_toll),
