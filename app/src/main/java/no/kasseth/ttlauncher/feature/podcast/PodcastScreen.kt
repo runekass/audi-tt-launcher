@@ -62,7 +62,30 @@ import no.kasseth.ttlauncher.core.model.EpisodeProgress
 import no.kasseth.ttlauncher.core.model.PodcastEpisode
 import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.formatDuration
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import no.kasseth.ttlauncher.feature.radio.BarTop
+import no.kasseth.ttlauncher.feature.radio.CardBottom
+import no.kasseth.ttlauncher.feature.radio.CardLeft
+import no.kasseth.ttlauncher.feature.radio.CardLine
+import no.kasseth.ttlauncher.feature.radio.CardName
+import no.kasseth.ttlauncher.feature.radio.CardRight
+import no.kasseth.ttlauncher.feature.radio.CardTop
+import no.kasseth.ttlauncher.feature.radio.FrameWidth
+import no.kasseth.ttlauncher.feature.radio.LargeBottom
+import no.kasseth.ttlauncher.feature.radio.LargeLeft
+import no.kasseth.ttlauncher.feature.radio.LargeRadius
+import no.kasseth.ttlauncher.feature.radio.LargeRight
+import no.kasseth.ttlauncher.feature.radio.LargeTop
+import no.kasseth.ttlauncher.feature.radio.MediaCard
+import no.kasseth.ttlauncher.feature.radio.MirrorOf
+import no.kasseth.ttlauncher.feature.radio.PagedBar
 import no.kasseth.ttlauncher.feature.radio.RadioStatus
+import no.kasseth.ttlauncher.feature.radio.RoundButton
+import no.kasseth.ttlauncher.feature.radio.largeTileLight
+import no.kasseth.ttlauncher.feature.radio.mediaColors
 import no.kasseth.ttlauncher.feature.radio.statusText
 import no.kasseth.ttlauncher.ui.theme.Bar
 import no.kasseth.ttlauncher.ui.theme.ListRow
@@ -103,122 +126,102 @@ private const val NamedColumns = 2
 private const val CategoryColumns = 3
 
 /**
- * The episode playing, or loaded, on the left with its picture and how far it has got; the chosen show's
- * newest episodes on the right; the shows in a bar below, like the radio's favourites.
+ * The podcast in the media screen's layout, in the screen's own coordinates like the radio's: the
+ * episode's picture where the large station stands, with its mirror; the card joined to it with the show,
+ * the episode, ⏪15 ▶/❚❚ 30⏩ and how far it has got; and the chosen show's episodes on the right, with the
+ * months or seasons above them.
  */
 @Composable
-fun PodcastPane(podcast: PodcastHandle, onOpenSeasons: () -> Unit, modifier: Modifier = Modifier) {
+fun PodcastStage(podcast: PodcastHandle, onOpenSeasons: () -> Unit, modifier: Modifier = Modifier) {
     val state = podcast.state
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Playing(state, Modifier.weight(0.4f).fillMaxHeight())
-            Column(Modifier.weight(0.6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.show != null) SeasonButton(state.season, onOpenSeasons)
-                Episodes(podcast, Modifier.weight(1f).fillMaxWidth())
-            }
+    val colors = mediaColors()
+    BoxWithConstraints(modifier) {
+        val sx = maxWidth.value / FrameWidth
+        val side = LargeRight - LargeLeft
+        MirrorOf(LargeLeft * sx, LargeBottom, side) { Picture(state.playing?.imageUrl, Modifier.fillMaxSize()) }
+        val shape = RoundedCornerShape(LargeRadius.dp)
+        Picture(
+            state.playing?.imageUrl,
+            Modifier.offset((LargeLeft * sx).dp, LargeTop.dp).size(side.dp).largeTileLight(colors).clip(shape),
+        )
+        MediaCard(Modifier.offset((CardLeft * sx).dp, CardTop.dp).size(((CardRight - CardLeft) * sx).dp, (CardBottom - CardTop).dp)) {
+            PodcastCard(podcast)
         }
-        Shows(podcast)
+        val listLeft = (CardRight + 20f) * sx
+        Column(
+            Modifier.offset(listLeft.dp, EpisodesTop.dp).width((maxWidth.value - listLeft - 16f).dp)
+                .height((BarTop - 16f - EpisodesTop).dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (state.show != null) SeasonButton(state.season, onOpenSeasons)
+            Episodes(podcast, Modifier.weight(1f).fillMaxWidth())
+        }
     }
 }
 
-/** Back 15 seconds, Play or Pause, Forward 30 seconds; for the radio screen's tool bar. */
+/** The episodes start under the tabs. */
+private const val EpisodesTop = 108f
+
+/** The theme's tile with a podcast sign, until the episode's picture is there to cover it. */
 @Composable
-fun PodcastTools(podcast: PodcastHandle) {
-    val loaded = podcast.state.playing != null
-    val playing = podcast.state.status != RadioStatus.STOPPED
-    BarIconButton(
-        R.drawable.ic_skip_back,
-        stringResource(R.string.podcast_skip_back),
-        podcast.onSkipBack,
-        enabled = loaded,
-        width = ToolWidth,
-    )
-    BarDivider()
-    BarIconButton(
-        if (playing) R.drawable.ic_pause else R.drawable.ic_radio_play,
-        stringResource(if (playing) R.string.podcast_pause else R.string.radio_play),
-        podcast.onPlayOrPause,
-        enabled = loaded,
-        width = ToolWidth,
-    )
-    BarDivider()
-    BarIconButton(
-        R.drawable.ic_skip_forward,
-        stringResource(R.string.podcast_skip_forward),
-        podcast.onSkipForward,
-        enabled = loaded,
-        width = ToolWidth,
-    )
+private fun Picture(imageUrl: String?, modifier: Modifier) {
+    val skin = LocalSkin.current
+    Box(modifier.clip(skin.shape).background(skin.tile, skin.shape), contentAlignment = Alignment.Center) {
+        Icon(
+            painterResource(R.drawable.ic_podcast),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(0.4f),
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+        )
+        AsyncImage(model = imageUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
 }
 
+/** What is in the card: the show (or how the player is doing), the episode, the buttons and the progress. */
 @Composable
-private fun Playing(state: PodcastUiState, modifier: Modifier) {
+private fun PodcastCard(podcast: PodcastHandle) {
+    val state = podcast.state
     val episode = state.playing
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val skin = LocalSkin.current
-        // The theme's tile with a podcast sign, until an episode's picture is there to cover it.
-        Box(
-            Modifier.weight(1f, fill = false).aspectRatio(1f).clip(skin.shape)
-                .background(skin.tile, skin.shape)
-                .border(skin.barBorder, skin.shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_podcast),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(0.4f),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-            )
-            AsyncImage(
-                model = episode?.imageUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        }
-        if (episode == null) {
-            Text(
-                stringResource(R.string.podcast_choose),
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = LocalSkin.current.font,
-            )
-            Text(
-                stringResource(R.string.podcast_source),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            return@Column
-        }
-        statusText(state.status)?.let {
-            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-        }
-        Text(
-            episode.showTitle,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    if (episode == null) {
+        CardName(stringResource(R.string.podcast_choose))
+        CardLine(stringResource(R.string.podcast_source), MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+        return
+    }
+    val status = statusText(state.status)
+    CardLine(
+        status ?: episode.showTitle,
+        if (status != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    CardName(episode.title)
+    val playing = state.status != RadioStatus.STOPPED
+    Row(Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        RoundButton(R.drawable.ic_skip_back, stringResource(R.string.podcast_skip_back), ControlSize, onClick = podcast.onSkipBack)
+        RoundButton(
+            if (playing) R.drawable.ic_pause else R.drawable.ic_radio_play,
+            stringResource(if (playing) R.string.podcast_pause else R.string.radio_play),
+            ControlSize,
+            onClick = podcast.onPlayOrPause,
         )
-        Text(
-            episode.title,
-            style = MaterialTheme.typography.titleLarge,
-            fontFamily = LocalSkin.current.font,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (state.durationMs > 0) {
+        RoundButton(R.drawable.ic_skip_forward, stringResource(R.string.podcast_skip_forward), ControlSize, onClick = podcast.onSkipForward)
+    }
+    if (state.durationMs > 0) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LinearProgressIndicator(
                 progress = { (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
+                modifier = Modifier.weight(1f).height(6.dp),
             )
             Text(
                 stringResource(R.string.podcast_position, formatDuration(state.positionMs), formatDuration(state.durationMs)),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
     }
 }
+
+/** The buttons used while driving are at least this large. */
+private val ControlSize = 64.dp
 
 @Composable
 private fun Episodes(podcast: PodcastHandle, modifier: Modifier) {
@@ -552,41 +555,18 @@ private fun EpisodeRow(
     }
 }
 
-/** The shows in one bar. The one whose episodes are listed is in the accent colour. */
+/** The shows in the paged bar at the bottom, like the radio's favourites. The one whose episodes are listed is in the accent. */
 @Composable
-private fun Shows(podcast: PodcastHandle) {
+fun ShowsBar(podcast: PodcastHandle) {
     val state = podcast.state
-    Bar(Modifier.fillMaxWidth()) {
-        val list = rememberLazyListState()
-        val shown = state.shows.indexOfFirst { it.id == state.show?.id }
-        LaunchedEffect(shown) { if (shown >= 0) list.animateScrollToItem(shown) }
-        LazyRow(Modifier.weight(1f).fillMaxHeight(), state = list, verticalAlignment = Alignment.CenterVertically) {
-            itemsIndexed(state.shows, key = { _, it -> it.id }) { i, show ->
-                val chosen = show.id == state.show?.id
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (i > 0) BarDivider()
-                    BarSegment(
-                        onClick = { podcast.onChoose(show) },
-                        modifier = Modifier.widthIn(max = ShowWidth).semantics(mergeDescendants = true) {
-                            contentDescription = show.title
-                            selected = chosen
-                        },
-                    ) {
-                        Text(
-                            show.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = if (chosen) FontWeight.SemiBold else null,
-                            color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    // The last show is closed off too, so it does not run into the empty bar.
-                    if (i == state.shows.lastIndex) BarDivider()
-                }
-            }
-        }
-    }
+    val titles = state.shows.map { it.title }
+    PagedBar(
+        names = titles,
+        chosen = state.shows.indexOfFirst { it.id == state.show?.id }.takeIf { it >= 0 },
+        onClick = { podcast.onChoose(state.shows[it]) },
+        descriptions = titles,
+        empty = stringResource(R.string.podcast_choose),
+    )
 }
 
 /** What Podcast settings shows. Names are saved while the screen is open. */

@@ -141,6 +141,21 @@ One pull request per step, each planned and approved on its own.
 - [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next
 - [x] MBUX-style bars, Home tab, long press to add or remove a favourite, Settings to remove favourites
 - [x] Reorder favourites in Settings with up and down buttons; swipe the carousel (2026-12-22)
+- [x] Media screen layout after Rune's target picture (built 2026-12-27, not yet in the car): every station
+  on one curved wall of trapezoid tiles across the whole width, with even gaps, a faded mirror and dark
+  edges, and stations repeating round the ring; the current one in a large lit tile left of the middle with
+  the card joined to it (status, name, programme, song, artist; no buttons); a tap on the large tile starts
+  or stops the radio (a small sign shows which), a long press adds or removes the favourite; logos on their
+  own plates; a nearly black background with one soft glow in the theme's colour; tabs, Settings (and
+  Search for podcasts) at the top, no Home button; favourites in a thinly outlined 64 dp bar, five a page,
+  with ‹ ›; the Play/Settings bar removed for the dock. Podcasts in the same frame: the picture, the card
+  with ⏪15 ▶/❚❚ 30⏩ at 64 dp and the progress, the episodes on the right, shows in the bar. The wall's
+  geometry in plain Kotlin with tests. The flat dock and the media screen lit after Rune's second target:
+  Lucide outline icons, the dock's light centred on the chosen button, the large tile's light, the tab
+  line's glow, and see-through logos cropped to 78 % of their plate. Approved by Rune after five fixes
+  (2026-12-27): logos drawn once on their plates and smoothly scaled, so they are no longer jagged; a weaker
+  close glow round the large tile; the Media icon's glow follows its lines; the dock's top line falls off
+  along a bell curve; the mirror under the large tile at a third (HARDWARE_TESTS 18)
 - [x] Star on the radio widget: filled steps through favourites only, outlined through every station; saved
   per profile; steering wheel follows. Checked on the emulator with the widget and media keys (2026-12-22)
 - [ ] Migration test for database version 8 written but not run (instrumented tests erase the emulator's data)

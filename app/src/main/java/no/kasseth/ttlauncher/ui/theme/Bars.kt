@@ -259,7 +259,13 @@ private fun BarLabel(label: String, style: TextStyle, modifier: Modifier) {
  * it is a tab: when not [selected], it is dimmed without the line, and a press chooses it.
  */
 @Composable
-fun TabTitle(title: String, modifier: Modifier = Modifier, selected: Boolean = true, onClick: (() -> Unit)? = null) {
+fun TabTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    lineWidth: Dp = 48.dp,
+) {
     val tab = if (onClick != null) {
         Modifier.clip(LocalSkin.current.shape)
             .clickable(role = Role.Tab, onClick = onClick)
@@ -281,7 +287,7 @@ fun TabTitle(title: String, modifier: Modifier = Modifier, selected: Boolean = t
             maxLines = 1,
         )
         Box(
-            Modifier.width(48.dp).height(3.dp)
+            Modifier.width(lineWidth).height(3.dp)
                 .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
         )
     }

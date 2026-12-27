@@ -1068,3 +1068,58 @@ Road messages on the route:
   as closures are. On the emulator Google's line passed 3 m and 0 m from Vangsnes-Hella's quays.
 - **Left out:** a line with several stops (Bodø-Moskenes) has its message on one leg's sequence only; a
   route over another leg gets nothing.
+
+## 2026-12-27: the media screen's layout
+
+- **Why:** Rune's picture of how the media screen should look, then his target picture drawn with our own
+  logos (media-screen-target.png, 2 px to 1 dp), whose numbers this follows.
+- **One curved wall** (`CarouselCurve.kt`, plain Kotlin and tested): the slots' edges at rest and the wall's
+  height at each x are Rune's numbers, linear between them, about the middle line at y 269. Each tile's left
+  and right edges take the wall's height there, so the tops and bottoms are one unbroken line, and gaps stay
+  5-6 dp while the row slides, as the edges move between neighbouring slots. A tile is bent onto its
+  trapezoid with a four-corner matrix (`Matrix.setPolyToPoly`), since rotationY cannot make the edges meet
+  the wall. Only drawing changes while the row slides, nothing is laid out again. Every slot is filled,
+  repeating the stations round the ring.
+- **The mirror** is the whole wall, mirrored 3 dp under its lower edge, 40 % strong and gone after 95 dp;
+  the fade is drawn in narrow strips so it follows the curve, in one layer. The wall fades to the
+  background over the last 72-80 dp at both screen edges.
+- **The large tile:** a short tap starts or stops the radio, and a small sign on the tile shows which. A long
+  press adds or removes the favourite, so a tap can no longer add one by mistake (Rune). The card is joined
+  to it, with text only: there is no stop button, so it has room for one more line.
+- **Logos** fill their tiles, on Rune's plates for those with a see-through background (P1, P2, Nyheter,
+  Klassisk, Jazz, P4, Radio Rock); the others on the card's dark glass.
+- **Colours:** the target's ice blue (nearly black #03060F, glow #113A54, the card's glass) is turned to the
+  chosen colour with the themes' own tint, so every theme has the same shape in its own colour.
+- **No Home button and no edge arrows** on the media screen for now (Rune): the dock goes home. Settings is
+  at the top right; Search sits beside it for podcasts. Both are 64 dp.
+- **Favourites** in a thinly outlined 64 dp bar, five a page with ‹ ›, opening on the page of the station
+  playing (paging in `BarPages.kt`, tested). The Play/Settings bar under it was removed so the dock fits.
+- **Podcasts** use the same background, card and bar: the episode's picture where the large station
+  stands, with ⏪15 ▶/❚❚ 30⏩ at 64 dp and the progress in the card, the episodes on the right.
+- **Icons and light (Rune's second target, 2026-12-27):** the flat dock (Elegance) has thin outline icons
+  copied from Lucide as vector drawables (ISC licence; the notice is in `licenses/lucide-LICENSE.txt` and
+  each file), 32 dp with a 2 dp line, and the outline gear at the media screen's top right. Its band, top
+  line, chosen button and dividers follow Rune's ice blue numbers, turned to the chosen colour with the
+  themes' tint; the light is centred on the chosen button, or the middle when none is. Neutral and Sport
+  keep their framed docks. The large tile's edge is 1.5 dp with light inside and out, made of gradients
+  (`edgeGlow`: linear on the sides, radial in the corners), not blur or rings. The tab line is 2 dp,
+  brightest in the middle, with a soft glow. See-through logos are cropped to what is drawn (plain-Kotlin
+  `drawnBounds`, tested) and fill 78 % of their plate; logos with their own background still fill the tile.
+- **Rune's five fixes before approval (2026-12-27):**
+  - *Jagged logos.* NRJ's 256 px file was drawn down to 164 px in one go without mipmaps, and on the wall
+    the bent rounded clip had hard edges. Each logo is now drawn once on its plate into a picture
+    (`TilePicture.kt`): scaled down by halves with smoothing (`halvingSteps`, tested), corners cut with a
+    smooth path, 2 px of empty border so the bent edges stay soft, and mipmaps for the small tiles. The
+    wall, its mirror and the large tile draw these pictures; sliding only draws, as before.
+  - *The large tile's close glow* is 0.15 along the top and sides and 0.35 along the bottom (one layer,
+    faded by a mask), down from 0.45. The wide glow, the edge and the inside light are unchanged.
+  - *The Media icon's glow* is a blurred copy of the icon, made once (`blurAlpha`, tested), instead of a
+    round disc.
+  - *The dock's top line* and the light round it fall off along a bell curve 168 dp wide (`dockLight`,
+    tested), fitted to Rune's original: #345C74 at x 300 and #2A455C at x 800 with the light on Media.
+  - *The mirror under the large tile* is a third as strong (`mirrorShare`, tested), going over to full
+    strength one step away while the row slides; the podcast picture's mirror too. The rest is unchanged.
+- **Review of #19 (2026-12-27):** the tiles take the bundled logo first and the broadcaster's site only for a
+  station without one (`tileLogoSources`, tested). They are made one after another, so on a poor signal each
+  wait for the site would have left the wall blank. The home widget still tries the site first. And the
+  station nearest the large tile is read once a step, not every frame, so a slide only draws.

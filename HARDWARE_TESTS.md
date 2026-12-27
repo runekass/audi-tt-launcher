@@ -375,3 +375,20 @@ crossing first (Flakk-Rørvik is Fv 715).
 | A ferry message on a crossing the route does not take: nothing | |
 | A ferry message marked "Annet" (other): nothing | |
 | On board: no new alert for the same ferry | |
+
+## 18. The media screen's layout
+
+| Check | Result |
+|---|---|
+| A short tap on the large station starts the radio, another stops it; the small sign shows play or stop | |
+| A long press on the large station adds it to the favourites, another removes it; a tap never does | |
+| A tap on another station plays it, and the row slides to it; a swipe moves through the stations | |
+| The wall slides smoothly on the XTRONS, with its mirror, in every theme, and the tiles stay on one curve | |
+| The logos are smooth on the XTRONS, also small at the wall's ends; no jagged letters or tile edges | |
+| The card's text is readable at a glance in sunlight: name, programme and song | |
+| Favourites: five a page, ‹ › turn the page, and the page with the station playing is shown | |
+| Podcasts: ⏪15 ▶/❚❚ 30⏩ in the card are easy to hit while parked; the progress moves | |
+| Settings top right, and Search for podcasts, open and Back returns | |
+| Steering wheel Next and Previous still change station, and the carousel follows | |
+| The dock's thin icons and names are easy to read in sunlight, and the chosen one stands out | |
+| With a route running, the dock's light sits on Navigation, and its close icon is clear | |
