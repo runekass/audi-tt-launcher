@@ -428,6 +428,42 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
 - [x] The limits are loaded along the estimated position in long tunnels, and further ahead. Unit tests only
 - [ ] In the car: HARDWARE_TESTS section 13
 
+### Next, in this order (Rune, 2026-12-27)
+- [x] Media screen layout (built 2026-12-27, pull request #19, not yet in the car: HARDWARE_TESTS 18)
+- [ ] Priority road and duty to give way, from NVDB. Plan approved by Rune 2026-12-27 with changes:
+  - Checked in real answers (Indre Fosen): type 596 Forkjørsveg is a line on the links; type 96 Skiltplate,
+    property 5530: 202 give way 7642, 204 stop 7643 (from the data catalogue), 206 priority road 7644,
+    208 end 7645. Facing is property 1894 "Ansiktsside, rettet mot". Of 196 give-way plates, 165 are
+    registered on the priority road facing out ("Parallelt fra veg") 0-15 m from the junction; 31 lie on
+    the road that gives way, facing along it. No 204 or 208 in Indre Fosen (279 and 1,335 in Norway).
+    NVDB's firewall rejects "OR" in a filter: one request per sign number
+  - Before building: find in NVDB's documentation how to get only a 596 object's part inside a tile, or
+    without geometry; report KB per tile for 596, 202, 204 and 208. If it cannot be cut, fetch each object
+    once by id and share it between tiles
+  - Yellow diamond beside the speed limit while the car is surely on a 596 stretch; hidden while a 202 or
+    204 is shown on the car's road, and in roundabouts. Never both
+  - Plates facing along the road: on the car's road and way, with a junction of at least three car-road
+    arms (arms, not ports) within 60 m past it, passing over other nodes
+  - Rule 3, plates facing out: given to the side road only when every car road within 20 m on the plate's
+    side, private roads and driveways too, is exactly one; check with real plates whether sideposisjon
+    H/V is against the metering or the link's own direction. Run on all 165 plates in Indre Fosen: how many
+    are clear-cut, and how many give nothing, by reason; compare a few with road photos or Rune's knowledge
+  - Shown through the alert centre with a setting to turn it off, never spoken: 202 an icon with its
+    distance from about 150 m, 204 with a chime, gone when passed; 208 for a few seconds, only where the
+    plate is registered. Nothing on the way out of a junction, on a crossing road, on a cycle path or on
+    the priority road; once per roundabout. No data or an unsure road or way: nothing. Never "give way to
+    the right" or "you have priority"
+  - Same tiles, cache and matching as the other road objects. Check on Fv 720 in Indre Fosen; replay the
+    two trips in `trips/` and report how often each sign would have shown, counts only, never positions.
+    Rune compares with the real signs (HARDWARE_TESTS)
+- [ ] Google place search in Navigation, its own step and pull request (Rune approved Google Places;
+  plan to be proposed): Places Autocomplete (New) near the car with a session token, checking first
+  whether the Places SDK works with Navigation SDK 8.2.0 or the web service is better, and the APK size;
+  the official Google Maps logo in the results box by Google's rules; the route started with the place id
+  (`Waypoint.setPlaceIdString`, not with `setLatLng`); the EEA storage terms checked and how recent places
+  work; today's Geocoder without the logo when off, failing or over the free requests (counted like
+  routes); a setting; typing only while parked; key only in local.properties; searches never logged
+
 ### Phase 4: Traffic, slippery roads and the ferry
 In this order, each planned and approved on its own (Rune, 2026-12-26).
 - [ ] 4a Road messages: accidents, closed roads, road works and convoy driving; alert only for events ahead
