@@ -227,7 +227,7 @@ class TrafficModel(
 
         if (boxesAt.let { it == null || elapsed - it >= RouteBoxesEveryMillis }) {
             boxesAt = elapsed
-            wantedBoxes = routeBoxes(line, routeAlong, current?.box)
+            wantedBoxes = routeBoxes(line, routeAlong, current?.box, held = wantedBoxes)
             val keep = wantedBoxes.map { it.encode() }.toSet()
             routeCopies.keys.retainAll(keep)
         }

@@ -448,6 +448,8 @@ In this order, each planned and approved on its own (Rune, 2026-12-26).
       on arrival; one alert per situation from route and road. Unit tests and a route on the emulator
       (Oslo-Lillehammer: 2 route boxes, 17 sure and 2 unsure of 97 near the route); not yet in the car
       (HARDWARE_TESTS 16). "Find another route" left out (Rune)
+      - [x] Fix from the review (built 2026-12-27): route boxes are kept while they cover the route ahead,
+        so they are not fetched again each time the car's box moves (simulated 400 km: 39 fetches, was 304)
     - [x] Ferry messages (built 2026-12-27, second pull request): cancelled, delayed or changed ferries on
       the route or the car's road, placed on the whole crossing from quay to quay; on the route matched by
       its quays. Cancelled is spoken (at any distance on the route), delayed chimes, a changed timetable is

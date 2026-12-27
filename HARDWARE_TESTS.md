@@ -359,6 +359,7 @@ first for closures or road works on the route. The counts are in the log under `
 | Log: "Messages near the route: near N, sure S, unsure U" on a real drive; note the numbers | |
 | Mobile data for an hour of driving with a long route: about 3 MB or less | |
 | No stutter on the map when the route boxes or shapes are fetched | |
+| On a long drive the log's "route boxes N of M" stays at 3 or fewer and the fetches come about every 15 minutes, not every few kilometres | |
 
 ## 17. Ferry messages (Phase 4a-2)
 A drive to a ferry with a message on it: check [vegvesen.no/trafikk](https://www.vegvesen.no/trafikk) for the

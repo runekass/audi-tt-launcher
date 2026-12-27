@@ -1,7 +1,9 @@
 package no.kasseth.ttlauncher.feature.traffic
 
 import java.time.Instant
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.round
 import no.kasseth.ttlauncher.feature.speed.GeoPoint
 import no.kasseth.ttlauncher.feature.speed.Travel
@@ -52,6 +54,75 @@ class RouteBoxesTest {
         assertTrue(lateOn.size <= fromStart.size)
         val p = route.pointAt(250_000.0)
         assertTrue(lateOn.any { it.contains(p.lat, p.lon) })
+    }
+
+    /** Route-box fetches on a drive, and the most kilometres of the 200 km ahead ever left uncovered. */
+    private data class Drive(val fetches: Int, val worstGapKm: Int)
+
+    /**
+     * A 400 km drive at 80 km/h, five hours: 250 km north, then 150 km north-east. As in the app, the route's
+     * boxes are worked out every 30 s, the car's box moves to the car every 5 minutes, and a route box is
+     * fetched when it is new or its copy is 15 minutes old. [keep] false works the boxes out afresh each time,
+     * as before the fix.
+     */
+    private fun drive(keep: Boolean): Drive {
+        val turn = GeoPoint(59.9 + 250 / 111.2, 10.75)
+        val east = 0.7071 / (111.2 * cos(turn.lat * PI / 180))
+        val line = RouteLine(
+            (0..250).map { GeoPoint(59.9 + it / 111.2, 10.75) } +
+                (1..150).map { GeoPoint(turn.lat + it * 0.7071 / 111.2, turn.lon + it * east) },
+        )
+        val metersPerMilli = 80_000.0 / 3_600_000.0
+        var carBox: TrafficBox? = null
+        var wanted = emptyList<TrafficBox>()
+        val fetchedAt = HashMap<TrafficBox, Long>()
+        var fetches = 0
+        var worstGap = 0
+        var t = 0L
+        while (t * metersPerMilli <= line.length) {
+            val along = t * metersPerMilli
+            if (t % (5 * 60_000L) == 0L) carBox = line.pointAt(along).let { trafficBox(it.lat, it.lon) }
+            wanted = routeBoxes(line, along, carBox, held = if (keep) wanted else emptyList())
+            fetchedAt.keys.retainAll(wanted.toSet())
+            for (box in wanted) {
+                val at = fetchedAt[box]
+                if (at == null || t - at >= RouteMessagesAge.intervalMillis) {
+                    fetchedAt[box] = t
+                    fetches++
+                }
+            }
+            var gap = 0
+            var ahead = along
+            while (ahead <= minOf(line.length, along + RouteAheadMeters)) {
+                val p = line.pointAt(ahead)
+                if ((listOfNotNull(carBox) + wanted).none { it.contains(p.lat, p.lon) }) gap++
+                ahead += 1_000.0
+            }
+            worstGap = maxOf(worstGap, gap)
+            t += 30_000L
+        }
+        return Drive(fetches, worstGap)
+    }
+
+    @Test
+    fun heldBoxesAreKeptAsTheCarsBoxMoves() {
+        val before = drive(keep = false)
+        val after = drive(keep = true)
+        // Five hours of 15-minute refreshes of at most 3 boxes is 60. Measured: 39 kept, 304 afresh.
+        assertTrue("$after fetches with the held boxes kept, $before without", after.fetches <= 60)
+        assertTrue("worked out afresh, the boxes shift with the car's box: $before", before.fetches > 2 * after.fetches)
+        assertEquals("no part of the 200 km ahead left uncovered", 0, after.worstGapKm)
+    }
+
+    @Test
+    fun aHeldBoxGoesOnceTheRouteAheadHasLeftIt() {
+        // From the start: boxes at about 35-135 km and 120-220 km along. At 150 km the car's box reaches
+        // to about 200 km: the first box covers nothing ahead any more, the second still does.
+        val first = routeBoxes(route, 0.0, carBox)
+        val at = route.pointAt(150_000.0)
+        val later = routeBoxes(route, 150_000.0, trafficBox(at.lat, at.lon), held = first)
+        assertTrue(first[0] !in later)
+        assertEquals(first[1], later.first())
     }
 
     private fun message(id: String, lat: Double, lon: Double) = RoadMessage(
