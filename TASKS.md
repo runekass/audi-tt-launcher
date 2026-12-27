@@ -429,10 +429,7 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
 - [ ] In the car: HARDWARE_TESTS section 13
 
 ### Next, in this order (Rune, 2026-12-27)
-- [ ] Media screen layout (plan approved earlier): curved carousel with the 200 dp current tile, glass card
-  without buttons, a short tap on the large tile starts or stops the radio and a long press toggles the
-  favourite, one-layer reflections, a 64 dp favourites bar with ‹ › and 5 a page, the 82 dp dock, the podcast
-  card with ⏪15 ▶/❚❚ 30⏩ and the episode list. Screenshots at 1024x600 before the pull request
+- [x] Media screen layout (built 2026-12-27, pull request #19, not yet in the car: HARDWARE_TESTS 18)
 - [ ] Priority road and duty to give way, from NVDB. Plan approved by Rune 2026-12-27 with changes:
   - Checked in real answers (Indre Fosen): type 596 Forkjørsveg is a line on the links; type 96 Skiltplate,
     property 5530: 202 give way 7642, 204 stop 7643 (from the data catalogue), 206 priority road 7644,
