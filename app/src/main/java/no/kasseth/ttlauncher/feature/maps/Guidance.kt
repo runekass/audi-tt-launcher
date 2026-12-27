@@ -5,6 +5,7 @@ import android.app.Application
 import android.location.Address
 import android.location.Geocoder
 import android.os.Build
+import android.os.SystemClock
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.AudioGuidanceSettings
 import com.google.android.libraries.navigation.NavigationApi
@@ -12,6 +13,7 @@ import com.google.android.libraries.navigation.NavigationUpdatesOptions
 import com.google.android.libraries.navigation.Navigator
 import com.google.android.libraries.navigation.Waypoint
 import java.io.IOException
+import no.kasseth.ttlauncher.feature.speed.GeoPoint
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,20 @@ sealed interface GuidanceState {
 
     data class Guiding(val name: String) : GuidanceState
 }
+
+/**
+ * Google's route while guidance runs: [points] from the car's road-snapped position to the destination,
+ * new each time Google changes it ([version] grows). [session] grows with each route started, so the first
+ * route of a session can be told apart. [secondsLeft] and [metersLeft] are Google's when the route came.
+ * Kept in memory only, never saved or logged.
+ */
+data class GuidanceRoute(
+    val session: Int,
+    val version: Int,
+    val points: List<GeoPoint>,
+    val secondsLeft: Int?,
+    val metersLeft: Int?,
+)
 
 /** Why a route was not started in the launcher. */
 enum class GuidanceProblem {
@@ -80,6 +96,39 @@ class Guidance(
 
     private var navigator: Navigator? = null
 
+    private val currentRoute = MutableStateFlow<GuidanceRoute?>(null)
+
+    /** The route while guiding; null when no route runs. */
+    val route: StateFlow<GuidanceRoute?> = currentRoute.asStateFlow()
+
+    private val offRoute = MutableStateFlow<Long?>(null)
+
+    /** When Google last asked for a new route because the car left it, in elapsed-realtime time. */
+    val offRouteAt: StateFlow<Long?> = offRoute.asStateFlow()
+
+    private var session = 0
+    private var version = 0
+
+    private val routeChanged = Navigator.RouteChangedListener { readRoute() }
+    private val rerouting = Navigator.ReroutingListener { offRoute.value = SystemClock.elapsedRealtime() }
+
+    /** Reads Google's route as it is now: all legs, from the car on. Only while guiding. */
+    private fun readRoute() {
+        val nav = navigator
+        if (nav == null || current.value !is GuidanceState.Guiding) return
+        val points = try {
+            nav.routeSegments.orEmpty().flatMap { segment -> segment.latLngs.orEmpty().map { GeoPoint(it.latitude, it.longitude) } }
+        } catch (_: RuntimeException) {
+            emptyList()
+        }
+        if (points.size < 2) {
+            currentRoute.value = null
+            return
+        }
+        val left = nav.currentTimeAndDistance
+        currentRoute.value = GuidanceRoute(session, ++version, points, left?.seconds, left?.meters)
+    }
+
     /** Where the running route goes, with its position; null when no route runs. */
     var destination: Place? = null
         private set
@@ -106,6 +155,8 @@ class Guidance(
         val nav = navigator ?: navigatorFor(activity)?.also {
             navigator = it
             it.addArrivalListener(arrival)
+            it.addRouteChangedListener(routeChanged)
+            it.addReroutingListener(rerouting)
         }
         if (nav == null) {
             current.value = GuidanceState.Idle
@@ -139,7 +190,9 @@ class Guidance(
         if (simulate) nav.simulator.simulateLocationsAlongExistingRoute()
         val found = destination.copy(lat = position.latitude, lon = position.longitude)
         this.destination = found
+        session++
         current.value = GuidanceState.Guiding(destination.name)
+        readRoute()
         try {
             settings.addRecent(found)
         } catch (_: IOException) {
@@ -197,6 +250,7 @@ class Guidance(
         current.value = GuidanceState.Idle
         turn.value = null
         destination = null
+        currentRoute.value = null
     }
 
     private suspend fun navigatorFor(activity: Activity): Navigator? {

@@ -44,3 +44,9 @@ fun fetchDue(ageMillis: Long?, intervalMillis: Long, needsNewBox: Boolean): Bool
 
 /** The road messages: fetched every 5 minutes while driving, spoken only when confirmed within 15. */
 val RoadMessagesAge = SourceAge(intervalMillis = 5 * 60_000L, spokenWithinMillis = 15 * 60_000L)
+
+/**
+ * The boxes along the route ahead: fetched every 15 minutes, so old after 37.5 and not checked after 90.
+ * Spoken under the same rule as the car's box: only when confirmed within 15 minutes.
+ */
+val RouteMessagesAge = SourceAge(intervalMillis = 15 * 60_000L, spokenWithinMillis = 15 * 60_000L)

@@ -70,6 +70,7 @@ class TrafficAlertPlannerTest {
         roadRef: (Long, Double) -> RoadRef? = { _, _ -> null },
         lengths: (String, Int, Int) -> SubsectionLengths? = { _, _, _ -> null },
         at: Instant = now,
+        route: RouteInput? = null,
     ) = TrafficInput(
         now = at,
         elapsed = elapsed,
@@ -80,7 +81,17 @@ class TrafficAlertPlannerTest {
         ageMillis = ageMinutes?.times(60_000),
         roadRef = roadRef,
         lengths = lengths,
+        route = route,
     )
+
+    /** The car on the route at its start; Google says an hour and 60 km are left. */
+    private fun route(
+        places: Map<String, RoutePlace.Sure> = emptyMap(),
+        follows: Boolean = true,
+        messages: List<AgedMessage> = emptyList(),
+        along: Double = 0.0,
+        onRoute: Boolean = true,
+    ) = RouteInput(along, onRoute, secondsLeft = 3_600, metersLeft = 60_000, places = places, followsRoad = { follows }, messages = messages)
 
     @Test
     fun accidentIsSpokenEarlyAndChimesClose() {
@@ -302,6 +313,119 @@ class TrafficAlertPlannerTest {
         val pieces = roadAhead(RoadPosition(east, 0.0, true, 5f, Certainty.SURE, 5.0, 0L), RoadGraph(listOf(east)), 2_000.0)
         assertEquals(PlaceAhead(400.0, inside = false), placeAhead(pieces, NvdbPlace(300, 0.4, 0.4, Travel.BOTH)).let { it?.copy(meters = Math.round(it.meters).toDouble()) })
         assertNull("the other carriageway's way", placeAhead(pieces, NvdbPlace(300, 0.4, 0.4, Travel.AGAINST)))
+    }
+
+    @Test
+    fun closureOnTheRouteFarAhead() {
+        // Beyond the tiles and 60 km on: the route finds it, and a closure is told at any distance.
+        val closure = message(MessageKind.CLOSED, NvdbPlace(999, 0.1, 0.2, Travel.BOTH))
+        val works = message(MessageKind.ROAD_WORKS, NvdbPlace(998, 0.1, 0.2, Travel.BOTH), id = "S2")
+        val places = mapOf(closure.key to RoutePlace.Sure(60_000.0, 60_500.0), works.key to RoutePlace.Sure(60_000.0, 60_500.0))
+        val plan = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(closure, works), route = route(places)))
+        val early = plan.posts.single()
+        assertEquals(AlertType.ROAD_CLOSED, early.type)
+        assertEquals(60_000, early.metersAway)
+        assertTrue("no close alert that far", plan.posts.none { it.key.endsWith(":near") })
+    }
+
+    @Test
+    fun roadMessageKeptOnlyWhereTheRouteFollowsTheRoad() {
+        // On the car's road 600 m ahead; the route match knows nothing of it.
+        val closure = message(MessageKind.CLOSED, NvdbPlace(100, 0.6, 0.6, Travel.BOTH))
+        val follows = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(closure), route = route(follows = true)))
+        assertEquals("not lost while a route runs", 600, follows.posts.single { it.key.endsWith(":early") }.metersAway)
+        // The route turns off the road before it, or ends there: after the destination nothing is given.
+        val leaves = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(closure), route = route(follows = false)))
+        assertTrue(leaves.posts.isEmpty())
+        // Off the route, the car's road decides again, as without a route.
+        val off = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(closure), route = route(follows = false, onRoute = false)))
+        assertEquals(1, off.posts.count { it.key.endsWith(":early") })
+    }
+
+    @Test
+    fun onTheRouteOnlyWhatHoldsOnArrival() {
+        val place = NvdbPlace(999, 0.1, 0.2, Travel.BOTH)
+        // 30 km on, half of Google's 60 km and an hour: there in 30 minutes.
+        val sure = RoutePlace.Sure(30_000.0, 30_200.0)
+        val opensFirst = message(MessageKind.CLOSED, place, validity = Validity(Instant.parse("2026-12-26T10:00:00Z"), now.plusSeconds(600)))
+        assertTrue(
+            "open again before the car gets there",
+            TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(opensFirst), route = route(mapOf(opensFirst.key to sure)))).posts.isEmpty(),
+        )
+        val stillClosed = opensFirst.copy(validity = Validity(Instant.parse("2026-12-26T10:00:00Z"), now.plusSeconds(7_200)))
+        assertEquals(1, TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(stillClosed), route = route(mapOf(stillClosed.key to sure)))).posts.size)
+        val closesBefore = opensFirst.copy(validity = Validity(now.plusSeconds(1_200), now.plusSeconds(7_200)))
+        val later = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(closesBefore), route = route(mapOf(closesBefore.key to sure)))).posts.single()
+        assertEquals("from 13:20", later.detail)
+    }
+
+    @Test
+    fun closureAfterTheDestinationIsNotGiven() {
+        // The destination is 500 m up Fv 715; a closure on the same road 800 m ahead lies past it.
+        val pieces = roadAhead(at(0.0), graph, EarlyNoticeMeters)
+        val toDestination = RouteLine(RouteTestGeometry.line(0.0 to 0.0, 0.0 to 500.0, step = 20.0))
+        assertTrue(roadFollowsRoute(pieces, toDestination, 0.0, 300.0))
+        assertTrue(!roadFollowsRoute(pieces, toDestination, 0.0, 800.0))
+        val closure = message(MessageKind.CLOSED, NvdbPlace(100, 0.8, 0.8, Travel.BOTH))
+        val routeInput = RouteInput(0.0, true, 60, 500, emptyMap(), followsRoad = { m -> roadFollowsRoute(pieces, toDestination, 0.0, m) })
+        assertTrue(TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(closure), route = routeInput)).posts.isEmpty())
+        // One before the destination is given.
+        val before = message(MessageKind.CLOSED, NvdbPlace(100, 0.3, 0.3, Travel.BOTH), id = "S2")
+        assertEquals(300, TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(before), route = routeInput)).posts.first().metersAway)
+    }
+
+    @Test
+    fun foundByRouteAndRoadIsOneAlert() {
+        // On the car's road 300 m ahead, and on the route at the same place.
+        val closure = message(MessageKind.CLOSED, NvdbPlace(100, 0.3, 0.3, Travel.BOTH))
+        val onRoute = route(mapOf(closure.key to RoutePlace.Sure(300.0, 300.0)))
+        val planner = TrafficAlertPlanner(labels)
+        val ticks = listOf(
+            planner.update(input(at(0.0), listOf(closure), route = onRoute)),
+            planner.update(input(at(10.0), listOf(closure), elapsed = 1_000, route = null)),
+            planner.update(input(at(20.0), listOf(closure), elapsed = 2_000, route = onRoute.copy(along = 20.0))),
+            planner.update(input(at(30.0), listOf(closure), elapsed = 3_000, route = onRoute.copy(along = 30.0, onRoute = false))),
+        )
+        val earlyKeys = ticks.map { plan -> plan.posts.filter { it.key.endsWith(":early") }.map { it.key } }
+        assertTrue(earlyKeys.all { it.size == 1 })
+        assertEquals("one key, from route and road alike", 1, earlyKeys.flatten().toSet().size)
+        assertEquals("shown once: the same end", 1, ticks.map { p -> p.posts.single { it.key.endsWith(":early") }.expiresAt }.toSet().size)
+        val nearKeys = ticks.flatMap { plan -> plan.posts.filter { it.key.endsWith(":near") }.map { it.key } }.toSet()
+        assertEquals(1, nearKeys.size)
+        assertTrue("never passed in between", ticks.all { it.passed.isEmpty() })
+    }
+
+    @Test
+    fun sameRecordFromTwoBoxesIsOneAlert() {
+        val closure = message(MessageKind.CLOSED, NvdbPlace(999, 0.1, 0.2, Travel.BOTH))
+        val places = mapOf(closure.key to RoutePlace.Sure(5_000.0, 5_200.0))
+        val plan = TrafficAlertPlanner(labels).update(
+            input(at(0.0, speed = 5f), listOf(closure), route = route(places, messages = listOf(AgedMessage(closure.copy(version = 2), 60_000L)))),
+        )
+        assertEquals(1, plan.posts.size)
+    }
+
+    @Test
+    fun routeBoxMessageNeedsTheRoute() {
+        val closure = message(MessageKind.CLOSED, NvdbPlace(999, 0.1, 0.2, Travel.BOTH))
+        val places = mapOf(closure.key to RoutePlace.Sure(5_000.0, 5_200.0))
+        val routeOnly = listOf(AgedMessage(closure, 20 * 60_000L))
+        val given = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), emptyList(), route = route(places, messages = routeOnly)))
+        val early = given.posts.single()
+        assertEquals("20 minutes is fresh for a route box, but too old to speak", AlertLevel.CHIME, early.wants)
+        assertNull(early.detail)
+        val off = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), emptyList(), route = route(places, messages = routeOnly, onRoute = false)))
+        assertTrue(off.posts.isEmpty())
+    }
+
+    @Test
+    fun accidentWithoutPlaceStillComesFromTheRoadWhileRouting() {
+        val unplaced = RoadMessage(
+            "S9", "S9-r", 1, MessageKind.ACCIDENT, emptyList(), setOf("FV715"), "Fv. 715 ved Vanvikan", null,
+            Validity(Instant.parse("2026-12-26T11:00:00Z"), null), lat = p(0.0, 5_000.0).lat, lon = p(0.0, 5_000.0).lon,
+        )
+        val plan = TrafficAlertPlanner(labels).update(input(at(0.0), emptyList(), unplaced = listOf(unplaced), route = route(follows = false)))
+        assertEquals("Accident on Fv 715, exact place unknown", plan.posts.single().title)
     }
 
     @Test

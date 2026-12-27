@@ -39,6 +39,8 @@ enum class AlertType(
     ROAD_WARNING(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_road_warning, R.drawable.ic_warning),
     /** Road messages: road works, traffic lights, lanes closed and short closures. */
     ROAD_WORKS(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_road_works, R.drawable.ic_build),
+    /** Google changed the route while guiding: a chime and "New route, arrival 17:12", never spoken. */
+    ROUTE_CHANGED(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_route_changed, R.drawable.ic_navigation),
     /** An icon, chiming only where the road alerts ask for it: at 60 km/h and up, or over the limit. */
     PEDESTRIAN_CROSSING(AlertPriority.LOW, AlertLevel.CHIME, R.string.alert_pedestrian_crossing, R.drawable.ic_warning),
     TOLL(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_toll, R.drawable.ic_toll),

@@ -340,3 +340,22 @@ closures or a temporary limit on the route. Settings > Alerts shows how old the 
 | The radio screen with the dock: the carousel, favourites and buttons still easy to hit while parked | |
 | The speed under the sign is white in every colour, and red when over | |
 | Sport and Neutral in their first colour look as before the update | |
+
+## 16. Road messages on the route, and route changes (Phase 4a-2)
+A drive with a route set in the Live map widget. Check [vegvesen.no/trafikk](https://www.vegvesen.no/trafikk)
+first for closures or road works on the route. The counts are in the log under `RoadMessages`.
+
+| Check | Result |
+|---|---|
+| Starting a route: no "New route" message | |
+| Leaving the route on purpose: Google reroutes, and no "New route" message | |
+| Google reroutes by itself for traffic or a closure: "New route, arrival HH:mm" with a chime for a few seconds; note whether Google asked first | |
+| A reroute with a known closure on the old route: the closure is named with the new route | |
+| Two reroutes within a minute: only one message | |
+| A closure on the route more than 20 km ahead: given early with its distance | |
+| A closure on a road crossing the route: nothing | |
+| A planned closure that ends before the car arrives: nothing | |
+| Road works on the car's road while routing: given once, also when the route and road both find it | |
+| Log: "Messages near the route: near N, sure S, unsure U" on a real drive; note the numbers | |
+| Mobile data for an hour of driving with a long route: about 3 MB or less | |
+| No stutter on the map when the route boxes or shapes are fetched | |

@@ -19,12 +19,20 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.feature.alerts.Alert
 import no.kasseth.ttlauncher.feature.alerts.AlertCentre
+import no.kasseth.ttlauncher.feature.alerts.AlertLevel
+import no.kasseth.ttlauncher.feature.alerts.AlertType
+import no.kasseth.ttlauncher.feature.maps.Guidance
+import no.kasseth.ttlauncher.feature.maps.GuidanceRoute
 import no.kasseth.ttlauncher.feature.radio.fetchText
 import no.kasseth.ttlauncher.feature.road.RoadState
 import no.kasseth.ttlauncher.feature.road.RoadTracker
 import no.kasseth.ttlauncher.feature.road.roadAhead
+import no.kasseth.ttlauncher.feature.speed.GeoPoint
 import no.kasseth.ttlauncher.feature.speed.NvdbClient
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 private const val Tag = "RoadMessages"
 
@@ -47,6 +55,14 @@ private const val LookUpRetryMillis = 5 * 60_000L
 /** The road messages are read this far along the road ahead. */
 private const val AheadMeters = EarlyNoticeMeters + 1_000
 
+/** The car counts as on the route this near it. */
+private const val OnRouteMeters = 50.0
+
+/** The route boxes wanted are worked out again this often, as the car moves on. */
+private const val RouteBoxesEveryMillis = 30_000L
+
+private val ArrivalFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
 /** How old the copy of the road messages is, for the alerts screen. [minutes] is null when never fetched. */
 data class TrafficStatus(val freshness: Freshness = Freshness.NOT_CHECKED, val minutes: Int? = null)
 
@@ -61,6 +77,7 @@ class TrafficModel(
     context: Context,
     private val road: RoadTracker,
     private val alerts: AlertCentre,
+    private val guidance: Guidance? = null,
 ) {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -69,7 +86,7 @@ class TrafficModel(
         dir = File(app.cacheDir, "road-messages-refs"),
         fetch = { url -> fetchText(url, timeoutMs = 15_000, headers = mapOf("X-Client" to NvdbClient)) },
     )
-    private val planner = TrafficAlertPlanner(AndroidTrafficLabels(app))
+    private val planner by lazy { TrafficAlertPlanner(labels) }
 
     private var copy: TrafficCopy? = null
     private var fetching = false
@@ -79,6 +96,23 @@ class TrafficModel(
     private val missingSections = LinkedHashSet<Triple<String, Int, Int>>()
     private val failedLookUps = HashMap<String, Long>()
     private var started = false
+
+    // The route Google drives, and its messages: in memory only, never saved or logged.
+    private val matcher = RouteMatcher()
+    private val changeRule = RouteChangeRule()
+    private var routeVersion: Int? = null
+    private var routeLine: RouteLine? = null
+    private var routeAlong = 0.0
+    private var routePlaces: Map<String, RoutePlace.Sure> = emptyMap()
+    private var lastOffRoute: Long? = null
+    private val routeCopies = LinkedHashMap<String, RouteCopy>()
+    private var wantedBoxes: List<TrafficBox> = emptyList()
+    private var boxesAt: Long? = null
+    private var routeFetching = false
+    private var routeNextTry = 0L
+    private val missingShapes = LinkedHashSet<Long>()
+    private var lastCounts: String? = null
+    private val labels = AndroidTrafficLabels(app)
 
     private val _status = MutableStateFlow(TrafficStatus())
     val status: StateFlow<TrafficStatus> = _status.asStateFlow()
@@ -122,6 +156,8 @@ class TrafficModel(
         val now = Instant.now()
         _temporaryLimit.value = current?.let { temporaryLimitAt(pieces, it.messages, now, freshness) }
 
+        val routeInput = routeTick(elapsed, here ?: road.location.value?.let { GeoPoint(it.latitude, it.longitude) }, pieces, current, freshness, now)
+
         val plan = planner.update(
             TrafficInput(
                 now = now,
@@ -137,13 +173,139 @@ class TrafficModel(
                         if (!refs.hasLengths(roadName, county, section)) missingSections += Triple(roadName, county, section)
                     }
                 },
+                route = routeInput,
             ),
         )
         plan.posts.forEach(alerts::post)
         plan.passed.forEach(alerts::passed)
 
-        if (position != null && here != null && current != null && freshness != Freshness.NOT_CHECKED) {
-            lookUp(refsWanted(carRef(position), here, pieces, current.messages), elapsed)
+        val refsToAsk = if (position != null && here != null && current != null && freshness != Freshness.NOT_CHECKED) {
+            refsWanted(carRef(position), here, pieces, current.messages)
+        } else {
+            emptyList()
+        }
+        lookUp(refsToAsk, elapsed)
+    }
+
+    /**
+     * The route's part of a tick: follows Google's route, tells a new one, fetches its boxes and matches its
+     * messages. Null when no route runs.
+     */
+    private fun routeTick(elapsed: Long, here: GeoPoint?, pieces: List<no.kasseth.ttlauncher.feature.road.AheadPiece>, current: TrafficCopy?, freshness: Freshness, now: Instant): RouteInput? {
+        val snapshot = guidance?.route?.value
+        guidance?.offRouteAt?.value?.let { at ->
+            if (at != lastOffRoute) {
+                lastOffRoute = at
+                changeRule.offRoute(at)
+            }
+        }
+        if (snapshot == null) {
+            if (routeLine != null) {
+                routeLine = null
+                routeVersion = null
+                routePlaces = emptyMap()
+                routeCopies.clear()
+                wantedBoxes = emptyList()
+                matcher.clearRoute()
+            }
+            return null
+        }
+        if (snapshot.version != routeVersion) onNewRoute(snapshot, elapsed, now)
+        val line = routeLine ?: return null
+        val hit = here?.let { line.locate(it, OnRouteMeters, after = routeAlong - 200) }
+        if (hit != null) routeAlong = hit.along
+
+        if (boxesAt.let { it == null || elapsed - it >= RouteBoxesEveryMillis }) {
+            boxesAt = elapsed
+            wantedBoxes = routeBoxes(line, routeAlong, current?.box)
+            val keep = wantedBoxes.map { it.encode() }.toSet()
+            routeCopies.keys.retainAll(keep)
+        }
+        maybeFetchRoute(elapsed)
+
+        val carUsable = freshness != Freshness.NOT_CHECKED
+        val routeOnly = routeOnlyMessages(current?.messages.orEmpty(), current?.box, carUsable, routeCopies.values.toList(), System.currentTimeMillis())
+        val records = (if (carUsable) current?.messages.orEmpty() else emptyList()) + routeOnly.map { it.message }
+        val matches = matcher.update(routeAlong, records, ::tileShape)
+        routePlaces = matches.places
+        missingShapes += matches.wanted
+        val counts = matches.counts
+        val summary = "near ${counts.near}, sure ${counts.sure}, unsure ${counts.unsure}, waiting for shape ${counts.waiting}; route boxes ${routeCopies.size} of ${wantedBoxes.size}"
+        if (summary != lastCounts) {
+            lastCounts = summary
+            // Counts only, never positions, so a real drive shows how well the matching works.
+            Log.i(Tag, "Messages near the route: $summary")
+        }
+        val turn = guidance?.nextTurn?.value
+        return RouteInput(
+            along = routeAlong,
+            onRoute = hit != null,
+            secondsLeft = turn?.secondsLeft ?: snapshot.secondsLeft,
+            metersLeft = turn?.metersLeft ?: snapshot.metersLeft,
+            places = matches.places,
+            followsRoad = { meters -> roadFollowsRoute(pieces, line, routeAlong, meters) },
+            messages = routeOnly,
+        )
+    }
+
+    /** A new route from Google: told when [RouteChangeRule] says so, with a reason only when a message explains it. */
+    private fun onNewRoute(snapshot: GuidanceRoute, elapsed: Long, now: Instant) {
+        val old = routeLine
+        val oldAlong = routeAlong
+        val oldPlaces = routePlaces
+        val line = RouteLine(snapshot.points)
+        routeVersion = snapshot.version
+        routeLine = line
+        routeAlong = 0.0
+        boxesAt = null
+        matcher.setRoute(snapshot.version, line)
+        if (!changeRule.tell(elapsed, snapshot.session, line, old, oldAlong)) return
+        val seconds = snapshot.secondsLeft ?: return
+        val arrival = ArrivalFormat.format(ZonedDateTime.ofInstant(now.plusSeconds(seconds.toLong()), NorwegianTime))
+        // A closure or accident the old route ran into, ahead of the car, that the new one does not.
+        val records = copy?.messages.orEmpty() + routeCopies.values.flatMap { it.messages }
+        val reason = records.asSequence()
+            .filter { it.kind == MessageKind.CLOSED || it.kind == MessageKind.ACCIDENT }
+            .filter { record -> oldPlaces[record.key]?.let { it.exit >= oldAlong } == true }
+            .filter { record -> matcher.judgeKnown(record, line, ::tileShape) !is RoutePlace.Sure }
+            .minByOrNull { it.kind.ordinal }
+            ?.let { record -> listOfNotNull(labels.kind(record.kind), record.roads.firstOrNull()?.let(::displayRoad)).joinToString(", ") }
+        alerts.post(
+            Alert(
+                key = "route:changed:${snapshot.session}:${snapshot.version}",
+                type = AlertType.ROUTE_CHANGED,
+                expiresAt = elapsed + RouteChangeShowMillis,
+                wants = AlertLevel.CHIME,
+                title = app.getString(R.string.route_changed, arrival),
+                detail = reason,
+            ),
+        )
+    }
+
+    /** A sequence's shape from the road tiles, when they hold the whole place. */
+    private fun tileShape(sequence: Long, from: Double, to: Double): List<ShapePart>? = shapeFromLinks(road.graph.links, sequence, from, to)
+
+    /** Fetches the route's boxes that are missing or 15 minutes old, one at a time, after the car's own. */
+    private fun maybeFetchRoute(elapsed: Long) {
+        if (fetching || routeFetching || elapsed < routeNextTry) return
+        val wallNow = System.currentTimeMillis()
+        val box = wantedBoxes.firstOrNull { box ->
+            val held = routeCopies[box.encode()]
+            fetchDue(held?.let { copyAgeMillis(it.fetchedAt, wallNow) }, RouteMessagesAge.intervalMillis, needsNewBox = false)
+        } ?: return
+        routeFetching = true
+        scope.launch {
+            val fetchedAt = System.currentTimeMillis()
+            // Read straight from the connection: the route's messages are never written to disk.
+            val answer = withContext(Dispatchers.IO) { fetchSituations(box.url()) }
+            routeFetching = false
+            if (answer is SituationAnswer.Messages) {
+                if (wantedBoxes.any { it.encode() == box.encode() }) routeCopies[box.encode()] = RouteCopy(fetchedAt, box, answer.messages)
+                routeNextTry = 0
+            } else {
+                routeNextTry = SystemClock.elapsedRealtime() + RetryMillis
+                Log.i(Tag, if (answer == null) "Route box fetch failed" else "Broken route box answer")
+            }
         }
     }
 
@@ -187,7 +349,10 @@ class TrafficModel(
         val sectionsToAsk = missingSections.filter { (r, c, s) -> !refs.hasLengths(r, c, s) && "$r $c $s" !in failedLookUps }
             .take((LookUpsPerTick - refsToAsk.size).coerceAtLeast(0))
         missingSections.clear()
-        if (refsToAsk.isEmpty() && sectionsToAsk.isEmpty()) return
+        val shapesToAsk = missingShapes.filter { !matcher.hasShape(it) && "shape $it" !in failedLookUps }
+            .take((LookUpsPerTick - refsToAsk.size - sectionsToAsk.size).coerceAtLeast(0))
+        missingShapes.clear()
+        if (refsToAsk.isEmpty() && sectionsToAsk.isEmpty() && shapesToAsk.isEmpty()) return
         lookingUp = true
         scope.launch {
             try {
@@ -196,6 +361,12 @@ class TrafficModel(
                 }
                 sectionsToAsk.forEach { (r, c, s) ->
                     if (!refs.lookUpLengths(r, c, s)) failedLookUps["$r $c $s"] = SystemClock.elapsedRealtime()
+                }
+                shapesToAsk.forEach { sequence ->
+                    // Only the sequence id, which the message itself gives, is sent.
+                    val text = fetchText(shapeUrl(sequence), timeoutMs = 15_000, headers = mapOf("X-Client" to NvdbClient))
+                    val parts = text?.let { parseShape(it, sequence) }
+                    if (text == null || parts == null) failedLookUps["shape $sequence"] = SystemClock.elapsedRealtime() else matcher.putShape(sequence, parts)
                 }
             } finally {
                 lookingUp = false
@@ -227,6 +398,23 @@ private fun download(url: String, file: File): Boolean = try {
     throw e
 } catch (_: Exception) {
     false
+}
+
+/** Reads a box's messages straight from the connection, never to a file. Null for any failure, or an answer other than 200. */
+private fun fetchSituations(url: String): SituationAnswer? = try {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 30_000
+        connection.setRequestProperty("Accept", "application/json")
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) null else connection.inputStream.buffered().use(::parseSituations)
+    } finally {
+        connection.disconnect()
+    }
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
 }
 
 private class AndroidTrafficLabels(private val context: Context) : TrafficLabels {

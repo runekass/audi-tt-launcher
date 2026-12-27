@@ -119,7 +119,7 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
     }
 
     /** Statens vegvesen's road messages on the road ahead, through the alert centre, and temporary limits for the sign. */
-    val traffic: TrafficModel by lazy { TrafficModel(this, road, alerts) }
+    val traffic: TrafficModel by lazy { TrafficModel(this, road, alerts, guidance) }
 
     /** Speed cameras, bumps, crossings, toll stations and wildlife from NVDB, through the alert centre. */
     val roadAlerts: RoadAlertModel by lazy { RoadAlertModel(road, speedSign, alerts) }
