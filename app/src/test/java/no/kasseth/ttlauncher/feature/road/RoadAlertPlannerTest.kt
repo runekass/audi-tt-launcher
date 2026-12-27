@@ -261,4 +261,34 @@ class RoadAlertPlannerTest {
         assertEquals(300, alert.metersAway)
         assertEquals(null, alert.limitKmh)
     }
+
+    @Test
+    fun giveWayAndStopComeAHundredAndFiftyMetresBeforeWithoutSpeech() {
+        val giveWay = obj(5, RoadObjectKind.GIVE_WAY, 0.5, travel = Travel.WITH)
+        val stop = obj(6, RoadObjectKind.STOP, 0.5, travel = Travel.WITH)
+        val planner = RoadAlertPlanner()
+        assertTrue(planner.drive(at(a, 340.0, speed = 20f), listOf(giveWay)).posts.isEmpty())
+        val alert = planner.drive(at(a, 360.0, speed = 20f), listOf(giveWay)).posts.single()
+        assertEquals(AlertType.GIVE_WAY, alert.type)
+        assertEquals(140, alert.metersAway)
+        assertEquals(AlertLevel.ICON, alert.wants)
+        assertEquals(AlertLevel.CHIME, RoadAlertPlanner().drive(at(a, 360.0, speed = 20f), listOf(stop)).posts.single().wants)
+        // At 30 m/s, six seconds: 180 m.
+        assertEquals(170, RoadAlertPlanner().drive(at(a, 330.0, speed = 30f), listOf(stop)).posts.single().metersAway)
+    }
+
+    @Test
+    fun aPriorityRoadAndAPlateFacingOutAreNeverAlerted() {
+        val priority = obj(7, RoadObjectKind.PRIORITY_ROAD, 0.0, to = 1.0)
+        val out = obj(8, RoadObjectKind.GIVE_WAY, 0.45).copy(side = PlateSide.RIGHT)
+        assertTrue(RoadAlertPlanner().drive(at(a, 400.0), listOf(priority, out)).posts.isEmpty())
+    }
+
+    @Test
+    fun theEndOfAPriorityRoadComesAsItIsPassed() {
+        val end = obj(9, RoadObjectKind.PRIORITY_END, 0.5, travel = Travel.WITH)
+        val planner = RoadAlertPlanner()
+        assertTrue(planner.drive(at(a, 440.0), listOf(end)).posts.isEmpty())
+        assertEquals(AlertType.PRIORITY_END, planner.drive(at(a, 455.0), listOf(end)).posts.single().type)
+    }
 }

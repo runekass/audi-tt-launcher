@@ -229,10 +229,12 @@ class RoadTracker(
                 }
                 // The previous tiles stay while the next ones load, as they cover the road near the edge.
                 if (loaded.second.links.isNotEmpty() || graph.links.isEmpty()) graph = loaded.second
-                // The objects come after the roads, so the speed sign does not wait for them.
+                // The objects come after the roads, so the speed sign does not wait for them. The sign plates are
+                // placed on the road network here: those for a side road are moved to it.
+                val roads = graph
                 val found = withContext(Dispatchers.Default) {
                     val all = objectRepository.load(wanted)
-                    all to RoadObjectIndex(all.values.filterNotNull().flatten())
+                    all to RoadObjectIndex(resolvePriorityObjects(all.values.filterNotNull().flatten(), roads))
                 }
                 val allObjects = found.first.values.all { it != null }
                 if (allObjects || !found.second.isEmpty || objects.isEmpty) objects = found.second

@@ -49,6 +49,18 @@ enum class AlertType(
     PEDESTRIAN_CROSSING(AlertPriority.LOW, AlertLevel.CHIME, R.string.alert_pedestrian_crossing, R.drawable.ic_warning),
     TOLL(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_toll, R.drawable.ic_toll),
     SERVICE(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_service, R.drawable.ic_build),
+    /** Sign 204 on the car's road ahead: a chime, never spoken. */
+    STOP(AlertPriority.HIGH, AlertLevel.CHIME, R.string.alert_stop, R.drawable.ic_sign_stop),
+    /** Sign 202 on the car's road ahead: an icon with its distance, never spoken. */
+    GIVE_WAY(AlertPriority.NORMAL, AlertLevel.ICON, R.string.alert_give_way, R.drawable.ic_sign_give_way),
+    /** Sign 208 as it is passed, for a few seconds. */
+    PRIORITY_END(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_priority_end, R.drawable.ic_sign_priority_end),
+    /**
+     * The diamond beside the speed sign while the car is surely on a priority road: never a banner or a
+     * sound, only its setting. Off until Rune has seen it: NVDB's priority roads miss 29 of Indre Fosen's
+     * 173 priority road plates (2026-12-27).
+     */
+    PRIORITY_ROAD(AlertPriority.LOW, AlertLevel.OFF, R.string.alert_priority_road, R.drawable.ic_sign_priority_road, banner = false),
     OVER_LIMIT(
         AlertPriority.HIGH,
         AlertLevel.CHIME,

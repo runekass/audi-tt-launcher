@@ -186,9 +186,56 @@ class RoadObjectsTest {
         assertTrue(url, url.contains("inkluder=egenskaper,lokasjon") && url.contains("trafikantgruppe=K"))
     }
 
+    private fun plateAt(sequence: Long, position: Double, side: String?) =
+        """{"type":"Punkt","veglenkesekvensid":$sequence,"relativPosisjon":$position,"retning":"MED"${side?.let { ",\"sideposisjon\":\"$it\"" } ?: ""}}"""
+
+    @Test
+    fun aPlateFacingAlongTheRoadHoldsForThatWayOfTheSequence() {
+        val with = obj(1, prop(1894, "Trafikk i metreringsretning"), plateAt(10, 0.3, "H"), "MOT")
+        val against = obj(2, prop(1894, "Trafikk mot metreringsretning"), plateAt(10, 0.4, "V"), "MOT")
+        val parsed = parseRoadObjectPage(RoadObjectKind.GIVE_WAY, page("$with,$against", 2))!!.objects
+        assertEquals(listOf(Travel.AGAINST, Travel.WITH), parsed.map { it.travel })
+        assertTrue(parsed.all { it.side == null && it.kind == RoadObjectKind.GIVE_WAY })
+    }
+
+    @Test
+    fun aPlateFacingOutHasItsSideByTheSequencesOwnWay() {
+        // Against the metering (MOT) or not, H is right of the link sequence's own direction.
+        val right = obj(1, prop(1894, "Parallelt fra veg"), plateAt(10, 0.3, "H"), "MOT")
+        val left = obj(2, prop(1894, "Parallelt fra veg"), plateAt(10, 0.4, "V"), "MED")
+        val middle = obj(3, prop(1894, "Parallelt fra veg"), plateAt(10, 0.5, "M"))
+        val untold = obj(4, prop(1894, "Parallelt fra veg"), plateAt(10, 0.6, null))
+        val parsed = parseRoadObjectPage(RoadObjectKind.STOP, page("$right,$left,$middle,$untold", 4))!!.objects
+        assertEquals(listOf(1L to PlateSide.RIGHT, 2L to PlateSide.LEFT), parsed.map { it.id to it.side })
+        assertTrue(parsed.all { it.travel == Travel.BOTH })
+    }
+
+    @Test
+    fun aPlateWhoseFacingOrWayIsNotKnownIsLeftOut() {
+        val noFacing = obj(1, "", plateAt(10, 0.3, "H"))
+        val otherFacing = obj(2, prop(1894, "Trafikk i begge retninger"), plateAt(10, 0.3, "H"))
+        val noWay = obj(3, prop(1894, "Trafikk i metreringsretning"), plateAt(10, 0.3, "H"), strekningRetning = null)
+        assertTrue(parseRoadObjectPage(RoadObjectKind.PRIORITY_END, page("$noFacing,$otherFacing,$noWay", 3))!!.objects.isEmpty())
+    }
+
+    @Test
+    fun platesAreAskedForByTheirSignNumberAndPriorityRoadsWithoutGeometry() {
+        val giveWay = roadObjectsUrl(RoadObjectKind.GIVE_WAY, Tile(2991, 271))
+        assertTrue(giveWay, giveWay.contains("/vegobjekter/96?") && giveWay.contains("&egenskap=5530%3D7642&"))
+        assertTrue(giveWay, giveWay.contains("&inkludergeometri=ingen"))
+        assertTrue(roadObjectsUrl(RoadObjectKind.STOP, Tile(2991, 271)).contains("egenskap=5530%3D7643"))
+        assertTrue(roadObjectsUrl(RoadObjectKind.PRIORITY_END, Tile(2991, 271)).contains("egenskap=5530%3D7645"))
+        val priority = roadObjectsUrl(RoadObjectKind.PRIORITY_ROAD, Tile(2991, 271))
+        assertTrue(priority, priority.contains("/vegobjekter/596?") && priority.contains("&inkludergeometri=ingen") && !priority.contains("egenskap="))
+        assertTrue(!roadObjectsUrl(RoadObjectKind.SPEED_CAMERA, Tile(2991, 271)).contains("inkludergeometri"))
+    }
+
     @Test
     fun tileFileRoundTripsAndRejectsDamage() {
         val objects = listOf(
+            RoadObject(5, RoadObjectKind.GIVE_WAY, 10, 0.3, 0.3, Travel.BOTH, side = PlateSide.RIGHT),
+            RoadObject(6, RoadObjectKind.STOP, 10, 0.4, 0.4, Travel.AGAINST),
+            RoadObject(7, RoadObjectKind.PRIORITY_ROAD, 10, 0.0, 1.0),
             RoadObject(1, RoadObjectKind.SPEED_CAMERA, 625292, 0.24, 0.24, Travel.WITH),
             RoadObject(2, RoadObjectKind.WILDLIFE, 443558, 0.08, 0.73),
             RoadObject(3, RoadObjectKind.AVERAGE_SPEED, 1126308, 0.08, 0.43, Travel.AGAINST, lengthMeters = 3509.0),
@@ -201,5 +248,7 @@ class RoadObjectsTest {
         assertEquals(123L to objects, decodeObjectTile(text.lines()))
         assertNull(decodeObjectTile(text.replace("SPEED_CAMERA", "ROCKET").lines()))
         assertNull(decodeObjectTile(listOf("R1;123")))
+        // A tile in the format before the plates' side is fetched again.
+        assertNull(decodeObjectTile(listOf("O3;123", "1\tSPEED_CAMERA\t625292\t0.24\t0.24\tW\t-\t-\t-\t-")))
     }
 }

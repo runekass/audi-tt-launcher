@@ -392,3 +392,21 @@ crossing first (Flakk-Rørvik is Fv 715).
 | Steering wheel Next and Previous still change station, and the carousel follows | |
 | The dock's thin icons and names are easy to read in sunlight, and the chosen one stands out | |
 | With a route running, the dock's light sits on Navigation, and its close icon is clear | |
+
+## 19. Priority road and give way
+
+Give way from NVDB is **unconfirmed** until Rune has seen it in the car. "Clear-cut" in the checks means
+one candidate road, not proven right. The diamond is off by default: turn on Settings > Alerts > Priority
+road (diamond) for these checks.
+
+| Check | Result |
+|---|---|
+| Fv 720, S4D1 m 4408: the plate facing out (side V, one municipal road within 20 m) shows give way on that side road, driving towards Fv 720 only | |
+| Fv 720, S2D1 m 8481: the plate facing out (side V, no car road within 20 m in NVDB) shows nothing; is there a road there? | |
+| Fv 715, S9D1 m 2798: the plate facing out (side H, two private roads within 20 m) shows nothing; which road is the sign for? | |
+| Give way appears about 150 m before, with its distance, never spoken, and goes when passed | |
+| Nothing shows on the priority road itself, or driving out of the side road away from the junction | |
+| The diamond shows on a priority road with a 206 sign, and is gone in roundabouts and when give way shows | |
+| The diamond does not flicker at junctions on the priority road | |
+| Where the real 206 or 208 signs are and the diamond is not (or the other way round): note the road and metre | |
+| Stop (204) chimes once; end of priority road (208) shows as it is passed (none in Indre Fosen) | |

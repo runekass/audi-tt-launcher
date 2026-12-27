@@ -449,7 +449,8 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
 
 ### Next, in this order (Rune, 2026-12-27)
 - [x] Media screen layout (built 2026-12-27, pull request #19, not yet in the car: HARDWARE_TESTS 18)
-- [ ] Priority road and duty to give way, from NVDB. Plan approved by Rune 2026-12-27 with changes:
+- [x] Priority road and duty to give way, from NVDB (built 2026-12-27, not yet in the car: HARDWARE_TESTS
+  19; the diamond is off by default until Rune decides). Plan approved by Rune 2026-12-27 with changes:
   - Checked in real answers (Indre Fosen): type 596 Forkjørsveg is a line on the links; type 96 Skiltplate,
     property 5530: 202 give way 7642, 204 stop 7643 (from the data catalogue), 206 priority road 7644,
     208 end 7645. Facing is property 1894 "Ansiktsside, rettet mot". Of 196 give-way plates, 165 are
@@ -492,6 +493,20 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   - Same tiles, cache and matching as the other road objects. Check on Fv 720 in Indre Fosen; replay the
     two trips in `trips/` and report how often each sign would have shown, counts only, never positions.
     Rune compares with the real signs (HARDWARE_TESTS)
+  - Built 2026-12-27 as approved (596 without geometry, sideposisjon by the link's own direction, 20 m for
+    rule 3), with Rune's four additions: a plate given by rule 3 to a side road that is a 596 stretch there
+    gives nothing; a plate given to a side road holds only for a car driving towards that junction on it;
+    "clear-cut" is one candidate, not proven; give way stays unconfirmed in HARDWARE_TESTS 19
+  - 596 against the 206 plates in Indre Fosen (addition 3): of 173 plates, 144 stand on a 596 stretch and
+    29 (17 %) do not (25 with no 596 end within 200 m, 4 with one 50-200 m away). So the diamond's setting
+    is off by default (Settings > Alerts > Priority road), told to Rune; give way and stop are on
+  - Replayed the two trips over the real NVDB tiles (counts only): trip 1 had 48 give-way plates in its
+    tiles (16 along the road, 6 kept with a junction past them; 32 facing out, 25 given to a side road),
+    trip 2 had 39 (13 along, 5 kept; 26 out, 20 given). No stop or end plates. Give way would have shown
+    once and twice. The diamond showed in 934 and 971 of 1,330 and 1,040 fixes. At first it went off and
+    on again within 5 s 14 and 18 times, every time from a second or two of an unsure match at a junction;
+    now a diamond shown stays through an unsure position on the same priority road for up to 5 s, never
+    comes on while unsure, and the trips give 3 and 4 periods, one gap under 5 s each, and none on under 5 s
 - [ ] Google place search in Navigation, its own step and pull request (Rune approved Google Places;
   plan to be proposed): Places Autocomplete (New) near the car with a session token, checking first
   whether the Places SDK works with Navigation SDK 8.2.0 or the web service is better, and the APK size;

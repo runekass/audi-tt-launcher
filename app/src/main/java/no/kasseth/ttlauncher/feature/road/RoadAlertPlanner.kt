@@ -15,6 +15,9 @@ const val LeadSeconds = 6.0
 /** Never later than this far before, as when crawling or the speed is not known. */
 const val MinLeadMeters = 50.0
 
+/** A give-way or stop sign is shown with its distance from about this far before. */
+const val PlateLeadMeters = 150.0
+
 /** An alert that is no longer ahead within this distance (or 2 s) was passed; further away it only lapses. */
 private const val PassedMeters = 30.0
 
@@ -96,8 +99,10 @@ class RoadAlertPlanner {
         // Those already alerted first, so a twin never takes the place of the one alerted.
         for (next in ahead.sortedBy { it.obj.id !in active }) {
             val id = next.obj.id
-            // An average speed check is followed from start to end by AverageSpeedTracker.
-            if (next.obj.kind == RoadObjectKind.AVERAGE_SPEED || id in passedAt) continue
+            // An average speed check is followed from start to end by AverageSpeedTracker; a priority road is
+            // the diamond on the speed sign; a plate facing out is only for its side road, once resolved.
+            if (next.obj.kind == RoadObjectKind.AVERAGE_SPEED || next.obj.kind == RoadObjectKind.PRIORITY_ROAD) continue
+            if (next.obj.side != null || id in passedAt) continue
             val last = active[id]
             if (last != null) {
                 if (last <= behind && next.meters > last + JumpMeters) {
@@ -189,6 +194,9 @@ class RoadAlertPlanner {
 
 /** How far before the object of [kind] the alert comes, at [speedMps]. */
 fun leadMeters(kind: RoadObjectKind, speedMps: Double?): Double {
+    if (kind == RoadObjectKind.GIVE_WAY || kind == RoadObjectKind.STOP) return maxOf(PlateLeadMeters, (speedMps ?: 0.0) * LeadSeconds)
+    // Shown as it is passed, for the few seconds until it is behind.
+    if (kind == RoadObjectKind.PRIORITY_END) return MinLeadMeters
     val seconds = if (kind == RoadObjectKind.SPEED_CAMERA) CameraLeadSeconds else LeadSeconds
     return maxOf(MinLeadMeters, (speedMps ?: 0.0) * seconds)
 }
@@ -202,4 +210,8 @@ val RoadObjectKind.alertType: AlertType
         RoadObjectKind.TOLL -> AlertType.TOLL
         RoadObjectKind.WILDLIFE -> AlertType.WILDLIFE
         RoadObjectKind.AVERAGE_SPEED -> AlertType.AVERAGE_SPEED
+        RoadObjectKind.PRIORITY_ROAD -> AlertType.PRIORITY_ROAD
+        RoadObjectKind.GIVE_WAY -> AlertType.GIVE_WAY
+        RoadObjectKind.STOP -> AlertType.STOP
+        RoadObjectKind.PRIORITY_END -> AlertType.PRIORITY_END
     }

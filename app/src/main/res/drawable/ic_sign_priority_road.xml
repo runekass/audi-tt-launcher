@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Our own shape: the priority road sign's diamond, an outline round a filled middle. Tinted by the code that shows it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,1L23,12 12,23 1,12zM12,3.8L3.8,12 12,20.2 20.2,12z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,6.5L17.5,12 12,17.5 6.5,12z" />
+</vector>

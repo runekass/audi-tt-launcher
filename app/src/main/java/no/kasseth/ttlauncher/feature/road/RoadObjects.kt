@@ -21,8 +21,12 @@ import no.kasseth.ttlauncher.feature.speed.Travel
  * are sent, never the car's position.
  */
 
-/** The kinds alerted, with their NVDB object type. */
-enum class RoadObjectKind(val nvdbType: Int) {
+/**
+ * The kinds alerted, with their NVDB object type. A sign plate (type 96) is one kind per sign: [plate] is
+ * its sign number's value of property 5530. NVDB's firewall rejects "OR" in a filter, so each is its own
+ * request.
+ */
+enum class RoadObjectKind(val nvdbType: Int, val plate: Int? = null) {
     /** ATK-punkt. */
     SPEED_CAMERA(162),
 
@@ -43,7 +47,22 @@ enum class RoadObjectKind(val nvdbType: Int) {
 
     /** Streknings-ATK: the average speed check, a stretch measured from its start to its end. */
     AVERAGE_SPEED(823),
+
+    /** Forkjørsveg: a stretch, only for the diamond beside the speed sign; never alerted. Fetched without geometry. */
+    PRIORITY_ROAD(596),
+
+    /** Sign 202, Vikeplikt. */
+    GIVE_WAY(96, plate = 7642),
+
+    /** Sign 204, Stopp. */
+    STOP(96, plate = 7643),
+
+    /** Sign 208, Forkjørsveg slutter. */
+    PRIORITY_END(96, plate = 7645),
 }
+
+/** Which side of its link sequence's own direction a plate stands on: NVDB's sideposisjon H and V. */
+enum class PlateSide { RIGHT, LEFT }
 
 /**
  * One object, placed on road link sequence [sequence] from relative position [from] to [to] (the same for
@@ -55,6 +74,10 @@ enum class RoadObjectKind(val nvdbType: Int) {
  * is the whole check's length, [startMeters] how far from the check's start the car enters this piece, and
  * [pieceMeters] the piece's own length, all NVDB's own metres. [cameras] are the speed cameras NVDB links
  * to the check.
+ *
+ * A sign plate facing the traffic one way has that way as its [travel]. One facing out from the road
+ * ("Parallelt fra veg") has a [side] instead and holds for no traffic on its own road: it is for a side
+ * road, which [resolvePriorityObjects] finds.
  */
 data class RoadObject(
     val id: Long,
@@ -67,6 +90,7 @@ data class RoadObject(
     val startMeters: Double? = null,
     val pieceMeters: Double? = null,
     val cameras: List<Long> = emptyList(),
+    val side: PlateSide? = null,
 )
 
 // Property ids from the data catalogue.
@@ -78,6 +102,10 @@ private const val TollKind = 9390
 private const val TollStatus = 13465
 private const val AverageDirection = 9519
 private const val AverageNumber = 12510
+private const val SignNumber = 5530
+
+/** Ansiktsside, rettet mot: which way a sign plate faces. */
+private const val PlateFacing = 1894
 
 /** Shorter average speed checks are pieces of one, as in the Eiksund tunnel, and are left out. */
 private const val MinAverageMeters = 500.0
@@ -97,6 +125,10 @@ fun roadObjectsUrl(kind: RoadObjectKind, tile: Tile, start: String? = null): Str
     append("?kartutsnitt=").append(tile.bbox())
     append("&srid=4326&inkluder=egenskaper,lokasjon")
     if (kind == RoadObjectKind.AVERAGE_SPEED) append(",vegsegmenter,relasjoner")
+    // A priority road comes whole wherever it touches the tile, 130 KB a tile with its line; without it, 2 KB.
+    // Where it lies on the road links is kept, and the tile's own road network shows where that is.
+    if (kind == RoadObjectKind.PRIORITY_ROAD || kind.plate != null) append("&inkludergeometri=ingen")
+    kind.plate?.let { append("&egenskap=").append(java.net.URLEncoder.encode("$SignNumber=$it", "UTF-8")) }
     append("&trafikantgruppe=K&antall=").append(NvdbPageSize)
     if (start != null) append("&start=").append(java.net.URLEncoder.encode(start, "UTF-8"))
 }
@@ -128,6 +160,7 @@ private fun parseObject(kind: RoadObjectKind, obj: JsonObject): List<RoadObject>
         ?.get("verdi")?.jsonPrimitive?.content
     val location = obj["lokasjon"] as? JsonObject
     var metering: Boolean? = null
+    var side: PlateSide? = null
     when (kind) {
         RoadObjectKind.SPEED_CAMERA -> metering = meteringWay(property(CameraDirection))
         // Only at road level: "I plan" with or without lights and barriers, never a bridge or underpass.
@@ -143,9 +176,24 @@ private fun parseObject(kind: RoadObjectKind, obj: JsonObject): List<RoadObject>
         }
         RoadObjectKind.WILDLIFE -> Unit
         RoadObjectKind.AVERAGE_SPEED -> return checkPieces(id, obj, property(AverageNumber), meteringWay(property(AverageDirection)))
+        RoadObjectKind.PRIORITY_ROAD -> Unit
+        RoadObjectKind.GIVE_WAY, RoadObjectKind.STOP, RoadObjectKind.PRIORITY_END -> {
+            // Only a plate whose facing is known: one way along the road, or out from it to one side.
+            when (val facing = property(PlateFacing)) {
+                "Parallelt fra veg" -> side = plateSide(location) ?: return emptyList()
+                else -> metering = when (facing) {
+                    "Trafikk i metreringsretning" -> true
+                    "Trafikk mot metreringsretning" -> false
+                    else -> return emptyList()
+                }
+            }
+        }
     }
+    val sequenceWithMetering = sequenceRunsMetering(location)
+    // A plate whose way cannot be told holds for nobody, rather than for both ways.
+    if (metering != null && sequenceWithMetering == null && kind.plate != null) return emptyList()
     val travel = metering?.let { withMetering ->
-        val sequenceWithMetering = sequenceRunsMetering(location) ?: return@let Travel.BOTH
+        if (sequenceWithMetering == null) return@let Travel.BOTH
         if (withMetering == sequenceWithMetering) Travel.WITH else Travel.AGAINST
     } ?: Travel.BOTH
     val placements = (location?.get("stedfestinger") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
@@ -154,7 +202,21 @@ private fun parseObject(kind: RoadObjectKind, obj: JsonObject): List<RoadObject>
         val point = placement["relativPosisjon"]?.jsonPrimitive?.doubleOrNull
         val from = point ?: placement["startposisjon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
         val to = point ?: placement["sluttposisjon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
-        RoadObject(id, kind, sequence, minOf(from, to), maxOf(from, to), travel)
+        RoadObject(id, kind, sequence, minOf(from, to), maxOf(from, to), travel, side = side)
+    }
+}
+
+/**
+ * The side a plate stands on, against its link sequence's own direction, not the metering: checked on 2,035
+ * plates and sign posts in Indre Fosen with their own position (2026-12-27), 2,033 of them on the side this
+ * gives, all 41 on links metered against the link among them. Null for one on the middle or not told.
+ */
+private fun plateSide(location: JsonObject?): PlateSide? {
+    val placement = (location?.get("stedfestinger") as? JsonArray)?.singleOrNull() as? JsonObject ?: return null
+    return when (placement["sideposisjon"]?.jsonPrimitive?.content) {
+        "H" -> PlateSide.RIGHT
+        "V" -> PlateSide.LEFT
+        else -> null
     }
 }
 
@@ -267,11 +329,12 @@ private fun sequenceRunsMetering(location: JsonObject?): Boolean? {
 }
 
 /** The tile file's format, so a change can be recognised and the tile fetched again. */
-private const val ObjectTileFormat = "O3"
+private const val ObjectTileFormat = "O4"
 
 /**
- * First line `O3;fetch time`, then one object a line, split by tabs: id, kind, sequence, from, to, travel,
- * length, start and piece metres (`-` when none) and the linked cameras (`-`, or ids split by commas).
+ * First line `O4;fetch time`, then one object a line, split by tabs: id, kind, sequence, from, to, travel,
+ * length, start and piece metres (`-` when none), the linked cameras (`-`, or ids split by commas) and a
+ * plate's side (`-`, `R` or `L`).
  */
 internal fun encodeObjectTile(fetchedAt: Long, objects: List<RoadObject>): String = buildString {
     append(ObjectTileFormat).append(';').append(fetchedAt).append('\n')
@@ -281,6 +344,7 @@ internal fun encodeObjectTile(fetchedAt: Long, objects: List<RoadObject>): Strin
             it.travel.name.first().toString(), it.lengthMeters?.toString() ?: "-",
             it.startMeters?.toString() ?: "-", it.pieceMeters?.toString() ?: "-",
             it.cameras.ifEmpty { null }?.joinToString(",") ?: "-",
+            it.side?.name?.first()?.toString() ?: "-",
         ).joinTo(this, "\t")
         append('\n')
     }
@@ -293,7 +357,7 @@ internal fun decodeObjectTile(lines: List<String>): Pair<Long, List<RoadObject>>
     val time = fetchedAt.toLongOrNull() ?: return null
     val objects = lines.drop(1).filter { it.isNotBlank() }.map { row ->
         val f = row.split('\t')
-        if (f.size != 10) return null
+        if (f.size != 11) return null
         val (length, start, piece) = f.subList(6, 9).map { if (it == "-") null else it.toDoubleOrNull() ?: return null }
         RoadObject(
             id = f[0].toLongOrNull() ?: return null,
@@ -306,6 +370,7 @@ internal fun decodeObjectTile(lines: List<String>): Pair<Long, List<RoadObject>>
             startMeters = start,
             pieceMeters = piece,
             cameras = if (f[9] == "-") emptyList() else f[9].split(',').map { it.toLongOrNull() ?: return null },
+            side = if (f[10] == "-") null else PlateSide.entries.find { it.name.first().toString() == f[10] } ?: return null,
         )
     }
     return time to objects

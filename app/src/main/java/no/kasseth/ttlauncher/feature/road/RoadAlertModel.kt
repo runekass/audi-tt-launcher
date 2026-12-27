@@ -10,6 +10,9 @@ import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.feature.alerts.AlertCentre
 import no.kasseth.ttlauncher.feature.alerts.AlertType
 import no.kasseth.ttlauncher.feature.speed.SpeedSignModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The road alerts from NVDB for as long as the app runs, so they also come while Google Maps is in front:
@@ -25,9 +28,15 @@ class RoadAlertModel(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val planner = RoadAlertPlanner()
+    private val diamond = PriorityDiamond()
     private val average = AverageSpeedTracker()
     private val nextLimit = NextLimitPlanner()
     private var started = false
+
+    private val _priorityRoad = MutableStateFlow(false)
+
+    /** Whether the diamond shows beside the speed sign (see [priorityDiamond]). */
+    val priorityRoad: StateFlow<Boolean> = _priorityRoad.asStateFlow()
 
     /** Safe to call again. */
     fun start() {
@@ -47,6 +56,7 @@ class RoadAlertModel(
         // While unsure, the road ahead is only the car's own link; the planner starts nothing new on it.
         val pieces = position?.let { roadAhead(it, road.graph, planner.lookaheadMeters(it.speedMps?.toDouble())) }.orEmpty()
         val ahead = objectsAhead(pieces, road.objects)
+        _priorityRoad.value = diamond.update(position, ahead, road.objects, clock()) && alerts.isOn(AlertType.PRIORITY_ROAD)
         val live = sign.sign?.takeIf { it.live }?.kmh
         // Where the sign cannot know the limit, as in a tunnel, NVDB's for the road position; never the kept one,
         // and none where a road message gives a temporary limit.

@@ -410,6 +410,11 @@
     <string name="alert_pedestrian_crossing">Pedestrian crossing</string>
     <string name="alert_service">Service due</string>
     <string name="alert_toll">Toll station</string>
+    <string name="alert_stop">Stop</string>
+    <string name="alert_give_way">Give way</string>
+    <string name="alert_priority_end">End of priority road</string>
+    <string name="alert_priority_road">Priority road (diamond)</string>
+    <string name="speed_priority_road">Priority road</string>
     <string name="alert_speed">%1$d km/h</string>
     <string name="alert_average_left">%1$s left</string>
     <string name="alert_average_now">avg %1$d</string>

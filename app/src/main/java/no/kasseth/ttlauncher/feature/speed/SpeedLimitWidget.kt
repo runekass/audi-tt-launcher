@@ -71,14 +71,16 @@ private val SourceHeight = 150.dp
 @Composable
 fun SpeedLimitWidget() {
     if (LocalInspectionMode.current) {
-        SpeedLimitContent(SpeedSignState(SignState(80, live = true), SyncStatus.LIVE, speed = 72), onToggleSound = {})
+        SpeedLimitContent(SpeedSignState(SignState(80, live = true), SyncStatus.LIVE, speed = 72), priorityRoad = true, onToggleSound = {})
         return
     }
     val context = LocalContext.current
-    val model = remember { (context.applicationContext as LauncherApplication).speedSign }
+    val app = remember { context.applicationContext as LauncherApplication }
+    val model = app.speedSign
     val state by model.state.collectAsStateWithLifecycle()
+    val priorityRoad by app.roadAlerts.priorityRoad.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    SpeedLimitContent(state) {
+    SpeedLimitContent(state, priorityRoad) {
         scope.launch {
             try {
                 model.setSound(!state.soundOn)
@@ -99,9 +101,9 @@ private fun VariableKind.label(): Int = when (this) {
     VariableKind.OTHER -> R.string.speed_variable_other
 }
 
-/** [onToggleSound] is null where the setting cannot be saved. */
+/** [onToggleSound] is null where the setting cannot be saved. [priorityRoad] shows the diamond. */
 @Composable
-private fun SpeedLimitContent(state: SpeedSignState, onToggleSound: (() -> Unit)?) {
+private fun SpeedLimitContent(state: SpeedSignState, priorityRoad: Boolean = false, onToggleSound: (() -> Unit)?) {
     val sign = state.sign
     val reason = (sign?.reason ?: state.note)?.let { stringResource(it) }
     val variableNote = state.variable?.let {
@@ -112,8 +114,32 @@ private fun SpeedLimitContent(state: SpeedSignState, onToggleSound: (() -> Unit)
         SignAndNotes(sign?.kmh, note, state.speed, state.over)
         SignStatus(state.sync, reason, Modifier.align(Alignment.TopStart))
         if (onToggleSound != null) SoundButton(state.soundOn, onToggleSound, Modifier.align(Alignment.TopEnd))
+        if (priorityRoad) PriorityDiamond(Modifier.align(Alignment.BottomStart).padding(10.dp))
     }
 }
+
+private val DiamondYellow = Color(0xFFF6C700)
+
+/** The priority road sign: a yellow diamond in a white edge, with a thin dark rim so it stands out on dark glass. */
+@Composable
+private fun PriorityDiamond(modifier: Modifier) {
+    val description = stringResource(R.string.speed_priority_road)
+    Canvas(modifier.size(DiamondSize).semantics { contentDescription = description }) {
+        fun diamond(inset: Float) = androidx.compose.ui.graphics.Path().apply {
+            val c = size.width / 2
+            moveTo(c, inset)
+            lineTo(size.width - inset, c)
+            lineTo(c, size.height - inset)
+            lineTo(inset, c)
+            close()
+        }
+        drawPath(diamond(0f), SignBlack)
+        drawPath(diamond(size.width * 0.04f), SignWhite)
+        drawPath(diamond(size.width * 0.2f), DiamondYellow)
+    }
+}
+
+private val DiamondSize = 44.dp
 
 /** A bolt, always shown: green when the limit is known for this road, yellow while finding it, red without a signal. */
 @Composable
@@ -249,7 +275,7 @@ internal fun SpeedSign(kmh: Int?, over: Boolean, modifier: Modifier) {
 @Composable
 private fun SpeedLimitPreview() {
     LauncherTheme {
-        SpeedLimitContent(SpeedSignState(SignState(80, live = true), SyncStatus.LIVE, speed = 76), onToggleSound = {})
+        SpeedLimitContent(SpeedSignState(SignState(80, live = true), SyncStatus.LIVE, speed = 76), priorityRoad = true, onToggleSound = {})
     }
 }
 
