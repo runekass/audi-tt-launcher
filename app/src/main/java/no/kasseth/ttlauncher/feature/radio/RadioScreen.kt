@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
@@ -180,7 +182,7 @@ fun RadioScreen(
                             ) { panel = PodcastPanel.FIND }
                         }
                         RoundButton(
-                            R.drawable.ic_settings,
+                            R.drawable.ic_dock_settings,
                             stringResource(if (source == Source.PODCASTS) R.string.podcast_settings else R.string.radio_settings),
                             TopButton,
                         ) { showSettings = true }
@@ -288,8 +290,26 @@ private fun MediaTab(title: String, selected: Boolean, onClick: () -> Unit) {
             maxLines = 1,
         )
         // The line's middle at TabsLine.
-        Box(Modifier.padding(top = (TabsLine - TabsMiddle - TabText / 2 - 1.5f).dp).width(TabLine).height(3.dp)
-            .background(if (selected) colors.primary else Color.Transparent))
+        val line = colors.primary
+        Box(
+            Modifier.padding(top = (TabsLine - TabsMiddle - TabText / 2 - 1f).dp).width(TabLine).height(2.dp)
+                .drawBehind {
+                    if (!selected) return@drawBehind
+                    // A soft glow of about 8 dp round the line, strongest in its middle.
+                    val glow = 8.dp.toPx()
+                    val radius = size.width / 2 + glow
+                    val middle = center
+                    scale(1f, (size.height / 2 + glow) / radius, middle) {
+                        drawCircle(
+                            Brush.radialGradient(0f to line.copy(alpha = 0.35f), 1f to Color.Transparent, center = middle, radius = radius),
+                            radius = radius,
+                            center = middle,
+                        )
+                    }
+                    // Brightest in the middle, fading towards both ends.
+                    drawRect(Brush.horizontalGradient(0f to line.copy(alpha = 0.1f), 0.5f to line, 1f to line.copy(alpha = 0.1f)))
+                },
+        )
     }
 }
 

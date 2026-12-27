@@ -1096,3 +1096,12 @@ Road messages on the route:
   playing (paging in `BarPages.kt`, tested). The Play/Settings bar under it was removed so the dock fits.
 - **Podcasts** use the same background, card and bar: the episode's picture where the large station
   stands, with ⏪15 ▶/❚❚ 30⏩ at 64 dp and the progress in the card, the episodes on the right.
+- **Icons and light (Rune's second target, 2026-12-27):** the flat dock (Elegance) has thin outline icons
+  copied from Lucide as vector drawables (ISC licence; the notice is in `licenses/lucide-LICENSE.txt` and
+  each file), 32 dp with a 2 dp line, and the outline gear at the media screen's top right. Its band, top
+  line, chosen button and dividers follow Rune's ice blue numbers, turned to the chosen colour with the
+  themes' tint; the light is centred on the chosen button, or the middle when none is. Neutral and Sport
+  keep their framed docks. The large tile's edge is 1.5 dp with light inside and out, made of gradients
+  (`edgeGlow`: linear on the sides, radial in the corners), not blur or rings. The tab line is 2 dp,
+  brightest in the middle, with a soft glow. See-through logos are cropped to what is drawn (plain-Kotlin
+  `drawnBounds`, tested) and fill 78 % of their plate; logos with their own background still fill the tile.

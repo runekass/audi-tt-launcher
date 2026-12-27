@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -67,6 +68,7 @@ import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.ui.theme.IceBlue
+import no.kasseth.ttlauncher.ui.theme.edgeGlow
 import no.kasseth.ttlauncher.ui.theme.tintOf
 
 /** A swipe this long moves the row one station: about one tile on the wall. */
@@ -74,9 +76,6 @@ private val SwipeStep = 70.dp
 
 /** The size the logos are laid out at before they are bent onto the wall. */
 private val LogoSize = 164.dp
-
-/** How many rings make the large tile's halo, 2 dp each. */
-private const val HaloRings = 7
 
 /** The logos' corners on the wall. */
 private val LogoCorner = RoundedCornerShape(5.dp)
@@ -91,7 +90,19 @@ private val TappedSlots = (FirstSlot + 1..LastSlot - 1).filter { it != 0 }
  * The media screen's colours, from the theme: a nearly black [screen] with one soft [glow], the [card]'s
  * glass and its [edge]. Made from Rune's target picture in ice blue, and turned to the chosen colour.
  */
-class MediaColors(val screen: Color, val glow: Color, val card: Color, val edge: Color, val lit: Color)
+class MediaColors(
+    val screen: Color,
+    val glow: Color,
+    val card: Color,
+    val edge: Color,
+    val lit: Color,
+    /** The large tile: its edge, the light just inside it, its glass from top to bottom, and its glow. */
+    val tileEdge: Color,
+    val tileInner: Color,
+    val tileTop: Color,
+    val tileBottom: Color,
+    val tileGlow: Color,
+)
 
 @Composable
 fun mediaColors(): MediaColors {
@@ -104,6 +115,11 @@ fun mediaColors(): MediaColors {
             card = tintOf(Color(0xFF0C1A2A), accent, base).copy(alpha = 0.8f),
             edge = tintOf(Color(0xFF3A5F7C), accent, base),
             lit = accent,
+            tileEdge = tintOf(Color(0xFF6CC3E0), accent, base),
+            tileInner = tintOf(Color(0xFF307D9C), accent, base),
+            tileTop = tintOf(Color(0xFF1B3040), accent, base),
+            tileBottom = tintOf(Color(0xFF203849), accent, base),
+            tileGlow = tintOf(Color(0xFF54CDEE), accent, base),
         )
     }
 }
@@ -332,8 +348,22 @@ private fun EdgeFades(screen: Color, sx: Float) {
 /** A logo on its plate, filling the tile, with small round corners. */
 @Composable
 private fun WallLogo(station: RadioStation, modifier: Modifier) {
-    Box(modifier.clip(LogoCorner).background(plateOf(station))) {
-        StationLogo(station, Modifier.fillMaxSize())
+    PlateLogo(station, modifier.clip(LogoCorner))
+}
+
+/**
+ * [station]'s logo on its plate. A see-through logo is cropped to what is drawn and fills [LogoShare] of
+ * the plate along its longest side, centred; a logo with its own background fills it all.
+ */
+@Composable
+private fun PlateLogo(station: RadioStation, modifier: Modifier) {
+    val seeThrough = logoPlate(station.id) != null
+    Box(modifier.background(plateOf(station)), contentAlignment = Alignment.Center) {
+        if (seeThrough) {
+            StationLogo(station, Modifier.fillMaxSize(LogoShare), trim = true)
+        } else {
+            StationLogo(station, Modifier.fillMaxSize())
+        }
     }
 }
 
@@ -363,31 +393,15 @@ private fun LargeTile(
     val count = stations.size
     val shape = RoundedCornerShape(LargeRadius.dp)
     val station = stations[Math.floorMod(shown.value.roundToInt(), count)]
-    val edge = lerp(colors.lit, Color.White, 0.35f)
+    val edge = colors.tileEdge
     Box(
         modifier
-            .drawBehind {
-                // A soft halo close round the tile's edge, as in Rune's target: rings fading outwards.
-                val ring = 2.dp.toPx()
-                for (i in 1..HaloRings) {
-                    val grow = ring * i
-                    drawRoundRect(
-                        colors.lit.copy(alpha = 0.22f * (1f - i / (HaloRings + 1f))),
-                        topLeft = Offset(-grow, -grow),
-                        size = Size(size.width + 2 * grow, size.height + 2 * grow),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(LargeRadius.dp.toPx() + grow),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(ring),
-                    )
-                }
-            }
+            .largeTileLight(colors)
             .semantics(mergeDescendants = true) {
                 contentDescription = station.name
                 selected = true
             }
             .clip(shape)
-            // Lighter glass than the card, round the logo's plate.
-            .background(lerp(colors.card.copy(alpha = 1f), colors.lit, 0.16f))
-            .border(2.dp, edge, shape)
             .combinedClickable(
                 onClick = onClick,
                 onClickLabel = clickLabel,
@@ -402,9 +416,9 @@ private fun LargeTile(
                 Modifier.size(LargePlate.dp).graphicsLayer {
                     val t = (shown.value - base).coerceIn(0f, 1f)
                     alpha = if (step == 0) 1f - t else t
-                }.clip(LogoCorner).background(plateOf(shownStation)),
+                }.clip(LogoCorner),
             ) {
-                StationLogo(shownStation, Modifier.fillMaxSize())
+                PlateLogo(shownStation, Modifier.fillMaxSize())
             }
         }
         Box(
@@ -420,6 +434,35 @@ private fun LargeTile(
                 tint = colors.lit,
             )
         }
+    }
+}
+
+/**
+ * The large tile's light, after Rune's target: a close, bright glow of about 5 dp and a wide, weak one
+ * gone after about 25 dp outside its edge; glass from [MediaColors.tileTop] to a little lighter at the
+ * bottom inside, lit from the edge inwards over about 11 dp; and a 1.5 dp edge. All gradients: no blur and
+ * no steps. Used by the radio's large station and the podcast's picture.
+ */
+fun Modifier.largeTileLight(colors: MediaColors): Modifier = drawWithCache {
+    val radius = LargeRadius.dp.toPx()
+    val rect = androidx.compose.ui.geometry.Rect(Offset.Zero, size)
+    val glass = Brush.verticalGradient(listOf(colors.tileTop, colors.tileBottom))
+    val edgeWidth = 1.5.dp.toPx()
+    val corner = androidx.compose.ui.geometry.CornerRadius(radius)
+    val rounded = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(rect, corner)) }
+    onDrawWithContent {
+        edgeGlow(rect, radius, 25.dp.toPx(), colors.tileGlow.copy(alpha = 0.16f))
+        edgeGlow(rect, radius, 5.dp.toPx(), colors.tileGlow.copy(alpha = 0.45f))
+        drawRoundRect(glass, cornerRadius = corner)
+        clipPath(rounded) { edgeGlow(rect, radius, 11.dp.toPx(), colors.tileInner, inside = true) }
+        drawContent()
+        drawRoundRect(
+            colors.tileEdge,
+            topLeft = Offset(edgeWidth / 2, edgeWidth / 2),
+            size = Size(size.width - edgeWidth, size.height - edgeWidth),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius - edgeWidth / 2),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(edgeWidth),
+        )
     }
 }
 

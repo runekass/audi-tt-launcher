@@ -66,8 +66,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import no.kasseth.ttlauncher.feature.radio.BarTop
 import no.kasseth.ttlauncher.feature.radio.CardBottom
 import no.kasseth.ttlauncher.feature.radio.CardLeft
@@ -86,6 +84,7 @@ import no.kasseth.ttlauncher.feature.radio.MirrorOf
 import no.kasseth.ttlauncher.feature.radio.PagedBar
 import no.kasseth.ttlauncher.feature.radio.RadioStatus
 import no.kasseth.ttlauncher.feature.radio.RoundButton
+import no.kasseth.ttlauncher.feature.radio.largeTileLight
 import no.kasseth.ttlauncher.feature.radio.mediaColors
 import no.kasseth.ttlauncher.feature.radio.statusText
 import no.kasseth.ttlauncher.ui.theme.Bar
@@ -143,9 +142,7 @@ fun PodcastStage(podcast: PodcastHandle, onOpenSeasons: () -> Unit, modifier: Mo
         val shape = RoundedCornerShape(LargeRadius.dp)
         Picture(
             state.playing?.imageUrl,
-            Modifier.offset((LargeLeft * sx).dp, LargeTop.dp).size(side.dp)
-                .clip(shape)
-                .border(2.dp, lerp(colors.lit, Color.White, 0.35f), shape),
+            Modifier.offset((LargeLeft * sx).dp, LargeTop.dp).size(side.dp).largeTileLight(colors).clip(shape),
         )
         MediaCard(Modifier.offset((CardLeft * sx).dp, CardTop.dp).size(((CardRight - CardLeft) * sx).dp, (CardBottom - CardTop).dp)) {
             PodcastCard(podcast)

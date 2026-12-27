@@ -389,3 +389,5 @@ crossing first (Flakk-Rørvik is Fv 715).
 | Podcasts: ⏪15 ▶/❚❚ 30⏩ in the card are easy to hit while parked; the progress moves | |
 | Settings top right, and Search for podcasts, open and Back returns | |
 | Steering wheel Next and Previous still change station, and the carousel follows | |
+| The dock's thin icons and names are easy to read in sunlight, and the chosen one stands out | |
+| With a route running, the dock's light sits on Navigation, and its close icon is clear | |

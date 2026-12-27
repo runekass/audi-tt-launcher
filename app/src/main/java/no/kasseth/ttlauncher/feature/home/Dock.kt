@@ -2,6 +2,27 @@ package no.kasseth.ttlauncher.feature.home
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import no.kasseth.ttlauncher.ui.theme.IceBlue
+import no.kasseth.ttlauncher.ui.theme.tintOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -73,20 +94,7 @@ fun Dock(actions: DockActions, shown: DockItem? = null) {
     val look = LocalSkin.current.dock
     val flat = look.color
     if (flat != null) {
-        val accent = MaterialTheme.colorScheme.primary
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().height(look.height).background(flat).drawBehind {
-                // The line in the accent along the top.
-                drawRect(accent.copy(alpha = 0.8f), size = Size(size.width, 1.dp.toPx()))
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            val width = min(FlatButtonWidth, (maxWidth - 6.dp) / labels.size)
-            Row(Modifier.height(look.height), verticalAlignment = Alignment.CenterVertically) {
-                BarDivider()
-                DockButtons(actions, labels, lit, stacked = true, width = width, divider = true)
-            }
-        }
+        LitDock(actions, labels, lit, shown, look.height)
     } else {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = DockMargin)) {
             // Each part gets an equal share, less the dividers.
@@ -149,3 +157,164 @@ private fun RowScope.DockButtons(
 }
 
 private class DockButton(val item: DockItem, @DrawableRes val icon: Int, val onClick: (() -> Unit)?)
+
+/**
+ * The flat dock's light, after Rune's target picture in ice blue, turned to the chosen colour: the band,
+ * its top line from [lineMiddle] at the light's centre to [lineSide] at the screen's sides, the chosen
+ * button's glass and line, the dividers, and the icons and names.
+ */
+private class DockLight(private val accent: Color) {
+    private fun tint(color: Long) = tintOf(Color(color), accent, IceBlue.color)
+    val bandTop = tint(0xFF121C26)
+    val bandBottom = tint(0xFF141824)
+    val lineMiddle = tint(0xFF54CDEE)
+    val lineSide = tint(0xFF2B4052)
+    val chosenTop = tint(0xFF142C3F)
+    val chosenBottom = tint(0xFF2C607C)
+    val chosenLine = tint(0xFF2DCDF5)
+    val divider = tint(0xFF4E8CAC)
+    val dividerLit = tint(0xFF5ACDF0)
+    val off = tint(0xFF86B3CA)
+    val on = tint(0xFF7FE6FB)
+}
+
+/** The names in the flat dock. */
+private val DockNameSize = 15.5.sp
+
+/** A divider, and the line along the top, are this thick. */
+private val TopLine = 2.dp
+
+/**
+ * The flat dock: thin outline icons over their names, the chosen one lit, and a line along the top that is
+ * brightest over the chosen button (or the middle, when none is) and lights the band just above and below
+ * it. It runs unbroken over the chosen button.
+ */
+@Composable
+private fun LitDock(actions: DockActions, labels: List<String>, lit: (DockItem) -> Boolean, shown: DockItem?, height: Dp) {
+    val accent = MaterialTheme.colorScheme.primary
+    val light = remember(accent) { DockLight(accent) }
+    val items = listOf(
+        DockButton(DockItem.APPS, R.drawable.ic_dock_apps, actions.onApps),
+        DockButton(
+            DockItem.NAVIGATION,
+            if (actions.routeActive) R.drawable.ic_dock_close else R.drawable.ic_dock_navigation,
+            actions.onNavigation,
+        ),
+        DockButton(DockItem.MEDIA, R.drawable.ic_dock_media, actions.onMedia),
+        DockButton(DockItem.PHONE, R.drawable.ic_dock_phone, actions.onPhone),
+        DockButton(DockItem.SETTINGS, R.drawable.ic_dock_settings, actions.onSettings),
+    )
+    // The light follows the screen shown, or Navigation while a route runs.
+    val chosen = items.indexOfFirst { it.item == shown }.takeIf { it >= 0 } ?: items.indexOfFirst { lit(it.item) }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
+        val width = min(FlatButtonWidth, (maxWidth - 6.dp) / labels.size)
+        val rowWidth = width * items.size + 1.dp * (items.size + 1)
+        val centre = if (chosen >= 0) {
+            (maxWidth - rowWidth) / 2 + 1.dp * (chosen + 1) + width * chosen + width / 2
+        } else {
+            maxWidth / 2
+        }
+        Box(
+            Modifier.fillMaxWidth().height(height).drawWithCache {
+                val band = Brush.verticalGradient(listOf(light.bandTop, light.bandBottom))
+                val at = (centre.toPx() / size.width).coerceIn(0.01f, 0.99f)
+                val line = Brush.horizontalGradient(0f to light.lineSide, at to light.lineMiddle, 1f to light.lineSide)
+                val glowRadius = size.width * 0.5f
+                val glowCentre = Offset(centre.toPx(), TopLine.toPx() / 2)
+                val glow = Brush.radialGradient(
+                    0f to light.lineMiddle.copy(alpha = 0.3f),
+                    1f to Color.Transparent,
+                    center = glowCentre,
+                    radius = glowRadius,
+                )
+                // The light reaches about 16 dp above and below the line.
+                val squash = 16.dp.toPx() / glowRadius
+                onDrawWithContent {
+                    drawRect(band)
+                    drawContent()
+                    // Over the buttons, so the line runs unbroken over the chosen one.
+                    scale(1f, squash, glowCentre) { drawCircle(glow, glowRadius, glowCentre) }
+                    drawRect(line, size = Size(size.width, TopLine.toPx()))
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(Modifier.height(height), verticalAlignment = Alignment.CenterVertically) {
+                items.forEachIndexed { i, button ->
+                    LitDivider(if (i == chosen || i == chosen + 1) light.dividerLit else light.divider)
+                    LitDockButton(button, labels[i], on = lit(button.item), chosen = i == chosen, light = light, width = width)
+                }
+                LitDivider(if (chosen == items.lastIndex) light.dividerLit else light.divider)
+            }
+        }
+    }
+}
+
+/** 1 dp, fading out at both ends. */
+@Composable
+private fun LitDivider(color: Color) {
+    Box(
+        Modifier.width(1.dp).fillMaxHeight(0.7f)
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to color, 1f to Color.Transparent)),
+    )
+}
+
+@Composable
+private fun LitDockButton(button: DockButton, label: String, on: Boolean, chosen: Boolean, light: DockLight, width: Dp) {
+    val enabled = button.onClick != null
+    Box(
+        Modifier.width(width).fillMaxHeight()
+            .then(if (chosen) Modifier.drawBehind { chosenGlass(light) } else Modifier)
+            .semantics(mergeDescendants = true) { selected = on }
+            .clickable(enabled = enabled, role = Role.Button) { button.onClick?.invoke() }
+            .alpha(if (enabled) 1f else DimmedAlpha),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val iconColor = if (on) light.on else light.off
+            Icon(
+                painterResource(button.icon),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp).then(
+                    if (on) {
+                        // A soft glow of about 4 dp round the lit icon.
+                        Modifier.drawBehind {
+                            val radius = size.minDimension / 2 + 4.dp.toPx()
+                            drawCircle(
+                                Brush.radialGradient(0.55f to light.on.copy(alpha = 0.28f), 1f to Color.Transparent, center = center, radius = radius),
+                                radius,
+                            )
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+                tint = iconColor,
+            )
+            Text(
+                label,
+                color = if (on) Color.White else light.off,
+                fontSize = DockNameSize,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+/** The chosen button's glass: darker at the top, a little light just under the top line, and a line along the bottom. */
+private fun DrawScope.chosenGlass(light: DockLight) {
+    drawRect(Brush.verticalGradient(listOf(light.chosenTop, light.chosenBottom)))
+    val under = TopLine.toPx()
+    drawRect(
+        Brush.verticalGradient(0f to light.lineMiddle.copy(alpha = 0.22f), 1f to Color.Transparent, startY = under, endY = under + 12.dp.toPx()),
+        topLeft = Offset(0f, under),
+        size = Size(size.width, 12.dp.toPx()),
+    )
+    val line = 2.dp.toPx()
+    drawRect(light.chosenLine, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+}
+
+/** Phone is this faint while it cannot be used. */
+private const val DimmedAlpha = 0.38f
