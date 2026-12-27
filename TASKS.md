@@ -100,6 +100,27 @@ an architecture overview and a plan for Phase 1, for Rune's approval.
 - [ ] Destination names are cut off on a one-cell button; consider a shorter text size or a 2x1 default
 - [ ] Later: app search, favorites, opening Android's app details, one preferred navigation app
 
+### The new look (Rune's pictures, 2026-12-27)
+One pull request per step, each planned and approved on its own.
+- [x] 1 Elegance's new look and a choice of colour in every theme (built 2026-12-27):
+  - Each theme has its own colours and remembers its choice; the first is the default, so Sport and Neutral
+    look as before. Elegance: ice blue, violet, coral, amber, green, silver. Sport: red, white, amber, ice
+    blue. Neutral: peach, ice blue, green, white. The colour changes only the accent and the tints from it
+  - Elegance: dark blue glass tiles, a top bar with a thin line, a flat dock with the names under the icons
+    and the screen shown lit. The radio screen has the dock too. No blur
+  - The car's speed, speed signs, warnings, the editor and errors never follow the colour
+  - Settings > Theme: the themes, and below them the colours as large buttons
+  - Unit tests of the contrast in every colour, and screenshots on the emulator at 1024x600; not yet in the car
+- [ ] 2 A fixed map start page: the map on the whole screen; the next turn top left, the arrival top right,
+  the speed and limit bottom left, the radio bottom right. The widget pages stay a swipe away. The ferry line
+  comes with 4c. Google draws the route and the map
+- [ ] 3 The turn window: opens 150 m before a turn (one named constant), on the right, about 257 x 408 dp, over
+  the arrival and radio cards. The distance, the road name, a progress bar, a large arrow, and the lanes when
+  Google gives them. Data from `NavUpdatesService`. Closes after the turn; stays open if the next turn is also
+  within 150 m. Never covers the speed, the limit or an alert. Gone when guidance stops or its data is old
+- [ ] 4 Later: the junction's real shape from NVDB, only when Google's route surely matches the road;
+  otherwise the large arrow stays
+
 ## Milestone 4: internet radio and media
 - [x] Twelve Norwegian stations, each address checked to answer with audio (2026-12-22)
 - [x] Media3 playback in the background, with audio focus and notification and media button controls

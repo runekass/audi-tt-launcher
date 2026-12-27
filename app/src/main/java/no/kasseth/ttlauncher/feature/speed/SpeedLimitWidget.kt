@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import no.kasseth.ttlauncher.app.LauncherApplication
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.ui.theme.CarSpeedWhite
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
+import no.kasseth.ttlauncher.ui.theme.WarningAmber
 
 /** A touch target big enough to hit while driving. */
 private val SoundButtonSize = 52.dp
@@ -152,7 +154,7 @@ private fun SoundButton(on: Boolean, onClick: () -> Unit, modifier: Modifier) {
             painterResource(if (on) R.drawable.ic_volume_on else R.drawable.ic_volume_off),
             contentDescription = stringResource(if (on) R.string.speed_sound_on else R.string.speed_sound_off),
             modifier = Modifier.size(28.dp),
-            tint = if (on) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            tint = if (on) MaterialTheme.colorScheme.onSurfaceVariant else WarningAmber,
         )
     }
 }
@@ -172,7 +174,7 @@ private fun SignAndNotes(kmh: Int?, note: String?, speed: Int?, over: Boolean) {
                     stringResource(R.string.speed_current, speed),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = if (over) FontWeight.Bold else null,
-                    color = if (over) SignRed else MaterialTheme.colorScheme.onSurface,
+                    color = if (over) SignRed else CarSpeedWhite,
                     maxLines = 1,
                 )
             }

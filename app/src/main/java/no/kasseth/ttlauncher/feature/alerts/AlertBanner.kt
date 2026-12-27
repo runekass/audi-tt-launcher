@@ -37,11 +37,13 @@ import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.app.LauncherApplication
 import no.kasseth.ttlauncher.feature.speed.SpeedSign
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
+import no.kasseth.ttlauncher.ui.theme.NormalAlertWhite
+import no.kasseth.ttlauncher.ui.theme.WarningAmber
 
 private val BannerHeight = 88.dp
 private val MuteSize = 64.dp
 private val CriticalRed = Color(0xFFD0101E)
-private val HighAmber = Color(0xFFFFB300)
+private val HighAmber = WarningAmber
 
 /**
  * The alerts under way, over the top of the home screen: the most important one large, with its distance
@@ -70,7 +72,7 @@ fun AlertMutedIndicator(modifier: Modifier = Modifier) {
             painterResource(R.drawable.ic_volume_off),
             contentDescription = stringResource(R.string.alert_muted),
             modifier = Modifier.size(30.dp),
-            tint = MaterialTheme.colorScheme.primary,
+            tint = WarningAmber,
         )
     }
 }
@@ -135,7 +137,7 @@ private fun AlertBannerContent(main: Alert, small: List<Alert>, muted: Boolean, 
                 painterResource(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on),
                 contentDescription = stringResource(if (muted) R.string.alert_unmute else R.string.alert_mute),
                 modifier = Modifier.size(34.dp),
-                tint = if (muted) MaterialTheme.colorScheme.primary else Color.White,
+                tint = if (muted) WarningAmber else Color.White,
             )
         }
     }
@@ -170,7 +172,7 @@ private fun distanceText(meters: Int): String =
 private fun AlertPriority.color(): Color = when (this) {
     AlertPriority.CRITICAL -> CriticalRed
     AlertPriority.HIGH -> HighAmber
-    AlertPriority.NORMAL -> MaterialTheme.colorScheme.primary
+    AlertPriority.NORMAL -> NormalAlertWhite
     AlertPriority.LOW -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 

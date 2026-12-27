@@ -11,9 +11,10 @@ import no.kasseth.ttlauncher.core.model.ThemeId
 /** The skin in use, for what [MaterialTheme] does not cover. */
 val LocalSkin = staticCompositionLocalOf { NeutralSkin }
 
+/** [accent] is the key of one of the [theme]'s colours; null or one it does not have gives its first. */
 @Composable
-fun LauncherTheme(theme: ThemeId = ThemeId.NEUTRAL, content: @Composable () -> Unit) {
-    val skin = theme.skin
+fun LauncherTheme(theme: ThemeId = ThemeId.NEUTRAL, accent: String? = null, content: @Composable () -> Unit) {
+    val skin = remember(theme, accent) { theme.look.skin(accent) }
     val typography = remember(skin) { Typography().withFont(skin) }
     CompositionLocalProvider(LocalSkin provides skin) {
         MaterialTheme(colorScheme = skin.colors, typography = typography, content = content)
