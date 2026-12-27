@@ -75,6 +75,9 @@ private val SwipeStep = 70.dp
 /** The size the logos are laid out at before they are bent onto the wall. */
 private val LogoSize = 164.dp
 
+/** How many rings make the large tile's halo, 2 dp each. */
+private const val HaloRings = 7
+
 /** The logos' corners on the wall. */
 private val LogoCorner = RoundedCornerShape(5.dp)
 
@@ -364,24 +367,26 @@ private fun LargeTile(
     Box(
         modifier
             .drawBehind {
-                // A soft glow round the tile.
-                val radius = size.maxDimension * 0.85f
-                drawCircle(
-                    Brush.radialGradient(
-                        0.55f to colors.lit.copy(alpha = 0.3f),
-                        1f to Color.Transparent,
-                        center = center,
-                        radius = radius,
-                    ),
-                    radius = radius,
-                )
+                // A soft halo close round the tile's edge, as in Rune's target: rings fading outwards.
+                val ring = 2.dp.toPx()
+                for (i in 1..HaloRings) {
+                    val grow = ring * i
+                    drawRoundRect(
+                        colors.lit.copy(alpha = 0.22f * (1f - i / (HaloRings + 1f))),
+                        topLeft = Offset(-grow, -grow),
+                        size = Size(size.width + 2 * grow, size.height + 2 * grow),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(LargeRadius.dp.toPx() + grow),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(ring),
+                    )
+                }
             }
             .semantics(mergeDescendants = true) {
                 contentDescription = station.name
                 selected = true
             }
             .clip(shape)
-            .background(colors.card.copy(alpha = 1f))
+            // Lighter glass than the card, round the logo's plate.
+            .background(lerp(colors.card.copy(alpha = 1f), colors.lit, 0.16f))
             .border(2.dp, edge, shape)
             .combinedClickable(
                 onClick = onClick,

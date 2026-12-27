@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import no.kasseth.ttlauncher.R
@@ -281,8 +282,8 @@ private fun MediaTab(title: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             title,
             modifier = Modifier.height(TabText.dp),
-            style = MaterialTheme.typography.titleLarge,
-            color = if (selected) colors.primary else colors.onSurfaceVariant,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = TabText.sp),
+            color = if (selected) colors.primary else colors.onSurface,
             fontFamily = LocalSkin.current.font,
             maxLines = 1,
         )
