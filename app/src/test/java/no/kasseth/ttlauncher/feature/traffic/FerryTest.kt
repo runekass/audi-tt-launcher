@@ -1,6 +1,12 @@
 package no.kasseth.ttlauncher.feature.traffic
 
+import java.io.File
 import java.time.Instant
+import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.feature.alerts.Alert
+import no.kasseth.ttlauncher.feature.alerts.AlertType
+import no.kasseth.ttlauncher.feature.alerts.SpeechLanguage
+import no.kasseth.ttlauncher.feature.alerts.spokenText
 import no.kasseth.ttlauncher.feature.speed.Travel
 import no.kasseth.ttlauncher.feature.traffic.RouteTestGeometry.line
 import no.kasseth.ttlauncher.feature.traffic.RouteTestGeometry.p
@@ -20,22 +26,29 @@ class FerryTest {
     @Test
     fun everyDatexValueHasItsMeaning() {
         // All the values of DATEX 3.1's TransitServiceInformationEnum.
-        val stopped = listOf("cancellations", "serviceSuspended", "serviceWithdrawn", "serviceNotOperating", "serviceNotOperatingSubstituteServiceAvailable")
+        val stopped = listOf("serviceSuspended", "serviceWithdrawn", "serviceNotOperating", "serviceNotOperatingSubstituteServiceAvailable")
         val delayed = listOf(
             "serviceDelays", "serviceDelaysOfUncertainDuration", "irregularServiceDelays", "delayedUntilFurtherNotice",
             "delayDueToBadWeather", "delayDueToRepairs", "delaysDueToFlotsam",
         )
-        val changed = listOf("temporaryChangesToTimetables", "restrictionsForLongerVehicles", "loadCapacityChanged", "serviceFullyBooked")
+        val own = mapOf(
+            "cancellations" to MessageKind.FERRY_SOME_CANCELLED,
+            "serviceFullyBooked" to MessageKind.FERRY_FULLY_BOOKED,
+            "temporaryChangesToTimetables" to MessageKind.FERRY_TIMETABLE,
+            "loadCapacityChanged" to MessageKind.FERRY_CAPACITY,
+            "restrictionsForLongerVehicles" to MessageKind.FERRY_LONG_VEHICLES,
+        )
         val nothing = listOf(
             "other", "departureOnSchedule", "ferryReplacedByIceRoad", "freeShuttleServiceOperating",
             "shuttleServiceOperating", "informationServiceNotAvailable", "_extended", null,
         )
         stopped.forEach { assertEquals(it, MessageKind.FERRY_STOPPED, ferryKind(it)) }
         delayed.forEach { assertEquals(it, MessageKind.FERRY_DELAYED, ferryKind(it)) }
-        changed.forEach { assertEquals(it, MessageKind.FERRY_CHANGED, ferryKind(it)) }
+        own.forEach { (value, kind) -> assertEquals(value, kind, ferryKind(value)) }
         nothing.forEach { assertEquals(it, MessageKind.FERRY, ferryKind(it)) }
         assertTrue("\"other\" is never alerted: it can be a lift out of order", !isAlerted(MessageKind.FERRY))
-        assertEquals("the enum's 22 values, each once", 22, (stopped + delayed + changed + nothing).filterNotNull().filter { !it.startsWith("_") }.toSet().size)
+        assertEquals("the enum's 22 values, each once", 22, (stopped + delayed + own.keys + nothing).filterNotNull().filter { !it.startsWith("_") }.toSet().size)
+        assertTrue("every alerted kind is a ferry kind", (own.values + MessageKind.FERRY_STOPPED + MessageKind.FERRY_DELAYED).all { it.isFerry })
     }
 
     @Test
@@ -146,6 +159,31 @@ class FerryTest {
         assertEquals("Bodø-Moskenes", ferryName("Rv. 80 (ferge) Ferjestrekningen Bodø-Moskenes (ferje) i Værøy, Nordland"))
         assertNull(ferryName("Fv. 715 Vanvikan"))
         assertNull(ferryName(null))
+    }
+
+    @Test
+    fun everyFerryKindSaysWhatItIs() {
+        val strings = File("src/main/res/values/strings.xml").readText()
+        fun text(id: Int): String {
+            val name = R.string::class.java.fields.single { it.getInt(null) == id }.name
+            return Regex("""<string name="$name">([^<]*)</string>""").find(strings)!!.groupValues[1]
+        }
+        assertEquals("Ferry cancelled", text(kindLabel(MessageKind.FERRY_STOPPED)))
+        assertEquals("Some departures cancelled", text(kindLabel(MessageKind.FERRY_SOME_CANCELLED)))
+        assertEquals("Ferry delayed", text(kindLabel(MessageKind.FERRY_DELAYED)))
+        assertEquals("Ferry fully booked", text(kindLabel(MessageKind.FERRY_FULLY_BOOKED)))
+        assertEquals("Ferry timetable changed", text(kindLabel(MessageKind.FERRY_TIMETABLE)))
+        assertEquals("Ferry capacity changed", text(kindLabel(MessageKind.FERRY_CAPACITY)))
+        assertEquals("Ferry limits for long vehicles", text(kindLabel(MessageKind.FERRY_LONG_VEHICLES)))
+    }
+
+    @Test
+    fun ferrySpeechSaysFerge() {
+        fun said(type: AlertType, language: SpeechLanguage) = spokenText(Alert("f", type, expiresAt = 1), language)
+        assertEquals("Ferge innstilt", said(AlertType.FERRY_CANCELLED, SpeechLanguage.NORWEGIAN))
+        assertEquals("Fergemelding", said(AlertType.FERRY, SpeechLanguage.NORWEGIAN))
+        assertEquals("Ferry cancelled", said(AlertType.FERRY_CANCELLED, SpeechLanguage.ENGLISH))
+        assertEquals("Ferry message", said(AlertType.FERRY, SpeechLanguage.ENGLISH))
     }
 
     private fun record(kind: MessageKind, place: NvdbPlace, id: String = "S1") = RoadMessage(

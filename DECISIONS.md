@@ -1038,13 +1038,17 @@ Road messages on the route:
   `transitServiceInformation`. There is no field for how long a delay is, and the only time is the
   timetabled departure. So the launcher says "delayed", never by how much. Only `transitServiceType` ferry
   counts; buses, rail and the rest are left out.
-- **Meaning:** cancelled, suspended, withdrawn or not operating (also with a substitute) is "Ferry
-  cancelled"; every kind of delay is "Ferry delayed"; a temporary timetable change, restrictions for long
-  vehicles, changed capacity or fully booked is "Ferry timetable changed". "Other", on schedule, shuttles, an
-  ice road and "information not available" give nothing: "other" was seen to be a lift out of order.
+- **Meaning:** suspended, withdrawn or not operating (also with a substitute) is "Ferry cancelled".
+  "cancellations" is "Some departures cancelled": DATEX defines it as "services are cancelled", not "the
+  specified service" as for withdrawn, so it may be single departures (review of #16). Every kind of delay is
+  "Ferry delayed". The rest each have their own text: "Ferry fully booked", "Ferry timetable changed", "Ferry
+  capacity changed" (DATEX says changed, not less) and "Ferry limits for long vehicles". "Other", on
+  schedule, shuttles, an ice road and "information not available" give nothing: "other" was seen to be a
+  lift out of order.
 - **Levels:** "Ferry cancelled" (`FERRY_CANCELLED`) is critical like a closed road: spoken at the early
-  notice when the copy is fresh, a chime close, and on the route at any distance ahead. "Ferry delayed"
-  chimes; "Ferry timetable changed" is an icon (`FERRY`). The crossing's name from the place text, such as
+  notice when the copy is fresh, a chime close, and on the route at any distance ahead. "Some departures
+  cancelled" and "Ferry delayed" chime within 20 km; fully booked, timetable, capacity and long vehicles are
+  an icon (`FERRY`). Norwegian speech says "Ferge": "Ferge innstilt", "Fergemelding". The crossing's name from the place text, such as
   "Vangsnes-Hella", is shown but never spoken. On the route a message must hold on arrival, as others.
 - **Place:** every ferry message seen is a point in the middle of the ferry's NVDB link sequence, both ways,
   and stands for the whole crossing. Once the sequence's shape is known (`bilferje` segments, asked by its id

@@ -434,24 +434,7 @@ private fun fetchSituations(url: String): SituationAnswer? = try {
 }
 
 private class AndroidTrafficLabels(private val context: Context) : TrafficLabels {
-    override fun kind(kind: MessageKind): String = context.getString(
-        when (kind) {
-            MessageKind.ACCIDENT -> R.string.traffic_accident
-            MessageKind.CLOSED -> R.string.traffic_closed
-            MessageKind.LANDSLIDE -> R.string.traffic_landslide
-            MessageKind.FLOOD -> R.string.traffic_flood
-            MessageKind.CONVOY -> R.string.traffic_convoy
-            MessageKind.WIND -> R.string.traffic_wind
-            MessageKind.ANIMALS -> R.string.traffic_animals
-            MessageKind.SHORT_CLOSURES -> R.string.traffic_short_closures
-            MessageKind.LANES -> R.string.traffic_lanes
-            MessageKind.ROAD_WORKS, MessageKind.SPEED_LIMIT, MessageKind.DIVERSION -> R.string.traffic_road_works
-            MessageKind.FERRY_STOPPED -> R.string.traffic_ferry_cancelled
-            MessageKind.FERRY_DELAYED -> R.string.traffic_ferry_delayed
-            MessageKind.FERRY_CHANGED -> R.string.traffic_ferry_changed
-            MessageKind.OBSTRUCTION, MessageKind.FERRY, MessageKind.OTHER -> R.string.traffic_obstruction
-        },
-    )
+    override fun kind(kind: MessageKind): String = context.getString(kindLabel(kind))
 
     override fun unplacedAccident(road: String) = context.getString(R.string.traffic_unplaced_accident, road)
     override fun from(clock: String) = context.getString(R.string.traffic_from, clock)

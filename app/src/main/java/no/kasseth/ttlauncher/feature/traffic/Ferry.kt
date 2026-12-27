@@ -18,16 +18,23 @@ const val QuayMeters = 30.0
 private const val CrossingDetour = 2.0
 private const val CrossingSlackMeters = 500.0
 
-/** What a ferry message's `transitServiceInformation` value means; null and unknown values give nothing. */
+/**
+ * What a ferry message's `transitServiceInformation` value means; null and unknown values give nothing.
+ * DATEX 3.1 defines "cancellations" as "services are cancelled", not the service: it may be some departures
+ * only, so it is not taken as the ferry stopped. "serviceWithdrawn" is "the specified service has been cancelled".
+ * "loadCapacityChanged" says changed, not less.
+ */
 internal fun ferryKind(value: String?): MessageKind = when (value) {
-    "cancellations", "serviceSuspended", "serviceWithdrawn", "serviceNotOperating",
-    "serviceNotOperatingSubstituteServiceAvailable",
+    "serviceSuspended", "serviceWithdrawn", "serviceNotOperating", "serviceNotOperatingSubstituteServiceAvailable",
     -> MessageKind.FERRY_STOPPED
+    "cancellations" -> MessageKind.FERRY_SOME_CANCELLED
     "serviceDelays", "serviceDelaysOfUncertainDuration", "irregularServiceDelays", "delayedUntilFurtherNotice",
     "delayDueToBadWeather", "delayDueToRepairs", "delaysDueToFlotsam",
     -> MessageKind.FERRY_DELAYED
-    "temporaryChangesToTimetables", "restrictionsForLongerVehicles", "loadCapacityChanged", "serviceFullyBooked",
-    -> MessageKind.FERRY_CHANGED
+    "serviceFullyBooked" -> MessageKind.FERRY_FULLY_BOOKED
+    "temporaryChangesToTimetables" -> MessageKind.FERRY_TIMETABLE
+    "loadCapacityChanged" -> MessageKind.FERRY_CAPACITY
+    "restrictionsForLongerVehicles" -> MessageKind.FERRY_LONG_VEHICLES
     else -> MessageKind.FERRY
 }
 

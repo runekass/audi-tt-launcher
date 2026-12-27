@@ -52,7 +52,7 @@ private fun spokenName(type: AlertType, language: SpeechLanguage): String = when
     SpeechLanguage.NORWEGIAN -> when (type) {
         AlertType.ACCIDENT -> "Ulykke"
         AlertType.ROAD_CLOSED -> "Stengt vei"
-        AlertType.FERRY_CANCELLED -> "Ferje innstilt"
+        AlertType.FERRY_CANCELLED -> "Ferge innstilt"
         AlertType.FERRY -> "Fergemelding"
         AlertType.LEVEL_CROSSING -> "Planovergang"
         AlertType.SPEED_CAMERA -> "Fotoboks"

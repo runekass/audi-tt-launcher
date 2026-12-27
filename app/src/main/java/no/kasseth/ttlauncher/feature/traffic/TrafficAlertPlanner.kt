@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import kotlin.math.max
 import kotlin.math.roundToInt
+import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.feature.alerts.Alert
 import no.kasseth.ttlauncher.feature.alerts.AlertLevel
 import no.kasseth.ttlauncher.feature.alerts.AlertType
@@ -46,6 +47,28 @@ interface TrafficLabels {
     fun here(): String
 }
 
+/** The text shown for a message kind. */
+internal fun kindLabel(kind: MessageKind): Int = when (kind) {
+    MessageKind.ACCIDENT -> R.string.traffic_accident
+    MessageKind.CLOSED -> R.string.traffic_closed
+    MessageKind.LANDSLIDE -> R.string.traffic_landslide
+    MessageKind.FLOOD -> R.string.traffic_flood
+    MessageKind.CONVOY -> R.string.traffic_convoy
+    MessageKind.WIND -> R.string.traffic_wind
+    MessageKind.ANIMALS -> R.string.traffic_animals
+    MessageKind.SHORT_CLOSURES -> R.string.traffic_short_closures
+    MessageKind.LANES -> R.string.traffic_lanes
+    MessageKind.ROAD_WORKS, MessageKind.SPEED_LIMIT, MessageKind.DIVERSION -> R.string.traffic_road_works
+    MessageKind.FERRY_STOPPED -> R.string.traffic_ferry_cancelled
+    MessageKind.FERRY_SOME_CANCELLED -> R.string.traffic_ferry_some_cancelled
+    MessageKind.FERRY_DELAYED -> R.string.traffic_ferry_delayed
+    MessageKind.FERRY_FULLY_BOOKED -> R.string.traffic_ferry_fully_booked
+    MessageKind.FERRY_TIMETABLE -> R.string.traffic_ferry_timetable
+    MessageKind.FERRY_CAPACITY -> R.string.traffic_ferry_capacity
+    MessageKind.FERRY_LONG_VEHICLES -> R.string.traffic_ferry_long_vehicles
+    MessageKind.OBSTRUCTION, MessageKind.FERRY, MessageKind.OTHER -> R.string.traffic_obstruction
+}
+
 /** How a message kind is alerted: the type, and the most each step may give. */
 private data class Handling(val type: AlertType, val early: AlertLevel, val close: AlertLevel, val spoken: Boolean = false)
 
@@ -63,8 +86,9 @@ private fun handling(kind: MessageKind): Handling? = when (kind) {
     MessageKind.SHORT_CLOSURES, MessageKind.LANES, MessageKind.ROAD_WORKS, MessageKind.OBSTRUCTION ->
         Handling(AlertType.ROAD_WORKS, AlertLevel.ICON, AlertLevel.CHIME)
     MessageKind.FERRY_STOPPED -> Handling(AlertType.FERRY_CANCELLED, AlertLevel.SPEECH, AlertLevel.CHIME, spoken = true)
-    MessageKind.FERRY_DELAYED -> Handling(AlertType.FERRY, AlertLevel.CHIME, AlertLevel.CHIME)
-    MessageKind.FERRY_CHANGED -> Handling(AlertType.FERRY, AlertLevel.ICON, AlertLevel.ICON)
+    MessageKind.FERRY_SOME_CANCELLED, MessageKind.FERRY_DELAYED -> Handling(AlertType.FERRY, AlertLevel.CHIME, AlertLevel.CHIME)
+    MessageKind.FERRY_FULLY_BOOKED, MessageKind.FERRY_TIMETABLE, MessageKind.FERRY_CAPACITY, MessageKind.FERRY_LONG_VEHICLES ->
+        Handling(AlertType.FERRY, AlertLevel.ICON, AlertLevel.ICON)
     MessageKind.SPEED_LIMIT, MessageKind.DIVERSION, MessageKind.FERRY, MessageKind.OTHER -> null
 }
 

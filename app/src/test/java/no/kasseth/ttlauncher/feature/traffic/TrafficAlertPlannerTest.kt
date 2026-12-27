@@ -483,9 +483,21 @@ class TrafficAlertPlannerTest {
         assertEquals("FERRY_DELAYED", delay.title)
         assertEquals("Flakk-Rørvik", delay.detail)
 
-        val changed = ferry(MessageKind.FERRY_CHANGED)
-        val timetable = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(changed), route = route(mapOf(changed.key to near)))).posts.single()
-        assertEquals(AlertLevel.ICON, timetable.wants)
+        // Some departures cancelled chimes like a delay; the ferry may still run, so not at any distance.
+        val some = ferry(MessageKind.FERRY_SOME_CANCELLED)
+        assertTrue(TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(some), route = route(mapOf(some.key to far)))).posts.isEmpty())
+        val someNear = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(some), route = route(mapOf(some.key to near)))).posts.single()
+        assertEquals(AlertType.FERRY, someNear.type)
+        assertEquals(AlertLevel.CHIME, someNear.wants)
+        assertEquals("FERRY_SOME_CANCELLED", someNear.title)
+
+        // Each change is an icon with its own text.
+        for (kind in listOf(MessageKind.FERRY_FULLY_BOOKED, MessageKind.FERRY_TIMETABLE, MessageKind.FERRY_CAPACITY, MessageKind.FERRY_LONG_VEHICLES)) {
+            val changed = ferry(kind)
+            val post = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(changed), route = route(mapOf(changed.key to near)))).posts.single()
+            assertEquals(kind.name, AlertLevel.ICON, post.wants)
+            assertEquals(kind.name, post.title)
+        }
 
         // "Other" says nothing to alert, even on the route.
         val other = ferry(MessageKind.FERRY)

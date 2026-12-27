@@ -366,9 +366,10 @@ crossing first (Flakk-Rørvik is Fv 715).
 
 | Check | Result |
 |---|---|
-| A cancelled ferry on the car's road: "Ferry cancelled" spoken once, with the crossing's name shown, about 20 km before the quay | |
+| A cancelled ferry on the car's road: "Ferge innstilt" spoken once, "Ferry cancelled" with the crossing's name shown, about 20 km before the quay | |
+| Some departures cancelled: a chime, "Some departures cancelled", nothing spoken | |
 | A cancelled ferry on the route more than 20 km ahead: given early with its distance to the quay | |
-| A delayed ferry: a chime, "Ferry delayed"; a changed timetable: an icon only | |
+| A delayed ferry: a chime, "Ferry delayed"; a changed timetable, fully booked, changed capacity or limits for long vehicles: an icon only, with its own text | |
 | The distance counts down to the quay, not to the middle of the crossing | |
 | A ferry message on a crossing the route does not take: nothing | |
 | A ferry message marked "Annet" (other): nothing | |
