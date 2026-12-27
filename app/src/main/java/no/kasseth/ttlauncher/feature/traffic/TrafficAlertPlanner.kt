@@ -65,6 +65,9 @@ private fun handling(kind: MessageKind): Handling? = when (kind) {
     MessageKind.SPEED_LIMIT, MessageKind.DIVERSION, MessageKind.FERRY, MessageKind.OTHER -> null
 }
 
+/** Whether a record of this kind is alerted on its own; the others only change the speed sign, or nothing. */
+fun isAlerted(kind: MessageKind): Boolean = handling(kind) != null
+
 /**
  * Everything the planner needs for one tick. [now] is the wall clock, for the messages' times; [elapsed] is
  * the alert centre's clock. [ageMillis] is how old the copy of the messages is. [roadRef] gives the road
@@ -81,12 +84,40 @@ data class TrafficInput(
     val roadRef: (sequence: Long, position: Double) -> RoadRef? = { _, _ -> null },
     val lengths: (road: String, county: Int, section: Int) -> SubsectionLengths? = { _, _, _ -> null },
     val age: SourceAge = RoadMessagesAge,
+    val route: RouteInput? = null,
+)
+
+/**
+ * The route Google drives, while one runs: the car is [along] metres along it, and [onRoute] while it
+ * follows it. [secondsLeft] and [metersLeft] are Google's, to estimate when the car reaches a place.
+ * [places] are the records the route surely runs along, by record key. [followsRoad] tells whether the
+ * route follows the car's road ahead this many metres. [messages] are the records only the route's boxes
+ * have, each with its copy's age.
+ */
+data class RouteInput(
+    val along: Double,
+    val onRoute: Boolean,
+    val secondsLeft: Int?,
+    val metersLeft: Int?,
+    val places: Map<String, RoutePlace.Sure>,
+    val followsRoad: (meters: Double) -> Boolean,
+    val messages: List<AgedMessage> = emptyList(),
+    val age: SourceAge = RouteMessagesAge,
 )
 
 data class TrafficPlan(val posts: List<Alert>, val passed: List<String>)
 
-/** A message ahead: [meters] along the road, [inside] when the car is on it. */
-private data class Found(val meters: Double, val inside: Boolean)
+/** A message ahead: [meters] along the road or route, [inside] when the car is on it; [byRoute] when the route found it. */
+private data class Found(val meters: Double, val inside: Boolean, val byRoute: Boolean = false)
+
+/** A record and the copy it came from: its age, and the limits for that source. */
+private data class Sourced(val message: RoadMessage, val ageMillis: Long?, val age: SourceAge, val fromCarBox: Boolean)
+
+/** A record found ahead, with whether it holds now. */
+private data class Ahead(val source: Sourced, val found: Found, val holdsNow: Boolean, val arrival: Instant)
+
+/** Kinds given at any distance on the route, not only within [EarlyNoticeMeters]: the road is closed. */
+private val AnyDistanceOnRoute = setOf(MessageKind.CLOSED)
 
 /**
  * The road messages on the car's road ahead, for the alert centre, in two steps: an early notice when first
@@ -103,8 +134,16 @@ class TrafficAlertPlanner(private val labels: TrafficLabels) {
         val passed = mutableListOf<String>()
         val freshness = input.age.freshness(input.ageMillis)
         val position = input.position
+        val route = input.route?.takeIf { it.onRoute }
         early.entries.removeAll { input.elapsed - it.value > ForgetAfterMillis }
-        if (freshness == Freshness.NOT_CHECKED || position == null) {
+        val carUsable = freshness != Freshness.NOT_CHECKED
+        val records = buildList {
+            if (carUsable) input.messages.forEach { add(Sourced(it, input.ageMillis, input.age, fromCarBox = true)) }
+            route?.messages?.forEach { aged ->
+                if (route.age.freshness(aged.ageMillis) != Freshness.NOT_CHECKED) add(Sourced(aged.message, aged.ageMillis, route.age, fromCarBox = false))
+            }
+        }
+        if ((!carUsable && records.isEmpty()) || position == null) {
             passed += near
             near = emptySet()
             return TrafficPlan(posts, passed)
@@ -112,27 +151,39 @@ class TrafficAlertPlanner(private val labels: TrafficLabels) {
         val speed = position.speedMps?.toDouble()
         val closeMeters = max(CloseAlertMinMeters, (speed ?: 0.0) * CloseAlertSeconds)
         val car = carRef(position)
-        val spokenAllowed = freshness == Freshness.FRESH && input.age.mayBeSpoken(input.ageMillis)
-        val ageNote = if (freshness == Freshness.OLD) input.ageMillis?.let { labels.age(minutesOld(it)) } else null
         val nowNear = mutableSetOf<String>()
 
-        for ((situationId, records) in input.messages.groupBy { it.situationId }) {
-            // Each alerted record ahead, with when it holds: now, or by the time the car gets there.
-            val ahead = records.mapNotNull { record ->
+        for ((situationId, sourced) in records.groupBy { it.message.situationId }) {
+            val all = sourced.map { it.message }
+            // Each alerted record ahead. On the route it must hold when the car gets there; on the road, now
+            // or by then. Either way the key below is the same, so a record never gives two alerts.
+            val ahead = sourced.mapNotNull { source ->
+                val record = source.message
                 handling(record.kind) ?: return@mapNotNull null
-                val found = nearest(record, input, car) ?: return@mapNotNull null
-                if (found.meters > EarlyNoticeMeters) return@mapNotNull null
-                val arrival = input.now.plusSeconds((found.meters / max(speed ?: 0.0, SlowestForArrivalMps)).roundToInt().toLong())
+                val found = find(source, input, car, route) ?: return@mapNotNull null
+                val far = found.byRoute && record.kind in AnyDistanceOnRoute
+                if (!far && found.meters > EarlyNoticeMeters) return@mapNotNull null
+                val arrival = arrivalAt(input, route.takeIf { found.byRoute }, found.meters, speed)
                 val holdsNow = record.validity.holdsAt(input.now)
-                val starts = if (holdsNow) input.now else record.validity.firstHolding(input.now, arrival)
-                if (starts == null) null else Triple(record, found, holdsNow)
+                val holds = if (found.byRoute) {
+                    record.validity.holdsAt(arrival)
+                } else {
+                    holdsNow || record.validity.firstHolding(input.now, arrival) != null
+                }
+                if (holds) Ahead(source, found, holdsNow, arrival) else null
             }
             if (ahead.isEmpty()) continue
-            val (best, found, holdsNow) = ahead.minWith(compareBy({ it.first.kind.ordinal }, { it.second.meters }))
+            val chosen = ahead.minWith(compareBy({ it.source.message.kind.ordinal }, { it.found.meters }))
+            val best = chosen.source.message
+            val found = chosen.found
+            val holdsNow = chosen.holdsNow
+            val sourceFreshness = chosen.source.age.freshness(chosen.source.ageMillis)
+            val spokenAllowed = sourceFreshness == Freshness.FRESH && chosen.source.age.mayBeSpoken(chosen.source.ageMillis)
+            val ageNote = if (sourceFreshness == Freshness.OLD) chosen.source.ageMillis?.let { labels.age(minutesOld(it)) } else null
             val how = handling(best.kind) ?: continue
             // From all the situation's records of that kind, not only those found ahead: NVDB places them one
             // by one, and the car passes them one by one, and neither is a new meaning.
-            val meaning = "${best.kind}|$holdsNow|${records.filter { it.kind == best.kind }.flatMap { it.places }.toSet().hashCode()}"
+            val meaning = "${best.kind}|$holdsNow|${all.filter { it.kind == best.kind }.flatMap { it.places }.toSet().hashCode()}"
             val base = "traffic:$situationId:$meaning"
             val title = if (how.spoken) null else labels.kind(best.kind)
 
@@ -140,7 +191,7 @@ class TrafficAlertPlanner(private val labels: TrafficLabels) {
             val earlyKey = "$base:early"
             val shownAt = early.getOrPut(earlyKey) { input.elapsed }
             if (input.elapsed - shownAt < EarlyShowMillis && !found.inside) {
-                val startsLater = if (holdsNow) null else best.validity.firstHolding(input.now, input.now.plusSeconds(3_600))
+                val startsLater = if (holdsNow) null else best.validity.firstHolding(input.now, maxOf(chosen.arrival, input.now.plusSeconds(3_600)))
                 val detail = listOfNotNull(
                     startsLater?.let { labels.from(ClockFormat.format(it.atZone(NorwegianTime))) },
                     ageNote,
@@ -174,11 +225,53 @@ class TrafficAlertPlanner(private val labels: TrafficLabels) {
             }
         }
 
-        unplacedAccidents(input, position, ageNote, posts)
+        // Accidents without a place come from the car's road only, also while a route runs.
+        if (carUsable) {
+            val carAgeNote = if (freshness == Freshness.OLD) input.ageMillis?.let { labels.age(minutesOld(it)) } else null
+            unplacedAccidents(input, position, carAgeNote, posts)
+        }
 
         passed += near - nowNear
         near = nowNear
         return TrafficPlan(posts, passed)
+    }
+
+    /**
+     * Where a record is ahead. While the car follows a route: where the route surely runs along it, or else,
+     * for a record of the car's own box, where the car's road has it, but only if the route follows the road
+     * that far, so nothing 4a-1 finds is lost and nothing on a road the route leaves (or past the
+     * destination) is given. Without a route, or off it: the car's road, as before.
+     */
+    private fun find(source: Sourced, input: TrafficInput, car: CarRef?, route: RouteInput?): Found? {
+        val record = source.message
+        if (route != null) {
+            route.places[record.key]?.let { sure ->
+                return when {
+                    sure.exit < route.along - 1.0 -> null
+                    sure.entry <= route.along -> Found(0.0, inside = sure.exit - sure.entry > 1.0, byRoute = true)
+                    else -> Found(sure.entry - route.along, inside = false, byRoute = true)
+                }
+            }
+            if (!source.fromCarBox) return null
+            val onRoad = nearest(record, input, car) ?: return null
+            return onRoad.takeIf { route.followsRoad(it.meters) }
+        }
+        return if (source.fromCarBox) nearest(record, input, car) else null
+    }
+
+    /**
+     * When the car gets [meters] ahead: on the route, Google's time left in proportion to the distance;
+     * otherwise at the car's speed, never taken as slower than 30 km/h.
+     */
+    private fun arrivalAt(input: TrafficInput, route: RouteInput?, meters: Double, speed: Double?): Instant {
+        val seconds = route?.secondsLeft
+        val left = route?.metersLeft
+        val estimate = if (seconds != null && left != null && left > 0) {
+            seconds * (meters / left).coerceAtMost(1.0)
+        } else {
+            meters / max(speed ?: 0.0, SlowestForArrivalMps)
+        }
+        return input.now.plusSeconds(estimate.roundToInt().toLong())
     }
 
     /** The nearest of the record's places ahead: on the road tiles by sequence, beyond them by the road reference. */

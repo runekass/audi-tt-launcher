@@ -987,3 +987,47 @@ From Rune's two pictures of a home and a media screen.
   Navigation while a route runs. The radio screen now has the dock too (Rune). Phone stays dimmed until the
   Bluetooth pairing is fixed (Rune).
 - **Settings > Theme** opens the same picker as Profiles, for the profile in use, with the colours below.
+
+## 2026-12-27: road messages on the route, and route changes (Phase 4a-2, first part)
+
+Checked in the Navigation SDK 8.2.0 (its jar and documentation) and on the emulator:
+- Google reroutes by itself when the car leaves the route (`onReroutingRequestedByOffRoute`, then
+  `onRouteChanged`). Since 7.9.0 it also reroutes around closures by itself; 8.2.0 asks the driver to confirm
+  a suspected closure. `onRouteChanged()` gives no reason. The remaining route is readable
+  (`getRouteSegments()`, which shrinks as the car drives) with its time and distance (`getCurrentTimeAndDistance()`).
+- A route can only avoid tolls, ferries and highways, not a road or a place. "Find another route" would need a
+  new, billed destination, so it is left out (Rune).
+- **Correction to the plan's finding:** MapWidget already turns Google's traffic prompts and incident cards off
+  (`setTrafficPromptsEnabled(false)`, `setTrafficIncidentCardsEnabled(false)`), and the layer above the map
+  takes every touch. Left as it is. Showing Google's closure prompt is a step of its own in TASKS.
+
+Route changes:
+- "New route, arrival HH:mm" with a chime through the alert centre (`ROUTE_CHANGED`), shown for about 8 s.
+  Never the first route of a guidance session, never within 30 s of leaving the route, never the same shape
+  again (30 m every 100 m), and not twice within a minute. Google gives no reason; one is shown only when a
+  closure or accident sure on the old route is not on the new one. Google's text and times are never spoken
+  with our voice; the arrival is our own clock reading of Google's time left.
+
+Road messages on the route:
+- **What is sent to Statens vegvesen:** the same boxes of about 100 km around a rounded point as for the car,
+  for the route up to 200 km ahead where the car's box does not reach: at most 3 more, each fetched every
+  15 minutes. Never the route itself. The copies are in memory only, never on disk.
+- **What is sent to NVDB:** only the link sequence ids of messages within 40 km of the route (closures) or
+  2 km (others), for their shape (`veglenkesekvenser/segmentert/{id}`, about 3 KB each), with
+  `X-Client: TTLauncher`. At most 400 shapes kept, in memory.
+- **Data:** a box is 80-280 KB on the wire, so at most about 3.4 MB an hour with 3 boxes, and about 0.3 MB of
+  shapes once per route. Oslo-Lillehammer on the emulator used 2 boxes.
+- **Age:** route boxes have their own age (`RouteMessagesAge`): old after 15 minutes, as often as they are
+  fetched. Where the car's box and a route box both cover a message, the car's box wins; a record in two
+  route boxes comes from the newest copy.
+- **Matching:** by the place's NVDB shape and direction, never by distance alone: within 20 m of the route and
+  within 30° of its heading, over 50 m or the whole place when it is shorter. Anything less is "unsure" and
+  gives no route alert. The log has counts only: near the route, sure, unsure, waiting for a shape, and boxes.
+- A closure sure on the route is given at any distance ahead; others within the usual 20 km. On the route a
+  message must hold on arrival (Google's time left, scaled to the distance); a planned closure that ends
+  before is not given, and nothing after the destination is.
+- **What 4a-1 finds is kept:** a message on the car's road that the route match is unsure about is still given
+  when the route follows that road past it. Accidents without a place and temporary limits still come from
+  the car's road while a route runs.
+- **One alert per situation:** the route and the road give the same key, so switching between them, or the
+  same record from two boxes, is one alert.

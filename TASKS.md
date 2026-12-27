@@ -438,7 +438,21 @@ In this order, each planned and approved on its own (Rune, 2026-12-26).
     close alert per message, spoken only for fresh accidents and closures; an accident without a place only
     on the car's road number; temporary speed limits on the sign; the age in Settings > Alerts. Unit tests
     and a fetch on the emulator; no alert seen on real messages yet, not yet in the car (HARDWARE_TESTS 14)
-  - [ ] 4a-2 Messages on the chosen route, and ferry messages. After 4a-1 is merged
+  - [ ] 4a-2 Messages on the chosen route, and ferry messages. Plan approved by Rune 2026-12-27 with changes;
+    two pull requests
+    - [x] Route changes and road messages on the route (built 2026-12-27, first pull request): "New route,
+      arrival 17:12" with a chime through the alert centre, not for the first route, after leaving the route
+      or within a minute, with a reason only when a closure or accident on the old route explains it.
+      Messages up to 200 km ahead from at most 3 more boxes every 15 minutes, matched to the route by NVDB
+      shape and direction; a closure on the route is given at any distance, planned ones only if they hold
+      on arrival; one alert per situation from route and road. Unit tests and a route on the emulator
+      (Oslo-Lillehammer: 2 route boxes, 17 sure and 2 unsure of 97 near the route); not yet in the car
+      (HARDWARE_TESTS 16). "Find another route" left out (Rune)
+    - [ ] Ferry messages (second pull request): cancelled or changed ferries on the route or the car's
+      road. Check the DATEX 3.1 values of `transitServiceInformation` for a delay first
+  - [ ] Google's closure prompt: show the Navigation SDK's own prompt about a suspected closure and let taps
+    through to the map only while it is visible (Prompt Visibility API). It must never have to be answered.
+    Planned on its own (Rune, 2026-12-27). Today the prompts are off and the map takes no taps
 - [ ] 4b Slippery road: first Statens vegvesen's own road weather stations (DATEX `GetMeasuredWeatherData`
   and `GetMeasurementWeatherSiteTable`, new readings every 10 minutes, or the same map service's weather
   layer as 4a, checked when 4b is planned); check in a real answer whether they
