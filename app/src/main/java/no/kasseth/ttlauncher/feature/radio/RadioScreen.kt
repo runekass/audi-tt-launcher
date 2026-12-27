@@ -99,6 +99,8 @@ fun RadioScreen(
     onSetFavorite: (RadioStation, Boolean) -> Unit,
     onMoveFavorite: (RadioStation, Int) -> Unit,
     onClose: () -> Unit,
+    /** The launcher's dock, along the bottom, below the radio's own bars. */
+    dock: @Composable () -> Unit = {},
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     // Opens on what is loaded in the player.
@@ -143,141 +145,145 @@ fun RadioScreen(
         )
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(Gap),
-    ) {
-        Box(Modifier.fillMaxWidth().height(BarHeight)) {
-            HomeButton(onClose, Modifier.align(Alignment.CenterStart))
-            val inPanel = source == Source.PODCASTS && panel != PodcastPanel.EPISODES
-            if (inPanel && !showSettings) {
-                TabTitle(podcast.state.show?.title.orEmpty(), Modifier.align(Alignment.Center))
+    val flatDock = LocalSkin.current.dock.color != null
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = if (flatDock) 0.dp else 8.dp)) {
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = Gap),
+            verticalArrangement = Arrangement.spacedBy(Gap),
+        ) {
+            Box(Modifier.fillMaxWidth().height(BarHeight)) {
+                HomeButton(onClose, Modifier.align(Alignment.CenterStart))
+                val inPanel = source == Source.PODCASTS && panel != PodcastPanel.EPISODES
+                if (inPanel && !showSettings) {
+                    TabTitle(podcast.state.show?.title.orEmpty(), Modifier.align(Alignment.Center))
+                } else if (showSettings) {
+                    TabTitle(
+                        stringResource(if (source == Source.PODCASTS) R.string.podcast_settings else R.string.radio_settings),
+                        Modifier.align(Alignment.Center),
+                    )
+                } else {
+                    // DAB, Bluetooth and Spotify are to come.
+                    Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        TabTitle(
+                            stringResource(R.string.radio_title),
+                            selected = source == Source.RADIO,
+                            onClick = { source = Source.RADIO },
+                        )
+                        TabTitle(
+                            stringResource(R.string.podcast_title),
+                            selected = source == Source.PODCASTS,
+                            onClick = { source = Source.PODCASTS },
+                        )
+                    }
+                }
+            }
+            if (showSettings && source == Source.PODCASTS) {
+                Box(Modifier.weight(1f)) {
+                    PodcastSettings(
+                        podcast,
+                        onToggle = ::toggleFollow,
+                        onOpen = { show ->
+                            podcast.onChoose(show)
+                            podcast.onClearSearch()
+                            showSettings = false
+                        },
+                        // Plays it and goes back to Podcasts, with its show's episodes listed.
+                        onPlayFound = { episode ->
+                            podcast.onPlay(episode)
+                            podcast.onChoose(PodcastShow(episode.showId, episode.showTitle))
+                            podcast.onClearSearch()
+                            showSettings = false
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Bar {
+                        BarSegment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
+                            Text(stringResource(R.string.podcast_back), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            } else if (source == Source.PODCASTS && panel != PodcastPanel.EPISODES) {
+                if (panel == PodcastPanel.SEASONS) {
+                    SeasonPicker(podcast, onDone = ::closePanel, modifier = Modifier.weight(1f).fillMaxWidth())
+                } else {
+                    ShowSearch(
+                        podcast,
+                        onPlayFound = { episode ->
+                            podcast.onPlay(episode)
+                            closePanel()
+                        },
+                        onClose = ::closePanel,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Bar {
+                        BarSegment(onClick = ::closePanel, modifier = Modifier.width(ToolWidth * 2)) {
+                            Text(stringResource(R.string.podcast_back), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            } else if (source == Source.PODCASTS) {
+                PodcastPane(podcast, onOpenSeasons = { panel = PodcastPanel.SEASONS }, modifier = Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Bar {
+                        PodcastTools(podcast)
+                        BarDivider()
+                        BarIconButton(
+                            R.drawable.ic_search,
+                            stringResource(R.string.podcast_find),
+                            { panel = PodcastPanel.FIND },
+                            enabled = podcast.state.show != null,
+                            width = ToolWidth,
+                        )
+                        BarDivider()
+                        BarIconButton(
+                            R.drawable.ic_settings,
+                            stringResource(R.string.podcast_settings),
+                            { showSettings = true },
+                            width = ToolWidth,
+                        )
+                    }
+                }
             } else if (showSettings) {
-                TabTitle(
-                    stringResource(if (source == Source.PODCASTS) R.string.podcast_settings else R.string.radio_settings),
-                    Modifier.align(Alignment.Center),
-                )
+                FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Bar {
+                        BarSegment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
+                            Text(stringResource(R.string.radio_back), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
             } else {
-                // DAB, Bluetooth and Spotify are to come.
-                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    TabTitle(
-                        stringResource(R.string.radio_title),
-                        selected = source == Source.RADIO,
-                        onClick = { source = Source.RADIO },
-                    )
-                    TabTitle(
-                        stringResource(R.string.podcast_title),
-                        selected = source == Source.PODCASTS,
-                        onClick = { source = Source.PODCASTS },
-                    )
+                Box(Modifier.weight(1f)) {
+                    NowOn(radio, onPlay, ::toggleFavorite, Modifier.fillMaxSize())
+                    message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
+                }
+                Favourites(state, onPlay)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Bar {
+                        val playing = state.stationStatus != RadioStatus.STOPPED
+                        BarIconButton(
+                            if (playing) R.drawable.ic_radio_stop else R.drawable.ic_radio_play,
+                            stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
+                            onPlayOrStopStation,
+                            width = ToolWidth,
+                        )
+                        BarDivider()
+                        BarIconButton(
+                            R.drawable.ic_settings,
+                            stringResource(R.string.radio_settings),
+                            { showSettings = true },
+                            width = ToolWidth,
+                        )
+                    }
                 }
             }
         }
-        if (showSettings && source == Source.PODCASTS) {
-            Box(Modifier.weight(1f)) {
-                PodcastSettings(
-                    podcast,
-                    onToggle = ::toggleFollow,
-                    onOpen = { show ->
-                        podcast.onChoose(show)
-                        podcast.onClearSearch()
-                        showSettings = false
-                    },
-                    // Plays it and goes back to Podcasts, with its show's episodes listed.
-                    onPlayFound = { episode ->
-                        podcast.onPlay(episode)
-                        podcast.onChoose(PodcastShow(episode.showId, episode.showTitle))
-                        podcast.onClearSearch()
-                        showSettings = false
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Bar {
-                    BarSegment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
-                        Text(stringResource(R.string.podcast_back), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-        } else if (source == Source.PODCASTS && panel != PodcastPanel.EPISODES) {
-            if (panel == PodcastPanel.SEASONS) {
-                SeasonPicker(podcast, onDone = ::closePanel, modifier = Modifier.weight(1f).fillMaxWidth())
-            } else {
-                ShowSearch(
-                    podcast,
-                    onPlayFound = { episode ->
-                        podcast.onPlay(episode)
-                        closePanel()
-                    },
-                    onClose = ::closePanel,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Bar {
-                    BarSegment(onClick = ::closePanel, modifier = Modifier.width(ToolWidth * 2)) {
-                        Text(stringResource(R.string.podcast_back), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-        } else if (source == Source.PODCASTS) {
-            PodcastPane(podcast, onOpenSeasons = { panel = PodcastPanel.SEASONS }, modifier = Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Bar {
-                    PodcastTools(podcast)
-                    BarDivider()
-                    BarIconButton(
-                        R.drawable.ic_search,
-                        stringResource(R.string.podcast_find),
-                        { panel = PodcastPanel.FIND },
-                        enabled = podcast.state.show != null,
-                        width = ToolWidth,
-                    )
-                    BarDivider()
-                    BarIconButton(
-                        R.drawable.ic_settings,
-                        stringResource(R.string.podcast_settings),
-                        { showSettings = true },
-                        width = ToolWidth,
-                    )
-                }
-            }
-        } else if (showSettings) {
-            FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Bar {
-                    BarSegment(onClick = { showSettings = false }, modifier = Modifier.width(ToolWidth * 2)) {
-                        Text(stringResource(R.string.radio_back), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-        } else {
-            Box(Modifier.weight(1f)) {
-                NowOn(radio, onPlay, ::toggleFavorite, Modifier.fillMaxSize())
-                message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
-            }
-            Favourites(state, onPlay)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Bar {
-                    val playing = state.stationStatus != RadioStatus.STOPPED
-                    BarIconButton(
-                        if (playing) R.drawable.ic_radio_stop else R.drawable.ic_radio_play,
-                        stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
-                        onPlayOrStopStation,
-                        width = ToolWidth,
-                    )
-                    BarDivider()
-                    BarIconButton(
-                        R.drawable.ic_settings,
-                        stringResource(R.string.radio_settings),
-                        { showSettings = true },
-                        width = ToolWidth,
-                    )
-                }
-            }
-        }
+        dock()
     }
 }
 

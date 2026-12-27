@@ -955,3 +955,31 @@ it on for his Google Cloud project and has a key (2026-12-24).
 - A temporary speed limit where the car is: NVDB's limit is not shown as live, there is no next limit and no
   "keep", and the temporary limit is shown only when the message gives its number, marked as not live.
 - The road tiles are now format R2 (they keep the road reference). Older tiles are read but fetched again.
+
+## 2026-12-27: a choice of colour in every theme, and Elegance's new look
+
+From Rune's two pictures of a home and a media screen.
+- **A theme is its skin and its colours** (`ThemeLook`): adding a theme takes one skin and its list. The first
+  colour is the default, so Sport and Neutral look as before until another is chosen. The colour is saved per
+  theme in the settings (`accent_<THEME>`), not per profile: two profiles on Elegance share it. A key a theme
+  no longer has falls back to its first colour.
+- **The theme decides** shapes, lettering and background; **the colour changes** only the accent and the tints
+  made from it. Elegance's dark blues (screen, top bar, dock, glass) stay the same in every colour; the card
+  edge, the top bar's line, the chosen button and the glow follow it.
+- **Tints:** each tint is given as Rune's ice-blue value and made for another colour by the same turn of hue, a
+  saturation lowered as much as the colour's is lower (so silver gives grey tints), and never brighter than
+  the ice-blue tint (so text is as readable on it with amber or green). Ice blue gives Rune's values back.
+- **Never the chosen colour:** the car's speed (white, red over the limit), speed signs, normal alerts in the
+  banner (white), the "sound off" reminders (amber), errors such as pages that cannot be loaded, and the
+  editor's marking.
+- **Readable:** a unit test checks every theme in every colour: text at least 10:1 on every background,
+  secondary text 7:1, the accent 4.5:1, text on the chosen button 7:1, and text on the accent 4.5:1. The last
+  is 6.1:1 for Sport's red, unchanged.
+- **No blur:** it is heavy on the head unit, so the glass is half-transparent gradients.
+- **Left out of the picture:** LiveTraffic, the battery, the coloured speed number, the stations' reflections
+  and its own icons. The dock keeps "Navigation" until step 2 makes the start page a map. No Mercedes names
+  or artwork; Elegance's description no longer names a brand.
+- **The dock** lights the button for the screen shown, as in the pictures: Media on the radio screen, and
+  Navigation while a route runs. The radio screen now has the dock too (Rune). Phone stays dimmed until the
+  Bluetooth pairing is fixed (Rune).
+- **Settings > Theme** opens the same picker as Profiles, for the profile in use, with the colours below.

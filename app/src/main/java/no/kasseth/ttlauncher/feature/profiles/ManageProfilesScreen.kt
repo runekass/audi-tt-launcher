@@ -65,6 +65,9 @@ fun ManageProfilesScreen(
     onDelete: (id: String) -> Unit,
     onSetPhoneUse: (profileId: String, phone: Phone, calls: Boolean, music: Boolean) -> Unit,
     onSetTheme: (id: String, theme: ThemeId) -> Unit,
+    /** The colour chosen for each theme. */
+    accents: Map<ThemeId, String>,
+    onSetAccent: (ThemeId, String) -> Unit,
     onStartup: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -115,7 +118,9 @@ fun ManageProfilesScreen(
             Task.THEME -> ThemePicker(
                 profileName = profile!!.name,
                 current = profile.theme,
+                accents = accents,
                 onPick = { onSetTheme(profile.id, it) },
+                onPickAccent = onSetAccent,
                 onDone = finishTask,
             )
             null -> ProfileList(profiles, canLinkPhones, onAdd, onCopy, start, onStartup, onDone)

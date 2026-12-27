@@ -6,7 +6,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,6 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -47,25 +50,19 @@ import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.ui.theme.Tile
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
 import no.kasseth.ttlauncher.feature.widgets.formatTime
-import no.kasseth.ttlauncher.ui.theme.Bar
-import no.kasseth.ttlauncher.ui.theme.BarDivider
-import no.kasseth.ttlauncher.ui.theme.BarLabelButton
 import no.kasseth.ttlauncher.ui.theme.HomeButton
 import no.kasseth.ttlauncher.ui.theme.TopButton
 import no.kasseth.ttlauncher.ui.theme.TopButtons
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
-import no.kasseth.ttlauncher.ui.theme.labelsFitBeside
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
 private val ScreenMargin = 16.dp
-private val DockHeight = 72.dp
 
 /**
- * [onEdit] (a long press on the page) and [onProfile] are null when saved data cannot be used. [onPhone] is
- * null until calls are implemented, and its button is then dimmed.
+ * [onEdit] (a long press on the page) and [onProfile] are null when saved data cannot be used.
  * [banner] is shown over the top of the page, so the page does not move under the user's finger.
- * While [routeActive], the dock's Navigation button reads End route. With [mapFullscreen] the map fills
- * the screen above the dock instead of the pages; Back puts it back with [onExitMapFullscreen].
+ * With [mapFullscreen] the map fills the screen above the dock instead of the pages; Back puts it back with
+ * [onExitMapFullscreen].
  */
 @Composable
 fun HomeScreen(
@@ -78,20 +75,22 @@ fun HomeScreen(
     onNavigate: (DestinationConfig) -> Unit,
     onHome: () -> Unit,
     onProfile: (() -> Unit)?,
-    onApps: () -> Unit,
-    onNavigation: () -> Unit,
-    onMedia: () -> Unit,
-    onPhone: (() -> Unit)?,
-    onSettings: () -> Unit,
+    dock: DockActions,
     onEdit: (() -> Unit)?,
     notice: String? = null,
+    /** The [notice] is an error, so it is in the error colour rather than the accent. */
+    noticeIsError: Boolean = false,
     banner: (@Composable () -> Unit)? = null,
-    routeActive: Boolean = false,
     mapFullscreen: Boolean = false,
     onExitMapFullscreen: () -> Unit = {},
 ) {
+    val skin = LocalSkin.current
     Column(
-        modifier = Modifier.safeDrawingPadding().padding(vertical = 8.dp),
+        // A top bar or a flat dock reaches the edge of the screen.
+        modifier = Modifier.safeDrawingPadding().padding(
+            top = if (skin.topBar != null) 0.dp else 8.dp,
+            bottom = if (skin.dock.color != null) 0.dp else 8.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (mapFullscreen) {
@@ -102,10 +101,10 @@ fun HomeScreen(
                 Tile(Modifier.fillMaxSize().clip(LocalSkin.current.shape).clickable { buttons?.show() }) { MapWidget() }
                 AlertBanner(Modifier.padding(8.dp))
             }
-            Dock(onApps, onNavigation, onMedia, onPhone, onSettings, routeActive)
+            Dock(dock)
             return@Column
         }
-        StatusBar(profileName, pages, pagerState.currentPage, notice, now, onHome, onProfile)
+        StatusBar(profileName, pages, pagerState.currentPage, notice, noticeIsError, now, onHome, onProfile)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(
                 state = pagerState,
@@ -128,57 +127,7 @@ fun HomeScreen(
                 if (banner != null) banner()
             }
         }
-        Dock(onApps, onNavigation, onMedia, onPhone, onSettings, routeActive)
-    }
-}
-
-/**
- * One framed bar of icons with their names, like the bars on the radio screen. On a screen too narrow for
- * every name beside its icon, all the names go under their icons.
- */
-@Composable
-private fun Dock(
-    onApps: () -> Unit,
-    onNavigation: () -> Unit,
-    onMedia: () -> Unit,
-    onPhone: (() -> Unit)?,
-    onSettings: () -> Unit,
-    routeActive: Boolean,
-) {
-    val labels = listOf(
-        stringResource(R.string.dock_apps),
-        stringResource(if (routeActive) R.string.navigation_end else R.string.dock_navigation),
-        stringResource(R.string.dock_media),
-        stringResource(R.string.dock_phone),
-        stringResource(R.string.dock_settings),
-    )
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin)) {
-        // Each part gets an equal share, less the dividers.
-        val stacked = !labelsFitBeside(labels, (maxWidth - (labels.size - 1).dp) / labels.size)
-        Bar(Modifier.fillMaxWidth(), height = DockHeight) {
-            BarLabelButton(R.drawable.ic_apps, labels[0], onApps, Modifier.weight(1f), stacked = stacked)
-            BarDivider()
-            BarLabelButton(
-                if (routeActive) R.drawable.ic_close else R.drawable.ic_navigation,
-                labels[1],
-                onNavigation,
-                Modifier.weight(1f),
-                stacked = stacked,
-            )
-            BarDivider()
-            BarLabelButton(R.drawable.ic_media, labels[2], onMedia, Modifier.weight(1f), stacked = stacked)
-            BarDivider()
-            BarLabelButton(
-                R.drawable.ic_phone,
-                labels[3],
-                onClick = { onPhone?.invoke() },
-                modifier = Modifier.weight(1f),
-                enabled = onPhone != null,
-                stacked = stacked,
-            )
-            BarDivider()
-            BarLabelButton(R.drawable.ic_settings, labels[4], onSettings, Modifier.weight(1f), stacked = stacked)
-        }
+        Dock(dock)
     }
 }
 
@@ -189,12 +138,23 @@ private fun StatusBar(
     pages: List<Page>,
     current: Int,
     notice: String?,
+    noticeIsError: Boolean,
     now: ZonedDateTime,
     onHome: () -> Unit,
     onProfile: (() -> Unit)?,
 ) {
+    val bar = LocalSkin.current.topBar
+    val look = if (bar != null) {
+        Modifier.background(bar.color).drawBehind {
+            // The thin line along the bottom of the bar.
+            val line = 1.dp.toPx()
+            drawRect(bar.line, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+        }
+    } else {
+        Modifier
+    }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenMargin),
+        modifier = Modifier.fillMaxWidth().then(look).padding(horizontal = ScreenMargin),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -214,7 +174,7 @@ private fun StatusBar(
             notice.orEmpty(),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -274,8 +234,8 @@ private fun HomeScreenPreview() {
         Surface(color = MaterialTheme.colorScheme.background) {
             HomeScreen(
                 "Driver", pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(),
-                onOpenApp = {}, onNavigate = {}, onHome = {}, onProfile = {}, onApps = {}, onNavigation = {},
-                onMedia = {}, onPhone = null, onSettings = {}, onEdit = {},
+                onOpenApp = {}, onNavigate = {}, onHome = {}, onProfile = {},
+                dock = DockActions(onApps = {}, onNavigation = {}, onMedia = {}, onPhone = null, onSettings = {}), onEdit = {},
             )
         }
     }

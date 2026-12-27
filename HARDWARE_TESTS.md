@@ -328,3 +328,15 @@ closures or a temporary limit on the route. Settings > Alerts shows how old the 
 | An accident without an exact place on the car's own road number: a chime, "Accident on Fv 715, exact place unknown", and its place in words | |
 | No stutter on the map when the messages are fetched (Oslo's are 2.8 MB) | |
 | In a long tunnel: messages ahead still come | |
+
+## 15. The new look and colours
+
+| Check | Result |
+|---|---|
+| Settings > Theme: a tap on a theme or a colour changes the look at once, and it is kept after a restart | |
+| Elegance in each of its six colours: all text readable in sunlight and at night | |
+| Elegance: the glass tiles, top bar and dock show no stutter or lag when swiping pages | |
+| The dock lights Media on the radio screen; Phone is dimmed | |
+| The radio screen with the dock: the carousel, favourites and buttons still easy to hit while parked | |
+| The speed under the sign is white in every colour, and red when over | |
+| Sport and Neutral in their first colour look as before the update | |
