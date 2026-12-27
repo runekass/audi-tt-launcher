@@ -102,7 +102,7 @@ class TrafficModel(
         }
     }
 
-    private fun ageMillis(): Long? = copy?.let { (System.currentTimeMillis() - it.fetchedAt).coerceAtLeast(0) }
+    private fun ageMillis(): Long? = copy?.let { copyAgeMillis(it.fetchedAt, System.currentTimeMillis()) }
 
     private fun tick() {
         val elapsed = SystemClock.elapsedRealtime()
@@ -153,7 +153,7 @@ class TrafficModel(
         val driving = lastMoving != Long.MIN_VALUE && elapsed - lastMoving < DrivingForMillis
         val interval = if (driving) RoadMessagesAge.intervalMillis else ParkedIntervalMillis
         val age = ageMillis()
-        val due = age == null || age >= interval || needsNewBox(copy?.box, lat, lon)
+        val due = fetchDue(age, interval, needsNewBox(copy?.box, lat, lon))
         if (!due) return
         val box = trafficBox(lat, lon)
         fetching = true

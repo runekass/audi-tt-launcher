@@ -943,7 +943,11 @@ it on for his Google Cloud project and has a key (2026-12-24).
   (Oslo's is about 2.8 MB). Only an answer that reads in full replaces the saved copy; an error page, a cut
   answer or a count that does not match keeps the last good copy, so a failure never looks like no messages.
 - Age: old after 12.5 minutes (shown with its age), not used after 30. Spoken only when the copy is fresh and
-  the record was confirmed by Statens vegvesen within 15 minutes; otherwise a chime and its age.
+  the record was confirmed by Statens vegvesen within 15 minutes; otherwise a chime and its age. A clock
+  behind the fetch gives no age: the copy is "not checked" and fetched again, never fresh (review of #13).
+- A situation is given again only when its meaning changes: its kind, whether it holds now, and the places
+  of all its records of that kind. Not only those found ahead, so a closure NVDB places part by part, or one
+  where the car passes a part, is not given again (review of #13).
 - "Ahead" is decided only on the car's own road: on the tiles by link and position, beyond them by section
   and metre in the same county. Never by straight-line distance alone.
 - Levels: accidents, closed roads and landslides that close the road are spoken at the early notice (within

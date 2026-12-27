@@ -216,6 +216,50 @@ class TrafficAlertPlannerTest {
     }
 
     @Test
+    fun closureFoundPartByPartIsGivenOnce() {
+        // Four records of one closure, each on its own sequence beyond the tiles, metres 100 to 400 of S3D2.
+        // NVDB answers one lookup a tick, so they are found one by one.
+        val records = (1..4).map { n ->
+            message(MessageKind.CLOSED, NvdbPlace(900L + n, 0.5, 0.5, Travel.BOTH)).copy(recordId = "S1-r$n")
+        }
+        val all = (1..4).associate { n -> (900L + n) to RoadRef("FV715", 50, 3, 2, n * 100.0) }
+        val lengths = { road: String, county: Int, section: Int ->
+            if (road == "FV715" && county == 50 && section == 3) mapOf(1 to 1_000.0, 2 to 2_000.0) else null
+        }
+        val planner = TrafficAlertPlanner(labels)
+        val earlyKeys = (1..4).flatMap { known ->
+            val plan = planner.update(
+                input(
+                    at(0.0, speed = 5f), records, elapsed = known * 1_000L,
+                    roadRef = { seq, _ -> if (seq - 900L in 1..known) all[seq] else null },
+                    lengths = lengths,
+                ),
+            )
+            plan.posts.filter { it.key.endsWith(":early") }.map { it.key }
+        }
+        assertEquals(4, earlyKeys.size)
+        assertEquals("one notice, not one for each part found", 1, earlyKeys.toSet().size)
+    }
+
+    @Test
+    fun passingOnePartDoesNotGiveItAgain() {
+        val first = message(MessageKind.CLOSED, NvdbPlace(100, 0.3, 0.3, Travel.BOTH)).copy(recordId = "S1-a")
+        val second = message(MessageKind.CLOSED, NvdbPlace(100, 0.8, 0.8, Travel.BOTH)).copy(recordId = "S1-b")
+        val planner = TrafficAlertPlanner(labels)
+        val before = planner.update(input(at(0.0, speed = 5f), listOf(first, second)))
+        val after = planner.update(input(at(400.0, speed = 5f), listOf(first, second), elapsed = 5_000))
+        assertEquals(
+            "the same notice after the first part is passed",
+            before.posts.single { it.key.endsWith(":early") }.key,
+            after.posts.single { it.key.endsWith(":early") }.key,
+        )
+        assertEquals(before.posts.single { it.key.endsWith(":near") }.key, after.posts.single { it.key.endsWith(":near") }.key)
+        assertTrue(after.passed.isEmpty())
+        val later = planner.update(input(at(500.0, speed = 5f), listOf(first, second), elapsed = EarlyShowMillis + 1))
+        assertTrue("no new notice", later.posts.none { it.key.endsWith(":early") })
+    }
+
+    @Test
     fun accidentWithoutPlaceOnlyOnTheCarsRoadAndNear() {
         val unplaced = RoadMessage(
             "S9", "S9-r", 1, MessageKind.ACCIDENT, emptyList(), setOf("FV715"), "Fv. 715 ved Vanvikan", null,

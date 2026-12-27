@@ -130,7 +130,9 @@ class TrafficAlertPlanner(private val labels: TrafficLabels) {
             if (ahead.isEmpty()) continue
             val (best, found, holdsNow) = ahead.minWith(compareBy({ it.first.kind.ordinal }, { it.second.meters }))
             val how = handling(best.kind) ?: continue
-            val meaning = "${best.kind}|$holdsNow|${ahead.filter { it.first.kind == best.kind }.flatMap { it.first.places }.toSet().hashCode()}"
+            // From all the situation's records of that kind, not only those found ahead: NVDB places them one
+            // by one, and the car passes them one by one, and neither is a new meaning.
+            val meaning = "${best.kind}|$holdsNow|${records.filter { it.kind == best.kind }.flatMap { it.places }.toSet().hashCode()}"
             val base = "traffic:$situationId:$meaning"
             val title = if (how.spoken) null else labels.kind(best.kind)
 

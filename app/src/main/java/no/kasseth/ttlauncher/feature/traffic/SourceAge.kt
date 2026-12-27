@@ -32,5 +32,15 @@ data class SourceAge(val intervalMillis: Long, val spokenWithinMillis: Long) {
     fun mayBeSpoken(ageMillis: Long?): Boolean = ageMillis != null && ageMillis in 0..spokenWithinMillis
 }
 
+/**
+ * How old a copy fetched at [fetchedAt] is at [nowMillis], both wall clock. Null when the clock is behind the
+ * fetch: the age is not known, so the copy is "not checked" and fetched again, never taken as fresh.
+ */
+fun copyAgeMillis(fetchedAt: Long, nowMillis: Long): Long? = (nowMillis - fetchedAt).takeIf { it >= 0 }
+
+/** Whether a new fetch is due: never fetched, as old as [intervalMillis], or the box no longer reaches. */
+fun fetchDue(ageMillis: Long?, intervalMillis: Long, needsNewBox: Boolean): Boolean =
+    ageMillis == null || ageMillis >= intervalMillis || needsNewBox
+
 /** The road messages: fetched every 5 minutes while driving, spoken only when confirmed within 15. */
 val RoadMessagesAge = SourceAge(intervalMillis = 5 * 60_000L, spokenWithinMillis = 15 * 60_000L)
