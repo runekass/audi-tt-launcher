@@ -1105,3 +1105,17 @@ Road messages on the route:
   (`edgeGlow`: linear on the sides, radial in the corners), not blur or rings. The tab line is 2 dp,
   brightest in the middle, with a soft glow. See-through logos are cropped to what is drawn (plain-Kotlin
   `drawnBounds`, tested) and fill 78 % of their plate; logos with their own background still fill the tile.
+- **Rune's five fixes before approval (2026-12-27):**
+  - *Jagged logos.* NRJ's 256 px file was drawn down to 164 px in one go without mipmaps, and on the wall
+    the bent rounded clip had hard edges. Each logo is now drawn once on its plate into a picture
+    (`TilePicture.kt`): scaled down by halves with smoothing (`halvingSteps`, tested), corners cut with a
+    smooth path, 2 px of empty border so the bent edges stay soft, and mipmaps for the small tiles. The
+    wall, its mirror and the large tile draw these pictures; sliding only draws, as before.
+  - *The large tile's close glow* is 0.15 along the top and sides and 0.35 along the bottom (one layer,
+    faded by a mask), down from 0.45. The wide glow, the edge and the inside light are unchanged.
+  - *The Media icon's glow* is a blurred copy of the icon, made once (`blurAlpha`, tested), instead of a
+    round disc.
+  - *The dock's top line* and the light round it fall off along a bell curve 168 dp wide (`dockLight`,
+    tested), fitted to Rune's original: #345C74 at x 300 and #2A455C at x 800 with the light on Media.
+  - *The mirror under the large tile* is a third as strong (`mirrorShare`, tested), going over to full
+    strength one step away while the row slides; the podcast picture's mirror too. The rest is unchanged.

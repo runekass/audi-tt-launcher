@@ -152,7 +152,10 @@ One pull request per step, each planned and approved on its own.
   with ⏪15 ▶/❚❚ 30⏩ at 64 dp and the progress, the episodes on the right, shows in the bar. The wall's
   geometry in plain Kotlin with tests. The flat dock and the media screen lit after Rune's second target:
   Lucide outline icons, the dock's light centred on the chosen button, the large tile's light, the tab
-  line's glow, and see-through logos cropped to 78 % of their plate (HARDWARE_TESTS 18)
+  line's glow, and see-through logos cropped to 78 % of their plate. Approved by Rune after five fixes
+  (2026-12-27): logos drawn once on their plates and smoothly scaled, so they are no longer jagged; a weaker
+  close glow round the large tile; the Media icon's glow follows its lines; the dock's top line falls off
+  along a bell curve; the mirror under the large tile at a third (HARDWARE_TESTS 18)
 - [x] Star on the radio widget: filled steps through favourites only, outlined through every station; saved
   per profile; steering wheel follows. Checked on the emulator with the widget and media keys (2026-12-22)
 - [ ] Migration test for database version 8 written but not run (instrumented tests erase the emulator's data)

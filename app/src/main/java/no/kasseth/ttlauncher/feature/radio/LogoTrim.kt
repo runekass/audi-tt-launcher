@@ -6,6 +6,21 @@ package no.kasseth.ttlauncher.feature.radio
  */
 const val LogoShare = 0.78f
 
+/**
+ * The widths a picture [from] pixels wide is halved through on its way down to [to], each with smoothing,
+ * so no step shrinks it more than twice and fine lines do not break up. A last, smaller step to [to] is
+ * not in the list. Empty when it is not made smaller by half or more.
+ */
+fun halvingSteps(from: Int, to: Int): List<Int> {
+    val steps = mutableListOf<Int>()
+    var width = from
+    while (to > 0 && width / 2 >= to) {
+        width /= 2
+        steps += width
+    }
+    return steps
+}
+
 /** Pixels at least this opaque (of 255) count as drawn. */
 const val DrawnAlpha = 16
 

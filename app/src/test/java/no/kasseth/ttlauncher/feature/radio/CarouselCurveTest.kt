@@ -92,4 +92,13 @@ class CarouselCurveTest {
         assertEquals(0xFFFFFFL, logoPlate("p4"))
         assertNull(logoPlate("nrj"))
     }
+
+    @Test
+    fun theMirrorIsAThirdUnderTheLargeTileOnly() {
+        assertEquals(1f / 3f, mirrorShare(0f), 0.001f)
+        assertEquals(1f, mirrorShare(1f), 0f)
+        assertEquals(1f, mirrorShare(-3f), 0f)
+        // Half way along a slide, half way between.
+        assertEquals(2f / 3f, mirrorShare(0.5f), 0.001f)
+    }
 }

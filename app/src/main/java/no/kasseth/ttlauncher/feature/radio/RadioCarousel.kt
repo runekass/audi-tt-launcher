@@ -43,7 +43,9 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.toArgb
+import coil3.compose.LocalPlatformContext
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,8 +79,8 @@ private val SwipeStep = 70.dp
 /** The size the logos are laid out at before they are bent onto the wall. */
 private val LogoSize = 164.dp
 
-/** The logos' corners on the wall. */
-private val LogoCorner = RoundedCornerShape(5.dp)
+/** The logos' corners on the wall and in the large tile. */
+private val LogoCorner = 5.dp
 
 /** The slots drawn: one more at each end than there are, so a tile is never missing while the row moves. */
 private val DrawnSlots = (FirstSlot - 1)..(LastSlot + 1)
@@ -198,6 +200,14 @@ fun RadioCarousel(
     val shown = remember { derivedStateOf { position.value + swipe.value } }
     // The station in slot 0, which changes only once a step.
     val base by remember { derivedStateOf { floor(shown.value).toInt() } }
+    val density = LocalDensity.current
+    val pictures = rememberTilePictures(
+        stations,
+        side = with(density) { LogoSize.roundToPx() },
+        corner = with(density) { LogoCorner.toPx() },
+        nameColor = MaterialTheme.colorScheme.onSurface.toArgb(),
+        context = LocalPlatformContext.current,
+    )
 
     BoxWithConstraints(
         modifier.fillMaxSize().pointerInput(count) {
@@ -227,17 +237,10 @@ fun RadioCarousel(
         val sx = maxWidth.value / FrameWidth
         val rest = shown.value.roundToInt()
 
-        // The mirror, in one layer with one fade that follows the wall's lower edge.
-        Box(Modifier.fillMaxSize().reflectionFade(sx).clearAndSetSemantics {}) {
-            for (slot in DrawnSlots) {
-                WallLogo(stations[stationInSlot(base, slot, count)], Modifier.onWall(slot, base, shown, sx, mirrored = true))
-            }
-        }
-        Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-            for (slot in DrawnSlots) {
-                WallLogo(stations[stationInSlot(base, slot, count)], Modifier.onWall(slot, base, shown, sx, mirrored = false))
-            }
-        }
+        // The mirror, in one layer with one fade that follows the wall's lower edge, and the wall over it.
+        // Both only draw: sliding reads the row's place here and lays nothing out again.
+        Canvas(Modifier.fillMaxSize().reflectionFade(sx)) { drawWall(stations, pictures, shown.value, sx, mirrored = true) }
+        Canvas(Modifier.fillMaxSize()) { drawWall(stations, pictures, shown.value, sx, mirrored = false) }
         EdgeFades(colors.screen, sx)
 
         // What can be tapped on the wall, where its tiles stand at rest.
@@ -256,6 +259,7 @@ fun RadioCarousel(
 
         LargeTile(
             stations = stations,
+            pictures = pictures,
             base = base,
             shown = shown,
             playing = playing,
@@ -270,38 +274,42 @@ fun RadioCarousel(
     }
 }
 
+/** Smooth, with mipmaps, for the tile pictures. */
+private val TilePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+
 /**
- * Lays the logo out at [LogoSize] at the top left, and draws it bent onto the wall where station [base] +
- * [slot] stands while the row is at [shown]: a four-corner matrix maps its square onto the trapezoid.
+ * Every tile on the wall, or its mirror, with the row at [shown]: each station's prepared picture bent onto
+ * its trapezoid by a four-corner matrix. Under the large tile the mirror is weaker (see [mirrorShare]).
+ * A station whose picture is not made yet shows nothing.
  */
-private fun Modifier.onWall(slot: Int, base: Int, shown: State<Float>, sx: Float, mirrored: Boolean): Modifier =
-    layout { measurable, _ ->
-        val side = LogoSize.roundToPx()
-        val placeable = measurable.measure(Constraints.fixed(side, side))
-        layout(side, side) { placeable.place(0, 0) }
-    }.drawWithCache {
-        val matrix = android.graphics.Matrix()
-        val side = size.width
-        val from = floatArrayOf(0f, 0f, side, 0f, side, side, 0f, side)
-        val to = FloatArray(8)
-        onDrawWithContent {
-            val tile = wallTile(slot + base - shown.value) ?: return@onDrawWithContent
+private fun DrawScope.drawWall(stations: List<RadioStation>, pictures: Map<String, TilePicture>, shown: Float, sx: Float, mirrored: Boolean) {
+    val count = stations.size
+    val base = floor(shown).toInt()
+    val from = FloatArray(8)
+    val to = FloatArray(8)
+    val matrix = android.graphics.Matrix()
+    drawIntoCanvas { canvas ->
+        val native = canvas.nativeCanvas
+        for (slot in DrawnSlots) {
+            val position = slot + base - shown
+            val tile = wallTile(position) ?: continue
+            val picture = pictures[stations[stationInSlot(base, slot, count)].id] ?: continue
+            // The picture's square, inside its empty border, goes onto the tile's corners.
+            val a = TilePad.toFloat()
+            val b = (TilePad + picture.side).toFloat()
+            floatArrayOf(a, a, b, a, b, b, a, b).copyInto(from)
             val corners = if (mirrored) tile.mirrored() else tile.corners()
             for (i in 0 until 4) {
                 to[2 * i] = corners[2 * i] * sx * density
                 to[2 * i + 1] = corners[2 * i + 1] * density
             }
             matrix.setPolyToPoly(from, 0, to, 0, 4)
-            drawBent(matrix)
+            TilePaint.alpha = if (mirrored) (255 * mirrorShare(position)).roundToInt() else 255
+            native.save()
+            native.concat(matrix)
+            native.drawBitmap(picture.bitmap, 0f, 0f, TilePaint)
+            native.restore()
         }
-    }
-
-private fun ContentDrawScope.drawBent(matrix: android.graphics.Matrix) {
-    drawIntoCanvas { canvas ->
-        canvas.nativeCanvas.save()
-        canvas.nativeCanvas.concat(matrix)
-        drawContent()
-        canvas.nativeCanvas.restore()
     }
 }
 
@@ -345,33 +353,6 @@ private fun EdgeFades(screen: Color, sx: Float) {
     }
 }
 
-/** A logo on its plate, filling the tile, with small round corners. */
-@Composable
-private fun WallLogo(station: RadioStation, modifier: Modifier) {
-    PlateLogo(station, modifier.clip(LogoCorner))
-}
-
-/**
- * [station]'s logo on its plate. A see-through logo is cropped to what is drawn and fills [LogoShare] of
- * the plate along its longest side, centred; a logo with its own background fills it all.
- */
-@Composable
-private fun PlateLogo(station: RadioStation, modifier: Modifier) {
-    val seeThrough = logoPlate(station.id) != null
-    Box(modifier.background(plateOf(station)), contentAlignment = Alignment.Center) {
-        if (seeThrough) {
-            StationLogo(station, Modifier.fillMaxSize(LogoShare), trim = true)
-        } else {
-            StationLogo(station, Modifier.fillMaxSize())
-        }
-    }
-}
-
-/** The plate behind [station]'s logo: Rune's colour for a see-through logo, otherwise the card's dark glass. */
-@Composable
-private fun plateOf(station: RadioStation): Color =
-    logoPlate(station.id)?.let { Color(0xFF000000 or it) } ?: Color(0xFF0C1622)
-
 /**
  * The current station, large and lit, with a small sign for what a tap does: play when stopped, stop when
  * playing. While the row slides, the logo goes over to the next one's. [onLongClick] adds or removes the
@@ -380,6 +361,7 @@ private fun plateOf(station: RadioStation): Color =
 @Composable
 private fun LargeTile(
     stations: List<RadioStation>,
+    pictures: Map<String, TilePicture>,
     base: Int,
     shown: State<Float>,
     playing: Boolean,
@@ -410,15 +392,20 @@ private fun LargeTile(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        for (step in 0..1) {
-            val shownStation = stations[Math.floorMod(base + step, count)]
-            Box(
-                Modifier.size(LargePlate.dp).graphicsLayer {
-                    val t = (shown.value - base).coerceIn(0f, 1f)
-                    alpha = if (step == 0) 1f - t else t
-                }.clip(LogoCorner),
-            ) {
-                PlateLogo(shownStation, Modifier.fillMaxSize())
+        // The prepared pictures, as on the wall; while the row slides, one goes over into the next.
+        Canvas(Modifier.size(LargePlate.dp)) {
+            val t = (shown.value - base).coerceIn(0f, 1f)
+            drawIntoCanvas { canvas ->
+                for (step in 0..1) {
+                    val picture = pictures[stations[Math.floorMod(base + step, count)].id] ?: continue
+                    TilePaint.alpha = (255 * if (step == 0) 1f - t else t).roundToInt()
+                    // Its square fills this space; at the head unit's density that is one pixel to one.
+                    val scale = size.width / picture.side
+                    canvas.nativeCanvas.save()
+                    canvas.nativeCanvas.scale(scale, scale)
+                    canvas.nativeCanvas.drawBitmap(picture.bitmap, -TilePad.toFloat(), -TilePad.toFloat(), TilePaint)
+                    canvas.nativeCanvas.restore()
+                }
             }
         }
         Box(
@@ -450,9 +437,22 @@ fun Modifier.largeTileLight(colors: MediaColors): Modifier = drawWithCache {
     val edgeWidth = 1.5.dp.toPx()
     val corner = androidx.compose.ui.geometry.CornerRadius(radius)
     val rounded = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(rect, corner)) }
+    val closeGlowMask = Brush.verticalGradient(
+        0f to Color.White.copy(alpha = CloseGlowTop),
+        ((size.height - radius) / size.height) to Color.White.copy(alpha = CloseGlowTop),
+        1f to Color.White.copy(alpha = CloseGlowBottom),
+        startY = 0f,
+        endY = size.height,
+    )
     onDrawWithContent {
         edgeGlow(rect, radius, 25.dp.toPx(), colors.tileGlow.copy(alpha = 0.16f))
-        edgeGlow(rect, radius, 5.dp.toPx(), colors.tileGlow.copy(alpha = 0.45f))
+        // The close glow, weak along the top and sides and brighter along the bottom, as in Rune's original:
+        // drawn whole in its own layer, then faded by a mask from top to bottom.
+        val close = 5.dp.toPx()
+        drawContext.canvas.saveLayer(rect.inflate(close), androidx.compose.ui.graphics.Paint())
+        edgeGlow(rect, radius, close, colors.tileGlow)
+        drawRect(closeGlowMask, topLeft = Offset(-close, -close), size = Size(size.width + 2 * close, size.height + 2 * close), blendMode = BlendMode.DstIn)
+        drawContext.canvas.restore()
         drawRoundRect(glass, cornerRadius = corner)
         clipPath(rounded) { edgeGlow(rect, radius, 11.dp.toPx(), colors.tileInner, inside = true) }
         drawContent()
@@ -465,6 +465,10 @@ fun Modifier.largeTileLight(colors: MediaColors): Modifier = drawWithCache {
         )
     }
 }
+
+/** The large tile's close glow along its top and sides, and along its bottom. */
+private const val CloseGlowTop = 0.15f
+private const val CloseGlowBottom = 0.35f
 
 /** The card joined to the large tile's right edge: dark glass, about 80 % opaque, with a thin edge. */
 @Composable
@@ -484,7 +488,8 @@ fun MediaCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 
 /**
  * A faded mirror of [content], [ReflectionGap] under its lower edge at [bottom] and as wide as it, for the
- * podcast's picture: [ReflectionStrength] at the top, gone [ReflectionFade] below.
+ * podcast's picture in the large tile: [LargeMirrorShare] of [ReflectionStrength] at the top, gone
+ * [ReflectionFade] below.
  */
 @Composable
 fun MirrorOf(left: Float, bottom: Float, side: Float, content: @Composable () -> Unit) {
@@ -494,7 +499,7 @@ fun MirrorOf(left: Float, bottom: Float, side: Float, content: @Composable () ->
             .drawWithContent {
                 drawContent()
                 drawRect(
-                    Brush.verticalGradient(0f to Color.White.copy(alpha = ReflectionStrength), 1f to Color.Transparent),
+                    Brush.verticalGradient(0f to Color.White.copy(alpha = ReflectionStrength * LargeMirrorShare), 1f to Color.Transparent),
                     blendMode = BlendMode.DstIn,
                 )
             }

@@ -16,12 +16,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import no.kasseth.ttlauncher.ui.theme.IceBlue
+import no.kasseth.ttlauncher.ui.theme.blurAlpha
+import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.core.content.ContextCompat
 import no.kasseth.ttlauncher.ui.theme.tintOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -178,6 +189,9 @@ private class DockLight(private val accent: Color) {
     val on = tint(0xFF7FE6FB)
 }
 
+/** The light round the dock's top line, at its brightest. */
+private const val GlowStrength = 0.3f
+
 /** The names in the flat dock. */
 private val DockNameSize = 15.5.sp
 
@@ -217,23 +231,33 @@ private fun LitDock(actions: DockActions, labels: List<String>, lit: (DockItem) 
         Box(
             Modifier.fillMaxWidth().height(height).drawWithCache {
                 val band = Brush.verticalGradient(listOf(light.bandTop, light.bandBottom))
-                val at = (centre.toPx() / size.width).coerceIn(0.01f, 0.99f)
-                val line = Brush.horizontalGradient(0f to light.lineSide, at to light.lineMiddle, 1f to light.lineSide)
-                val glowRadius = size.width * 0.5f
-                val glowCentre = Offset(centre.toPx(), TopLine.toPx() / 2)
-                val glow = Brush.radialGradient(
-                    0f to light.lineMiddle.copy(alpha = 0.3f),
-                    1f to Color.Transparent,
-                    center = glowCentre,
-                    radius = glowRadius,
+                // The line and the light round it fall off along the same curve from the centre.
+                val stops = dockLightStops(centre.value, size.width / density)
+                val line = Brush.horizontalGradient(
+                    *stops.map { (at, f) -> at to lerp(light.lineSide, light.lineMiddle, f) }.toTypedArray(),
                 )
-                // The light reaches about 16 dp above and below the line.
-                val squash = 16.dp.toPx() / glowRadius
+                val glow = Brush.horizontalGradient(
+                    *stops.map { (at, f) -> at to light.lineMiddle.copy(alpha = GlowStrength * f) }.toTypedArray(),
+                )
+                // The light reaches about 16 dp above and below the line, fading out.
+                val reach = 16.dp.toPx()
+                val lineY = TopLine.toPx() / 2
+                val glowArea = Rect(0f, lineY - reach, size.width, lineY + reach)
+                val fade = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.5f to Color.White,
+                    1f to Color.Transparent,
+                    startY = glowArea.top,
+                    endY = glowArea.bottom,
+                )
                 onDrawWithContent {
                     drawRect(band)
                     drawContent()
                     // Over the buttons, so the line runs unbroken over the chosen one.
-                    scale(1f, squash, glowCentre) { drawCircle(glow, glowRadius, glowCentre) }
+                    drawContext.canvas.saveLayer(glowArea, Paint())
+                    drawRect(glow, glowArea.topLeft, glowArea.size)
+                    drawRect(fade, glowArea.topLeft, glowArea.size, blendMode = BlendMode.DstIn)
+                    drawContext.canvas.restore()
                     drawRect(line, size = Size(size.width, TopLine.toPx()))
                 }
             },
@@ -272,18 +296,16 @@ private fun LitDockButton(button: DockButton, label: String, on: Boolean, chosen
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val iconColor = if (on) light.on else light.off
+            val glow = if (on) rememberIconGlow(button.icon) else null
             Icon(
                 painterResource(button.icon),
                 contentDescription = null,
-                modifier = Modifier.size(32.dp).then(
-                    if (on) {
-                        // A soft glow of about 4 dp round the lit icon.
+                modifier = Modifier.size(DockIcon).then(
+                    if (glow != null) {
+                        // A soft glow of about 4 dp that follows the lit icon's lines.
                         Modifier.drawBehind {
-                            val radius = size.minDimension / 2 + 4.dp.toPx()
-                            drawCircle(
-                                Brush.radialGradient(0.55f to light.on.copy(alpha = 0.28f), 1f to Color.Transparent, center = center, radius = radius),
-                                radius,
-                            )
+                            val spread = (glow.width - size.width) / 2
+                            drawImage(glow, topLeft = Offset(-spread, -spread), colorFilter = ColorFilter.tint(light.on))
                         }
                     } else {
                         Modifier
@@ -314,6 +336,43 @@ private fun DrawScope.chosenGlass(light: DockLight) {
     )
     val line = 2.dp.toPx()
     drawRect(light.chosenLine, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+}
+
+/** The flat dock's icons, and how far the lit one's glow reaches. */
+private val DockIcon = 32.dp
+private val IconGlow = 4.dp
+
+/** The glow is this much stronger than the blurred lines, which are thin and spread thin. */
+private const val IconGlowGain = 1.8f
+
+/**
+ * A glow for [icon], made once: the icon drawn in white with room round it, blurred by [IconGlow] (see
+ * [blurAlpha]), and drawn tinted behind it. Null if the icon cannot be drawn.
+ */
+@Composable
+private fun rememberIconGlow(@DrawableRes icon: Int): ImageBitmap? {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    return remember(icon, density) {
+        val side = with(density) { DockIcon.roundToPx() }
+        val radius = with(density) { IconGlow.roundToPx() }
+        val drawable = ContextCompat.getDrawable(context, icon)?.mutate() ?: return@remember null
+        val room = 2 * radius
+        val full = side + 2 * room
+        val bitmap = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(room, room, room + side, room + side)
+        drawable.setTint(android.graphics.Color.WHITE)
+        drawable.draw(android.graphics.Canvas(bitmap))
+        val pixels = IntArray(full * full)
+        bitmap.getPixels(pixels, 0, full, 0, 0, full, full)
+        val blurred = blurAlpha(IntArray(pixels.size) { pixels[it] ushr 24 }, full, full, radius)
+        for (i in pixels.indices) {
+            val alpha = (blurred[i] * IconGlowGain).toInt().coerceAtMost(255)
+            pixels[i] = (alpha shl 24) or 0xFFFFFF
+        }
+        bitmap.setPixels(pixels, 0, full, 0, 0, full, full)
+        bitmap.asImageBitmap()
+    }
 }
 
 /** Phone is this faint while it cannot be used. */

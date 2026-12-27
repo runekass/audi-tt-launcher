@@ -67,6 +67,19 @@ const val ReflectionGap = 3f
 const val ReflectionFade = 95f
 const val ReflectionStrength = 0.4f
 
+/** Under the large tile the mirror is this share of [ReflectionStrength], as in Rune's original. */
+const val LargeMirrorShare = 1f / 3f
+
+/**
+ * How strong the mirror of a tile [position] steps from the large tile is, as a share of
+ * [ReflectionStrength]: [LargeMirrorShare] under the large tile, full from one step away, and in between
+ * while the row slides.
+ */
+fun mirrorShare(position: Float): Float {
+    val away = kotlin.math.abs(position).coerceAtMost(1f)
+    return LargeMirrorShare + (1f - LargeMirrorShare) * away
+}
+
 /** The wall fades to the background over this much at the left and the right edge. */
 const val EdgeFadeLeft = 72f
 const val EdgeFadeRight = 80f

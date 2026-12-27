@@ -30,4 +30,18 @@ class LogoTrimTest {
     fun anEmptyPictureHasNoBounds() {
         assertNull(drawnBounds(IntArray(16), 4, 4))
     }
+
+    @Test
+    fun aLargeLogoIsHalvedUntilLessThanTwiceAsLarge() {
+        // NRJ's 256 px logo on a 164 px plate was shrunk in one go and its fine letters broke up.
+        org.junit.Assert.assertEquals(emptyList<Int>(), halvingSteps(256, 164))
+        org.junit.Assert.assertEquals(listOf(240, 120), halvingSteps(480, 100))
+        org.junit.Assert.assertEquals(listOf(328, 164), halvingSteps(656, 164))
+    }
+
+    @Test
+    fun aSmallLogoIsNotHalved() {
+        org.junit.Assert.assertEquals(emptyList<Int>(), halvingSteps(100, 164))
+        org.junit.Assert.assertEquals(emptyList<Int>(), halvingSteps(100, 0))
+    }
 }
