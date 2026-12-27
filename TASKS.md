@@ -162,6 +162,10 @@ One pull request per step, each planned and approved on its own.
 - [x] Home screen styled like the radio screen, same layout: the bottom buttons as one framed bar of icons
   and names, the page name as an accent title. The frame is set per skin; checked in all three skins on
   the emulator (2026-12-22)
+- [x] A long press on the large station only ever added the favourite, never removed it; Remove in the
+  favourites' settings and Follow on podcasts had the same fault. The toggles kept the favourites and follows
+  from when the screen opened. Fixed and checked by hand on the emulator (2026-12-27); the instrumented
+  `FavouriteToggleTest` is only compiled, not run. It may also explain the P4 note below
 - [ ] Once seen on the emulator: P4 was a favourite again after being removed. Not reproduced: removing it
   again survived a restart. Watch for it
 - [ ] Instrumented test for `ProfileDao.orderFavorites` (written code only checked on the emulator)
