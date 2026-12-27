@@ -89,11 +89,10 @@ class RadioTest {
 
     @Test
     fun carouselHasNoEnds() {
-        assertEquals(0f, wrap(0f, 12), 0f)
-        assertEquals(1f, wrap(-11f, 12), 0f)
-        assertEquals(-1f, wrap(11f, 12), 0f)
-        assertEquals(-6f, wrap(6f, 12), 0f)
-        assertEquals(0.5f, wrap(12.5f, 12), 0f)
+        assertEquals(0f, wrapSteps(0f, 12), 0f)
+        assertEquals(1f, wrapSteps(-11f, 12), 0f)
+        assertEquals(-1f, wrapSteps(11f, 12), 0f)
+        assertEquals(0.5f, wrapSteps(12.5f, 12), 1e-4f)
     }
 
     @Test

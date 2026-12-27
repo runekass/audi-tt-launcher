@@ -289,10 +289,10 @@
     <string name="radio_previous">Previous station</string>
     <string name="radio_favorite_add">Add %1$s to favourites</string>
     <string name="radio_favorite_remove">Remove %1$s from favourites</string>
-    <string name="radio_favorites_hint">Long press the station in the middle of the radio to add more. With the star on the home screen\'s radio filled, Next and Previous, also on the steering wheel, move between favourites only.</string>
+    <string name="radio_favorites_hint">Long press the large station on the radio to add more. With the star on the home screen\'s radio filled, Next and Previous, also on the steering wheel, move between favourites only.</string>
     <string name="radio_favorites">Favourites</string>
     <string name="radio_back">Back to radio</string>
-    <string name="radio_no_favorites">No favourites yet. Long press the station in the middle to add it.</string>
+    <string name="radio_no_favorites">No favourites yet. Long press the large station to add it.</string>
     <string name="radio_favorite_number">Favourite %1$d, %2$s</string>
     <string name="radio_favorite_added">%1$s added to favourites</string>
     <string name="radio_favorite_removed">%1$s removed from favourites</string>
@@ -301,6 +301,8 @@
     <string name="radio_favorite_up">Move %1$s up</string>
     <string name="radio_favorite_down">Move %1$s down</string>
     <string name="radio_favorites_only">Favourites only</string>
+    <string name="media_page_back">Previous page</string>
+    <string name="media_page_next">Next page</string>
     <string name="podcast_title">Podcasts</string>
     <string name="podcast_choose">Choose an episode</string>
     <string name="podcast_loading">Fetching episodes from NRK…</string>

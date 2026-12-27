@@ -278,9 +278,9 @@ fun Controls(radio: RadioHandle, allButtons: Boolean, size: Dp, gap: Dp = Button
     Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
         if (allButtons) {
             if (episode) {
-                RoundButton(R.drawable.ic_skip_back, stringResource(R.string.podcast_skip_back), size, radio.onPrevious)
+                RoundButton(R.drawable.ic_skip_back, stringResource(R.string.podcast_skip_back), size, onClick = radio.onPrevious)
             } else {
-                RoundButton(R.drawable.ic_radio_previous, stringResource(R.string.radio_previous), size, radio.onPrevious)
+                RoundButton(R.drawable.ic_radio_previous, stringResource(R.string.radio_previous), size, onClick = radio.onPrevious)
             }
         }
         RoundButton(
@@ -297,26 +297,26 @@ fun Controls(radio: RadioHandle, allButtons: Boolean, size: Dp, gap: Dp = Button
                 },
             ),
             size,
-            radio.onPlayOrStop,
+            onClick = radio.onPlayOrStop,
         )
         if (allButtons) {
             if (episode) {
-                RoundButton(R.drawable.ic_skip_forward, stringResource(R.string.podcast_skip_forward), size, radio.onNext)
+                RoundButton(R.drawable.ic_skip_forward, stringResource(R.string.podcast_skip_forward), size, onClick = radio.onNext)
             } else {
-                RoundButton(R.drawable.ic_radio_next, stringResource(R.string.radio_next), size, radio.onNext)
+                RoundButton(R.drawable.ic_radio_next, stringResource(R.string.radio_next), size, onClick = radio.onNext)
             }
         }
     }
 }
 
 @Composable
-fun RoundButton(@DrawableRes icon: Int, description: String, size: Dp, onClick: () -> Unit) {
-    Tile(onClick = onClick, modifier = Modifier.size(size)) {
+fun RoundButton(@DrawableRes icon: Int, description: String, size: Dp, enabled: Boolean = true, onClick: () -> Unit) {
+    Tile(onClick = onClick, modifier = Modifier.size(size), enabled = enabled) {
         Icon(
             painterResource(icon),
             contentDescription = description,
             modifier = Modifier.fillMaxSize().padding(size / 5),
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.3f),
         )
     }
 }

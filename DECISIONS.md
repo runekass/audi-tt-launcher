@@ -1068,3 +1068,24 @@ Road messages on the route:
   as closures are. On the emulator Google's line passed 3 m and 0 m from Vangsnes-Hella's quays.
 - **Left out:** a line with several stops (Bodø-Moskenes) has its message on one leg's sequence only; a
   route over another leg gets nothing.
+
+## 2026-12-27: the media screen's layout
+
+- **Why:** Rune's picture of how the media screen should look: one large current station with a card beside
+  it, the rest in a curve, and the space under the carousel kept for the favourites and the dock.
+- **The curve** is plain Kotlin (`CarouselCurve.kt`): fixed anchors left of, at, under and past the card,
+  and every tile's place, size, turn and dimness is interpolated between them as the row is swiped. With few
+  stations fewer go to the left, so the right side is never empty. Tested without Android.
+- **The large tile:** a short tap starts or stops the radio, and a small sign on the tile shows which. A long
+  press adds or removes the favourite, so a tap can no longer add one by mistake (Rune). There is no stop
+  button in the card; the card shows text only, which gives one more line.
+- **No Home button and no edge arrows** on the media screen for now (Rune): the dock goes home, and the row is
+  swiped or tapped. Settings is at the top right; Search sits beside it for podcasts.
+- **Favourites** in a 64 dp bar, five a page with ‹ ›, opening on the page of the station playing (paging in
+  `BarPages.kt`, tested). The Play/Settings bar under it was removed so the 82 dp dock fits.
+- **Reflections** are drawn in one offscreen layer with a single fade, 35 % alpha and 40 % of the height, no
+  blur, so the XTRONS draws one layer, not one per tile. Whether it is smooth there is a car test.
+- **Podcasts** use the same frame: the episode's picture where the station is, the card with ⏪15 ▶/❚❚ 30⏩ at
+  64 dp and the progress, the episodes on the right and the shows in the paged bar.
+- **Left out:** the left tiles overlap and are cut at the edge, and the large tile's reflection is faint;
+  both were kept as they are.
