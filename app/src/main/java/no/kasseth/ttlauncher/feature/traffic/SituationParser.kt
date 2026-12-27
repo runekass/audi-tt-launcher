@@ -145,7 +145,8 @@ internal fun kindOf(record: JsonObject): MessageKind {
         has("roadMaintenanceType") || has("constructionWorkType") -> MessageKind.ROAD_WORKS
         has("speedManagementType") || has("temporarySpeedLimit") -> MessageKind.SPEED_LIMIT
         has("reroutingManagementType") -> MessageKind.DIVERSION
-        has("transitServiceType") -> MessageKind.FERRY
+        has("transitServiceType") ->
+            if (values("transitServiceType").firstOrNull() == "ferry") ferryKind(values("transitServiceInformation").firstOrNull()) else MessageKind.OTHER
         has("obstructionType") || has("infrastructureDamageType") -> MessageKind.OBSTRUCTION
         else -> MessageKind.OTHER
     }

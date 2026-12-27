@@ -20,6 +20,9 @@ enum class MessageKind {
     /** The road is closed: closed, closed for the winter, or closed at night within its hours. */
     CLOSED,
 
+    /** A ferry that is cancelled, suspended, withdrawn or not running. */
+    FERRY_STOPPED,
+
     LANDSLIDE,
     FLOOD,
     CONVOY,
@@ -38,13 +41,22 @@ enum class MessageKind {
     /** An object on the road, or damage to it. */
     OBSTRUCTION,
 
+    /** A ferry with delays, whatever their cause. */
+    FERRY_DELAYED,
+
+    /** A ferry with a changed timetable, restrictions for long vehicles, less room, or fully booked. */
+    FERRY_CHANGED,
+
     /** A temporary speed limit: never alerted on its own, it changes the speed sign. */
     SPEED_LIMIT,
 
     /** A diversion: never alerted on its own. */
     DIVERSION,
 
-    /** A ferry: alerted from 4a-2. */
+    /**
+     * A ferry message that says nothing to alert: "other" (such as a lift out of order), on schedule, a
+     * shuttle, an ice road, or no information. Never alerted.
+     */
     FERRY,
 
     OTHER,
@@ -98,6 +110,10 @@ data class RoadMessage(
     /** A record is one of a situation's; record ids repeat across situations, so both make the key. */
     val key: String get() = "$situationId/$recordId"
 }
+
+/** A ferry message that is alerted: its place is the whole crossing, from quay to quay. */
+val MessageKind.isFerry: Boolean
+    get() = this == MessageKind.FERRY_STOPPED || this == MessageKind.FERRY_DELAYED || this == MessageKind.FERRY_CHANGED
 
 /** DATEX's road number, such as "F715", "E6", "R13" or "K8270", in NVDB's form "FV715"; null for others. */
 fun nvdbRoadName(datex: String): String? {

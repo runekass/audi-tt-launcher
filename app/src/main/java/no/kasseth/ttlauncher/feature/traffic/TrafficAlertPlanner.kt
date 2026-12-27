@@ -62,6 +62,9 @@ private fun handling(kind: MessageKind): Handling? = when (kind) {
     MessageKind.ANIMALS -> Handling(AlertType.WILDLIFE, AlertLevel.CHIME, AlertLevel.CHIME)
     MessageKind.SHORT_CLOSURES, MessageKind.LANES, MessageKind.ROAD_WORKS, MessageKind.OBSTRUCTION ->
         Handling(AlertType.ROAD_WORKS, AlertLevel.ICON, AlertLevel.CHIME)
+    MessageKind.FERRY_STOPPED -> Handling(AlertType.FERRY_CANCELLED, AlertLevel.SPEECH, AlertLevel.CHIME, spoken = true)
+    MessageKind.FERRY_DELAYED -> Handling(AlertType.FERRY, AlertLevel.CHIME, AlertLevel.CHIME)
+    MessageKind.FERRY_CHANGED -> Handling(AlertType.FERRY, AlertLevel.ICON, AlertLevel.ICON)
     MessageKind.SPEED_LIMIT, MessageKind.DIVERSION, MessageKind.FERRY, MessageKind.OTHER -> null
 }
 
@@ -116,8 +119,8 @@ private data class Sourced(val message: RoadMessage, val ageMillis: Long?, val a
 /** A record found ahead, with whether it holds now. */
 private data class Ahead(val source: Sourced, val found: Found, val holdsNow: Boolean, val arrival: Instant)
 
-/** Kinds given at any distance on the route, not only within [EarlyNoticeMeters]: the road is closed. */
-private val AnyDistanceOnRoute = setOf(MessageKind.CLOSED)
+/** Kinds given at any distance on the route, not only within [EarlyNoticeMeters]: the way is closed. */
+private val AnyDistanceOnRoute = setOf(MessageKind.CLOSED, MessageKind.FERRY_STOPPED)
 
 /**
  * The road messages on the car's road ahead, for the alert centre, in two steps: an early notice when first
@@ -186,6 +189,8 @@ class TrafficAlertPlanner(private val labels: TrafficLabels) {
             val meaning = "${best.kind}|$holdsNow|${all.filter { it.kind == best.kind }.flatMap { it.places }.toSet().hashCode()}"
             val base = "traffic:$situationId:$meaning"
             val title = if (how.spoken) null else labels.kind(best.kind)
+            // A ferry's crossing by name, such as "Flakk-Rørvik", shown but never spoken.
+            val ferry = if (best.kind.isFerry) ferryName(best.placeText) else null
 
             // The early notice, once, while it is being shown.
             val earlyKey = "$base:early"
@@ -193,6 +198,7 @@ class TrafficAlertPlanner(private val labels: TrafficLabels) {
             if (input.elapsed - shownAt < EarlyShowMillis && !found.inside) {
                 val startsLater = if (holdsNow) null else best.validity.firstHolding(input.now, maxOf(chosen.arrival, input.now.plusSeconds(3_600)))
                 val detail = listOfNotNull(
+                    ferry,
                     startsLater?.let { labels.from(ClockFormat.format(it.atZone(NorwegianTime))) },
                     ageNote,
                 ).joinToString("  ·  ").ifEmpty { null }
@@ -220,7 +226,7 @@ class TrafficAlertPlanner(private val labels: TrafficLabels) {
                     metersAway = if (found.inside) null else found.meters.roundToInt(),
                     secondsAway = speed?.takeIf { it > 1.0 && !found.inside }?.let { (found.meters / it).roundToInt() },
                     title = title,
-                    detail = listOfNotNull(if (found.inside) labels.here() else null, ageNote).joinToString("  ·  ").ifEmpty { null },
+                    detail = listOfNotNull(ferry, if (found.inside) labels.here() else null, ageNote).joinToString("  ·  ").ifEmpty { null },
                 )
             }
         }

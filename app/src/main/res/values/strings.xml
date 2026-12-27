@@ -391,6 +391,11 @@
     <string name="traffic_age">%1$d min old</string>
     <string name="traffic_here">here</string>
     <string name="alert_route_changed">New route</string>
+    <string name="alert_ferry_cancelled">Ferry cancelled</string>
+    <string name="alert_ferry">Ferry message</string>
+    <string name="traffic_ferry_cancelled">Ferry cancelled</string>
+    <string name="traffic_ferry_delayed">Ferry delayed</string>
+    <string name="traffic_ferry_changed">Ferry timetable changed</string>
     <string name="route_changed">New route, arrival %1$s</string>
     <string name="traffic_status">Road messages</string>
     <string name="traffic_status_fresh">Updated %1$d min ago · Statens vegvesen</string>

@@ -59,7 +59,22 @@ class TrafficAlertPlannerTest {
         validity: Validity = Validity(Instant.parse("2026-12-26T10:00:00Z"), null),
         roads: Set<String> = setOf("FV715"),
         kmh: Int? = null,
-    ) = RoadMessage(id, "$id-r", 1, kind, listOf(place), roads, "Fv. 715 Vanvikan", null, validity, speedLimitKmh = kmh)
+        placeText: String = "Fv. 715 Vanvikan",
+    ) = RoadMessage(id, "$id-r", 1, kind, listOf(place), roads, placeText, null, validity, speedLimitKmh = kmh)
+
+    /** A ferry message on sequence 999, already widened to its crossing: S4D1 from quay to quay, beyond the tiles. */
+    private fun ferry(kind: MessageKind, id: String = "F1", validity: Validity = Validity(Instant.parse("2026-12-26T10:00:00Z"), null)) =
+        message(kind, NvdbPlace(999, 0.0, 0.986, Travel.BOTH), id = id, validity = validity, placeText = FlakkRorvik)
+
+    private val ferryRefs = mapOf(0.0 to RoadRef("FV715", 50, 4, 1, 0.0), 0.986 to RoadRef("FV715", 50, 4, 1, 7_186.0))
+    private val ferryRef: (Long, Double) -> RoadRef? = { seq, pos -> if (seq == 999L) ferryRefs[pos] else null }
+    private val ferryLengths: (String, Int, Int) -> SubsectionLengths? = { _, _, section ->
+        when (section) {
+            3 -> mapOf(1 to 1_000.0)
+            4 -> mapOf(1 to 7_186.0)
+            else -> null
+        }
+    }
 
     private fun input(
         position: RoadPosition?,
@@ -435,4 +450,74 @@ class TrafficAlertPlannerTest {
         assertEquals("Rv 13", displayRoad("RV13"))
         assertEquals("Kv 8270", displayRoad("KV8270"))
     }
+
+    @Test
+    fun cancelledFerryOnTheCarsRoadIsSpokenAtTheQuaysDistance() {
+        // Fv 715 runs on from the end of S3 onto the ferry, S4: the quay is 1,000 m ahead.
+        val cancelled = ferry(MessageKind.FERRY_STOPPED)
+        val plan = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(cancelled), roadRef = ferryRef, lengths = ferryLengths))
+        val early = plan.posts.single { it.key.endsWith(":early") }
+        assertEquals(AlertType.FERRY_CANCELLED, early.type)
+        assertEquals(AlertLevel.SPEECH, early.wants)
+        assertEquals(1_000, early.metersAway)
+        assertNull("the type's own name is spoken", early.title)
+        assertEquals("the crossing's name is shown", "Flakk-Rørvik", early.detail)
+    }
+
+    @Test
+    fun ferryMessagesOnTheRoute() {
+        val far = RoutePlace.Sure(45_000.0, 52_000.0)
+        val near = RoutePlace.Sure(5_000.0, 12_000.0)
+        val cancelled = ferry(MessageKind.FERRY_STOPPED)
+        val farPlan = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(cancelled), route = route(mapOf(cancelled.key to far))))
+        assertEquals("a cancelled ferry on the route at any distance", 45_000, farPlan.posts.single().metersAway)
+
+        val delayed = ferry(MessageKind.FERRY_DELAYED)
+        assertTrue(
+            "a delay only within 20 km",
+            TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(delayed), route = route(mapOf(delayed.key to far)))).posts.isEmpty(),
+        )
+        val delay = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(delayed), route = route(mapOf(delayed.key to near)))).posts.single()
+        assertEquals(AlertType.FERRY, delay.type)
+        assertEquals(AlertLevel.CHIME, delay.wants)
+        assertEquals("FERRY_DELAYED", delay.title)
+        assertEquals("Flakk-Rørvik", delay.detail)
+
+        val changed = ferry(MessageKind.FERRY_CHANGED)
+        val timetable = TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(changed), route = route(mapOf(changed.key to near)))).posts.single()
+        assertEquals(AlertLevel.ICON, timetable.wants)
+
+        // "Other" says nothing to alert, even on the route.
+        val other = ferry(MessageKind.FERRY)
+        assertTrue(TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(other), route = route(mapOf(other.key to near)))).posts.isEmpty())
+    }
+
+    @Test
+    fun ferryRunningAgainBeforeArrivalIsNotGiven() {
+        // 30 km on, so there in 30 minutes; suspended for 10 more.
+        val sure = RoutePlace.Sure(30_000.0, 37_000.0)
+        val suspended = ferry(MessageKind.FERRY_STOPPED, validity = Validity(Instant.parse("2026-12-26T10:00:00Z"), now.plusSeconds(600)))
+        assertTrue(TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(suspended), route = route(mapOf(suspended.key to sure)))).posts.isEmpty())
+        val allDay = suspended.copy(validity = Validity(Instant.parse("2026-12-26T10:00:00Z"), now.plusSeconds(7_200)))
+        assertEquals(1, TrafficAlertPlanner(labels).update(input(at(0.0, speed = 5f), listOf(allDay), route = route(mapOf(allDay.key to sure)))).posts.size)
+    }
+
+    @Test
+    fun ferryFoundByRouteAndRoadIsOneAlert() {
+        val cancelled = ferry(MessageKind.FERRY_STOPPED)
+        val onRoute = route(mapOf(cancelled.key to RoutePlace.Sure(1_000.0, 8_000.0)))
+        val planner = TrafficAlertPlanner(labels)
+        fun tick(offset: Double, elapsed: Long, route: RouteInput?) =
+            planner.update(input(at(offset, speed = 5f), listOf(cancelled), elapsed = elapsed, roadRef = ferryRef, lengths = ferryLengths, route = route))
+        val ticks = listOf(
+            tick(0.0, 0, onRoute),
+            tick(10.0, 1_000, null),
+            tick(20.0, 2_000, onRoute.copy(along = 20.0)),
+        )
+        val keys = ticks.flatMap { plan -> plan.posts.filter { it.key.endsWith(":early") }.map { it.key } }
+        assertEquals(3, keys.size)
+        assertEquals("one key, from route and road alike", 1, keys.toSet().size)
+    }
 }
+
+private const val FlakkRorvik = "Fv. 715 (ferge) Ferjestrekningen Flakk-Rørvik (ferje) i Trondheim, Trøndelag"

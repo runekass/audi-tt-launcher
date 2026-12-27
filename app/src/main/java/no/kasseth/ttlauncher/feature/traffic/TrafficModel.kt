@@ -155,8 +155,10 @@ class TrafficModel(
         val pieces = position?.let { roadAhead(it, road.graph, AheadMeters) }.orEmpty()
         val now = Instant.now()
         _temporaryLimit.value = current?.let { temporaryLimitAt(pieces, it.messages, now, freshness) }
+        // Ferry records are placed on their whole crossing, and wait until its shape is known.
+        val carMessages = crossings(current?.messages.orEmpty())
 
-        val routeInput = routeTick(elapsed, here ?: road.location.value?.let { GeoPoint(it.latitude, it.longitude) }, pieces, current, freshness, now)
+        val routeInput = routeTick(elapsed, here ?: road.location.value?.let { GeoPoint(it.latitude, it.longitude) }, pieces, current, carMessages, freshness, now)
 
         val plan = planner.update(
             TrafficInput(
@@ -164,7 +166,7 @@ class TrafficModel(
                 elapsed = elapsed,
                 position = position,
                 pieces = pieces,
-                messages = current?.messages.orEmpty(),
+                messages = carMessages,
                 unplaced = current?.unplaced.orEmpty(),
                 ageMillis = age,
                 roadRef = refs::ref,
@@ -180,7 +182,7 @@ class TrafficModel(
         plan.passed.forEach(alerts::passed)
 
         val refsToAsk = if (position != null && here != null && current != null && freshness != Freshness.NOT_CHECKED) {
-            refsWanted(carRef(position), here, pieces, current.messages)
+            refsWanted(carRef(position), here, pieces, carMessages)
         } else {
             emptyList()
         }
@@ -191,7 +193,15 @@ class TrafficModel(
      * The route's part of a tick: follows Google's route, tells a new one, fetches its boxes and matches its
      * messages. Null when no route runs.
      */
-    private fun routeTick(elapsed: Long, here: GeoPoint?, pieces: List<no.kasseth.ttlauncher.feature.road.AheadPiece>, current: TrafficCopy?, freshness: Freshness, now: Instant): RouteInput? {
+    private fun routeTick(
+        elapsed: Long,
+        here: GeoPoint?,
+        pieces: List<no.kasseth.ttlauncher.feature.road.AheadPiece>,
+        current: TrafficCopy?,
+        carMessages: List<RoadMessage>,
+        freshness: Freshness,
+        now: Instant,
+    ): RouteInput? {
         val snapshot = guidance?.route?.value
         guidance?.offRouteAt?.value?.let { at ->
             if (at != lastOffRoute) {
@@ -224,8 +234,10 @@ class TrafficModel(
         maybeFetchRoute(elapsed)
 
         val carUsable = freshness != Freshness.NOT_CHECKED
-        val routeOnly = routeOnlyMessages(current?.messages.orEmpty(), current?.box, carUsable, routeCopies.values.toList(), System.currentTimeMillis())
-        val records = (if (carUsable) current?.messages.orEmpty() else emptyList()) + routeOnly.map { it.message }
+        val fromBoxes = routeOnlyMessages(carMessages, current?.box, carUsable, routeCopies.values.toList(), System.currentTimeMillis())
+        val widened = crossings(fromBoxes.map { it.message }).associateBy { it.key }
+        val routeOnly = fromBoxes.mapNotNull { aged -> widened[aged.message.key]?.let { aged.copy(message = it) } }
+        val records = (if (carUsable) carMessages else emptyList()) + routeOnly.map { it.message }
         val matches = matcher.update(routeAlong, records, ::tileShape)
         routePlaces = matches.places
         missingShapes += matches.wanted
@@ -281,6 +293,10 @@ class TrafficModel(
             ),
         )
     }
+
+    /** [messages] with ferry records on their whole crossing; those whose shape is missing wait for it. */
+    private fun crossings(messages: List<RoadMessage>): List<RoadMessage> =
+        withCrossings(messages, matcher::hasShape, matcher::shape, missingShapes)
 
     /** A sequence's shape from the road tiles, when they hold the whole place. */
     private fun tileShape(sequence: Long, from: Double, to: Double): List<ShapePart>? = shapeFromLinks(road.graph.links, sequence, from, to)
@@ -430,6 +446,9 @@ private class AndroidTrafficLabels(private val context: Context) : TrafficLabels
             MessageKind.SHORT_CLOSURES -> R.string.traffic_short_closures
             MessageKind.LANES -> R.string.traffic_lanes
             MessageKind.ROAD_WORKS, MessageKind.SPEED_LIMIT, MessageKind.DIVERSION -> R.string.traffic_road_works
+            MessageKind.FERRY_STOPPED -> R.string.traffic_ferry_cancelled
+            MessageKind.FERRY_DELAYED -> R.string.traffic_ferry_delayed
+            MessageKind.FERRY_CHANGED -> R.string.traffic_ferry_changed
             MessageKind.OBSTRUCTION, MessageKind.FERRY, MessageKind.OTHER -> R.string.traffic_obstruction
         },
     )

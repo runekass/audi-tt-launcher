@@ -36,7 +36,8 @@ class SituationParserTest {
     @Test
     fun kindsOfTheOtherSamples() {
         assertEquals(listOf(MessageKind.ANIMALS), messagesOf("animal").messages.map { it.kind })
-        assertEquals(listOf(MessageKind.FERRY), messagesOf("ferry").messages.map { it.kind })
+        // The sample says temporaryChangesToTimetables.
+        assertEquals(listOf(MessageKind.FERRY_CHANGED), messagesOf("ferry").messages.map { it.kind })
         assertEquals(listOf(MessageKind.CLOSED), messagesOf("winter_closed").messages.map { it.kind })
         assertEquals(listOf(MessageKind.ROAD_WORKS, MessageKind.CLOSED), messagesOf("night_closure").messages.map { it.kind })
         assertEquals(listOf(MessageKind.ROAD_WORKS), messagesOf("daytime_roadworks_one_way").messages.map { it.kind })
