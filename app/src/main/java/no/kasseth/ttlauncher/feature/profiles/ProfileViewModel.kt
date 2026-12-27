@@ -226,6 +226,8 @@ class ProfileViewModel(
 
     fun setTheme(id: String, theme: ThemeId) = save { repository.setTheme(id, theme) }
 
+    fun setAccent(theme: ThemeId, key: String) = save { settingsRepository.setAccent(theme, key) }
+
     fun setInHub(profileId: String, hub: AppHub, packageName: String, shown: Boolean) =
         save { repository.setInHub(profileId, hub, packageName, shown) }
 

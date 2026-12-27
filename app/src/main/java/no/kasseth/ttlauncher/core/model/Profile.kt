@@ -57,6 +57,8 @@ data class GlobalSettings(
     val speedWarningMargins: Map<Int, Int> = emptyMap(),
     /** How long the car must be over before the warning. */
     val speedWarningDelaySeconds: Int = DefaultSpeedDelay,
+    /** The key of the colour chosen for each theme; a theme not here, or a key it no longer has, uses its first. */
+    val accents: Map<ThemeId, String> = emptyMap(),
 ) {
     /** The margin in km/h for any limit, by [speedMarginMode]. */
     fun speedMarginFor(limit: Int): Int = when (speedMarginMode) {

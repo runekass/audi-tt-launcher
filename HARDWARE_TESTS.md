@@ -306,3 +306,17 @@ For example Rv 658 between Ålesund and Ellingsøytunnelen (60 and 80), and a 50
 | The other direction on a divided road: only its own limits | |
 | Near a speed camera: the camera has the banner, the new limit shows as an icon | |
 | A school zone in school hours: its limit is the one shown ahead | |
+
+## 15. The new look and colours
+
+Section 14 is road messages, in its own pull request.
+
+| Check | Result |
+|---|---|
+| Settings > Theme: a tap on a theme or a colour changes the look at once, and it is kept after a restart | |
+| Elegance in each of its six colours: all text readable in sunlight and at night | |
+| Elegance: the glass tiles, top bar and dock show no stutter or lag when swiping pages | |
+| The dock lights Media on the radio screen; Phone is dimmed | |
+| The radio screen with the dock: the carousel, favourites and buttons still easy to hit while parked | |
+| The speed under the sign is white in every colour, and red when over | |
+| Sport and Neutral in their first colour look as before the update | |

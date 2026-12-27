@@ -211,7 +211,8 @@ fun labelsFitBeside(labels: List<String>, segmentWidth: Dp): Boolean {
 
 /**
  * An icon with its name beside it, for bars where an icon alone would not be clear enough. When [stacked],
- * the name is under the icon in a smaller size, for screens too narrow to have them side by side.
+ * the name is under the icon in a smaller size, for screens too narrow to have them side by side; with
+ * [large] as well, both are larger, for a bar tall enough, such as a flat dock.
  */
 @Composable
 fun BarLabelButton(
@@ -221,12 +222,13 @@ fun BarLabelButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     stacked: Boolean = false,
+    large: Boolean = false,
 ) {
     if (stacked) {
         BarSegment(onClick, modifier, enabled, padding = StackedPadding) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(26.dp))
-                BarLabel(label, MaterialTheme.typography.titleSmall, Modifier)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (large) 4.dp else 0.dp)) {
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(if (large) 32.dp else 26.dp))
+                BarLabel(label, if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, Modifier)
             }
         }
     } else {

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import no.kasseth.ttlauncher.core.model.GlobalSettings
 import no.kasseth.ttlauncher.core.model.SpeedMarginMode
 import no.kasseth.ttlauncher.core.model.StartupMode
+import no.kasseth.ttlauncher.core.model.ThemeId
 
 interface SettingsRepository {
     /** Falls back to the defaults if the settings cannot be read. */
@@ -29,6 +30,8 @@ interface SettingsRepository {
     /** [limit] is one of [GlobalSettings.SpeedLimitsWithMargin]. */
     suspend fun setSpeedWarningMargin(limit: Int, kmh: Int)
     suspend fun setSpeedWarningDelay(seconds: Int)
+    /** [key] is one of the theme's colours; each theme remembers its own. */
+    suspend fun setAccent(theme: ThemeId, key: String)
 }
 
 class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -52,6 +55,7 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                 }.toMap(),
                 speedWarningDelaySeconds = saved[SpeedDelay]?.takeIf { it in GlobalSettings.SpeedDelays }
                     ?: defaults.speedWarningDelaySeconds,
+                accents = ThemeId.entries.mapNotNull { theme -> saved[accentKey(theme)]?.let { theme to it } }.toMap(),
             )
         }
 
@@ -108,6 +112,10 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         store.edit { it[SpeedDelay] = seconds.coerceIn(GlobalSettings.SpeedDelays) }
     }
 
+    override suspend fun setAccent(theme: ThemeId, key: String) {
+        store.edit { it[accentKey(theme)] = key }
+    }
+
     private companion object {
         val Mode = stringPreferencesKey("startup_mode")
         val Timeout = intPreferencesKey("discovery_timeout_seconds")
@@ -123,5 +131,8 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         val OldMarginLimits = listOf(30, 50, 60, 80, 90, 110)
 
         fun marginKey(limit: Int) = intPreferencesKey("speed_margin_$limit")
+
+        /** By the theme's name, which is also saved in the profiles and so never changes. */
+        fun accentKey(theme: ThemeId) = stringPreferencesKey("accent_${theme.name}")
     }
 }

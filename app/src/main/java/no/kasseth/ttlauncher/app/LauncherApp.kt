@@ -4,6 +4,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.pager.rememberPagerState
@@ -44,6 +46,9 @@ import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.apps.find
 import no.kasseth.ttlauncher.feature.editor.EditorScreen
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
+import no.kasseth.ttlauncher.feature.home.Dock
+import no.kasseth.ttlauncher.feature.home.DockActions
+import no.kasseth.ttlauncher.feature.home.DockItem
 import no.kasseth.ttlauncher.feature.home.HomeScreen
 import no.kasseth.ttlauncher.feature.home.HomeUiState
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
@@ -55,6 +60,7 @@ import no.kasseth.ttlauncher.feature.profiles.ProfileOffer
 import no.kasseth.ttlauncher.feature.profiles.ProfilePage
 import no.kasseth.ttlauncher.feature.profiles.ProfileViewModel
 import no.kasseth.ttlauncher.feature.profiles.SimulatedPhones
+import no.kasseth.ttlauncher.feature.profiles.ThemePicker
 import no.kasseth.ttlauncher.feature.profiles.StartupPhase
 import no.kasseth.ttlauncher.feature.profiles.StartupScreen
 import no.kasseth.ttlauncher.feature.podcast.PodcastHandle
@@ -78,7 +84,7 @@ import no.kasseth.ttlauncher.ui.theme.screenBackground
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
     SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, CONFIRM_SEARCH, SEARCH, CONFIRM_END_ROUTE, RADIO,
-    ALERTS, CONFIRM_ALERT_TEST, ALERT_TEST, TRIPS,
+    ALERTS, CONFIRM_ALERT_TEST, ALERT_TEST, TRIPS, THEME,
 }
 
 /** [homePresses] emits each time the device's Home button is pressed. */
@@ -120,7 +126,9 @@ fun LauncherApp(
     val profiles = profileViewModel.profiles.collectAsStateWithLifecycle().value.orEmpty()
     val activeProfile = profiles.find { it.id == session.activeId }
 
-    LauncherTheme(activeProfile?.theme ?: ThemeId.NEUTRAL) {
+    val theme = activeProfile?.theme ?: ThemeId.NEUTRAL
+    val accents = profileViewModel.settings.collectAsStateWithLifecycle().value.accents
+    LauncherTheme(theme, accents[theme]) {
         Surface(
             modifier = Modifier.fillMaxSize().screenBackground(),
             color = Color.Transparent,
@@ -179,6 +187,22 @@ fun LauncherApp(
                 onToggleFavoritesOnly = radioViewModel::toggleFavoritesOnly,
             )
 
+            // The same dock on the home screen and the radio screen.
+            val dock = DockActions(
+                onApps = {
+                    appsHub = null
+                    destination = Destination.APPS
+                },
+                onNavigation = {
+                    destination = if (routeName != null) Destination.CONFIRM_END_ROUTE else Destination.NAVIGATION
+                },
+                onMedia = { destination = Destination.RADIO },
+                // Calls come with Bluetooth, in Milestone 5; the button stays dimmed until the pairing is fixed.
+                onPhone = null,
+                onSettings = { destination = Destination.SETTINGS },
+                routeActive = routeName != null,
+            )
+
             when {
                 session.phase == StartupPhase.LOADING -> Unit
                 session.phase == StartupPhase.CHOOSING -> ProfileChooser(
@@ -235,6 +259,8 @@ fun LauncherApp(
                     onDelete = profileViewModel::delete,
                     onSetPhoneUse = profileViewModel::setPhoneUse,
                     onSetTheme = profileViewModel::setTheme,
+                    accents = accents,
+                    onSetAccent = profileViewModel::setAccent,
                     onStartup = { destination = Destination.STARTUP },
                     onDone = { destination = Destination.PROFILES },
                 )
@@ -271,8 +297,26 @@ fun LauncherApp(
                     onSpeedWarning = { destination = Destination.SPEED_WARNING },
                     onAlerts = { destination = Destination.ALERTS },
                     onTrips = { destination = Destination.TRIPS },
+                    onTheme = { destination = Destination.THEME }.takeUnless { loadFailed || activeProfile == null },
                     onClose = goHome,
                 )
+                destination == Destination.THEME && activeProfile != null -> {
+                    val back = { destination = Destination.SETTINGS }
+                    BackHandler(onBack = back)
+                    Column(
+                        modifier = Modifier.safeDrawingPadding().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ThemePicker(
+                            profileName = activeProfile.name,
+                            current = activeProfile.theme,
+                            accents = accents,
+                            onPick = { profileViewModel.setTheme(activeProfile.id, it) },
+                            onPickAccent = profileViewModel::setAccent,
+                            onDone = back,
+                        )
+                    }
+                }
                 destination == Destination.NAVIGATION -> {
                     val navigation = launcher.navigationSettings
                     val recent by navigation.recent.collectAsStateWithLifecycle(emptyList())
@@ -475,6 +519,7 @@ fun LauncherApp(
                     onSetFavorite = radioViewModel::setFavorite,
                     onMoveFavorite = radioViewModel::moveFavorite,
                     onClose = goHome,
+                    dock = { Dock(dock, shown = DockItem.MEDIA) },
                 )
                 pages == null -> Unit
                 // Also for the profile page while no profile is loaded.
@@ -500,21 +545,11 @@ fun LauncherApp(
                         onNavigate = { onNavigate(Place.of(it)) },
                         onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
                         onProfile = { destination = Destination.PROFILE }.takeUnless { loadFailed || activeProfile == null },
-                        onApps = {
-                            appsHub = null
-                            destination = Destination.APPS
-                        },
-                        onNavigation = {
-                            destination = if (routeName != null) Destination.CONFIRM_END_ROUTE else Destination.NAVIGATION
-                        },
-                        routeActive = routeName != null,
+                        dock = dock,
                         mapFullscreen = mapFullscreen && !loadFailed,
                         onExitMapFullscreen = { mapFullscreen = false },
-                        onMedia = { destination = Destination.RADIO },
-                        // Calls come with Bluetooth, in Milestone 5.
-                        onPhone = null,
-                        onSettings = { destination = Destination.SETTINGS },
                         onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed },
+                        noticeIsError = loadFailed,
                         notice = when {
                             loadFailed -> stringResource(R.string.pages_load_failed)
                             session.phase != StartupPhase.WAITING -> null

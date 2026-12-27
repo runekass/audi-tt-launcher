@@ -65,6 +65,7 @@ class ProfileViewModelTest {
         override suspend fun setSpeedWarningMargin(limit: Int, kmh: Int) =
             settings.update { it.copy(speedWarningMargins = it.speedWarningMargins + (limit to kmh)) }
         override suspend fun setSpeedWarningDelay(seconds: Int) = settings.update { it.copy(speedWarningDelaySeconds = seconds) }
+        override suspend fun setAccent(theme: ThemeId, key: String) = settings.update { it.copy(accents = it.accents + (theme to key)) }
     }
 
     private class FakePhones(override val isAvailable: Boolean = true) : PhoneSource {

@@ -22,8 +22,8 @@ import no.kasseth.ttlauncher.ui.theme.HomeButton
 import no.kasseth.ttlauncher.ui.theme.TabTitle
 
 /**
- * The launcher's own settings, and the way to Android's. [onEdit], [onPages] and [onProfiles] are null when
- * saved data cannot be used; their buttons are then dimmed.
+ * The launcher's own settings, and the way to Android's. [onEdit], [onPages], [onProfiles] and [onTheme] are
+ * null when saved data cannot be used; their buttons are then dimmed.
  */
 @Composable
 fun SettingsScreen(
@@ -35,6 +35,7 @@ fun SettingsScreen(
     onSpeedWarning: () -> Unit,
     onAlerts: () -> Unit,
     onTrips: () -> Unit,
+    onTheme: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
@@ -60,6 +61,7 @@ fun SettingsScreen(
                 Modifier.weight(1f),
                 enabled = onProfiles != null,
             )
+            LauncherButton(stringResource(R.string.settings_theme), { onTheme?.invoke() }, Modifier.weight(1f), enabled = onTheme != null)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LauncherButton(stringResource(R.string.settings_speed_warning), onSpeedWarning, Modifier.weight(1f))
