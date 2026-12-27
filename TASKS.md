@@ -141,15 +141,16 @@ One pull request per step, each planned and approved on its own.
 - [x] Home widget with logo, station, one line of what is on, and Previous, Play/Stop, Next
 - [x] MBUX-style bars, Home tab, long press to add or remove a favourite, Settings to remove favourites
 - [x] Reorder favourites in Settings with up and down buttons; swipe the carousel (2026-12-22)
-- [x] Media screen layout after Rune's media picture (built 2026-12-27, not yet in the car): the current
-  station 200 dp left of the middle with a glass card beside it (status, name, programme, song, artist; no
-  buttons), the tiles under the card dimmed and those past it bright and growing towards the edge, two or
-  three turned tiles on the left, reflections in one layer; a tap on the large station starts or stops the
-  radio (a small sign shows which), a long press adds or removes the favourite; no edge arrows and no Home
-  button; Settings top right, and Search beside it for podcasts; favourites in a 64 dp bar, five a page,
-  with ‹ ›; the Play/Settings bar removed for the dock. Podcasts in the same frame: the episode's picture,
-  the card with ⏪15 ▶/❚❚ 30⏩ at 64 dp and the progress, the episodes on the right, shows in the paged bar.
-  Unit tests for the curve and the paging; screenshots in Neutral, Elegance coral and Sport (HARDWARE_TESTS 18)
+- [x] Media screen layout after Rune's target picture (built 2026-12-27, not yet in the car): every station
+  on one curved wall of trapezoid tiles across the whole width, with even gaps, a faded mirror and dark
+  edges, and stations repeating round the ring; the current one in a large lit tile left of the middle with
+  the card joined to it (status, name, programme, song, artist; no buttons); a tap on the large tile starts
+  or stops the radio (a small sign shows which), a long press adds or removes the favourite; logos on their
+  own plates; a nearly black background with one soft glow in the theme's colour; tabs, Settings (and
+  Search for podcasts) at the top, no Home button; favourites in a thinly outlined 64 dp bar, five a page,
+  with ‹ ›; the Play/Settings bar removed for the dock. Podcasts in the same frame: the picture, the card
+  with ⏪15 ▶/❚❚ 30⏩ at 64 dp and the progress, the episodes on the right, shows in the bar. The wall's
+  geometry in plain Kotlin with tests (HARDWARE_TESTS 18)
 - [x] Star on the radio widget: filled steps through favourites only, outlined through every station; saved
   per profile; steering wheel follows. Checked on the emulator with the widget and media keys (2026-12-22)
 - [ ] Migration test for database version 8 written but not run (instrumented tests erase the emulator's data)

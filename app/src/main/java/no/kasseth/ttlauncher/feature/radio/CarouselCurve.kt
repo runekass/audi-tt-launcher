@@ -1,121 +1,151 @@
 package no.kasseth.ttlauncher.feature.radio
 
-import kotlin.math.ceil
 import kotlin.math.floor
 
 /*
- * The shape of the media screen's carousel, after Rune's media picture, in dp. The current tile stands left
- * of the middle with the glass card beside it; the tiles just right of it lie behind the card, dimmed; past
- * the card they are bright and grow towards the right edge, turned as on a curved wall. Two or three turned
- * tiles show on the left.
+ * The media screen after Rune's target picture (media-screen-target.png, 2026-12-27), in dp on the
+ * 1024 x 600 screen, with 0 at the screen's top left. The stations stand as one curved wall: low and wide
+ * in the middle, taller and narrower towards both edges, as seen from inside a ring. Every tile is a
+ * trapezoid whose left and right edges take the wall's height at that x, so the tops and bottoms form one
+ * unbroken line. The large tile and the card lie over the wall, left of the middle.
  */
 
-/** The current tile's size. */
-const val CurrentTile = 200f
+/** The width the frame is drawn for; on a wider or narrower screen x is scaled. */
+const val FrameWidth = 1024f
 
-/** Where the current tile's middle stands, as a share of the width. */
-const val CurrentAt = 0.23f
+/** The wall's middle line, from the top of the screen. */
+const val WallMiddle = 269f
 
-/** The card's right edge, as a share of the width. */
-const val CardEndAt = 0.61f
-
-/** Room between the current tile and the card. */
-const val CardGap = 8f
-
-/** How many tiles at most show left of the current one. */
-const val TilesLeft = 3
-
-private const val LeftSizes0 = 150f
-private const val LeftShrink = 14f
-private const val LeftOverlap = 0.55f
-
-/** How much of the first tile on the left lies behind the current one, as a share of its size. */
-private const val LeftFirstIn = 0.1f
-private const val BehindSize = 90f
-private const val BehindStep = 76f
-private const val BehindAlpha = 0.28f
-private const val PastFirstSize = 110f
-private const val PastGrowth = 15f
-private const val PastOverlap = 0.88f
-private const val PastGap = 12f
+/** The wall's height at these x, linear between them and beyond the ends. */
+private val WallHeights = listOf(
+    0f to 186f, 55f to 162f, 126f to 136f, 230f to 92f, 336f to 77f, 620f to 80f,
+    686f to 86f, 757f to 97f, 830f to 114f, 904f to 139f, 983f to 180f, 1024f to 204f,
+)
 
 /**
- * Where a tile stands: [x] is its middle from the carousel's left edge, [size] its width and height, [alpha]
- * its brightness, [turn] its rotation about the vertical axis in degrees, and [z] what lies in front: higher
- * is nearer. [behindCard] is true for the dimmed tiles under the card.
+ * The slots' left and right edges at rest, from [FirstSlot]. Slot 0 is behind the large tile, and the
+ * ones at either end are just off the screen, so a tile slides in rather than appears.
  */
-data class TilePose(val x: Float, val size: Float, val alpha: Float, val turn: Float, val z: Float, val behindCard: Boolean)
+private val Slots = listOf(
+    -91f to -19f, -13f to 55f, 61f to 130f, 136f to 330f,
+    336f to 402f, 407f to 473f, 478f to 544f, 549f to 615f, 620f to 686f, 691f to 757f,
+    762f to 830f, 835f to 904f, 909f to 983f, 989f to 1068f, 1074f to 1160f,
+)
 
-/** The card's left and right edges for a carousel [width] dp wide. */
-fun cardSpan(width: Float): Pair<Float, Float> = width * CurrentAt + CurrentTile / 2 + CardGap to width * CardEndAt
+/** The leftmost slot, off the screen; slot 0 is the current station's. */
+const val FirstSlot = -3
 
-/** The poses at whole steps from the current tile: index 0 is [TilesLeft] steps left of it. */
-private fun anchors(width: Float): List<TilePose> {
-    val centre = width * CurrentAt
-    // Left: turned tiles, each partly behind the one nearer the middle.
-    val left = mutableListOf<TilePose>()
-    var size = LeftSizes0
-    var x = centre - CurrentTile / 2 - size * LeftFirstIn
-    for (step in 1..TilesLeft) {
-        left += TilePose(x, size, (1f - 0.2f * step).coerceAtLeast(0.35f), 22f + 8f * step, -step.toFloat(), false)
-        val next = size - LeftShrink
-        x -= (size / 2 + next / 2) * LeftOverlap
-        size = next
+/** The rightmost slot, off the screen. */
+val LastSlot: Int = FirstSlot + Slots.lastIndex
+
+/** The large tile, over slot 0: x from [LargeLeft] to [LargeRight], y from [LargeTop] to [LargeBottom]. */
+const val LargeLeft = 126f
+const val LargeRight = 332f
+const val LargeTop = 168f
+const val LargeBottom = 374f
+const val LargeRadius = 14f
+
+/** The logo's plate inside the large tile. */
+const val LargePlate = 164f
+
+/** The card, joined to the large tile's right edge and lower than it. */
+const val CardLeft = LargeRight
+const val CardRight = 604f
+const val CardTop = 190f
+const val CardBottom = 352f
+
+/** The tabs' text is centred at this y, and their line at this y. */
+const val TabsMiddle = 67f
+const val TabsLine = 90f
+
+/** The bar of favourites or shows, with its ‹ › buttons. */
+const val BarTop = 430f
+const val BarBottom = 494f
+
+/** The reflection starts this far under the wall's lower edge and has faded out this far below it. */
+const val ReflectionGap = 3f
+const val ReflectionFade = 95f
+const val ReflectionStrength = 0.4f
+
+/** The wall fades to the background over this much at the left and the right edge. */
+const val EdgeFadeLeft = 72f
+const val EdgeFadeRight = 80f
+
+/** The one soft glow on the background. */
+const val GlowX = 512f
+const val GlowY = 415f
+
+/** The wall's height at [x], from the middle line's [WallMiddle] half up and half down. */
+fun wallHeight(x: Float): Float {
+    // Past either end the first or last part goes on in a straight line.
+    val i = when (val first = WallHeights.indexOfFirst { it.first >= x }) {
+        -1 -> WallHeights.lastIndex
+        0 -> 1
+        else -> first
     }
-    val current = TilePose(centre, CurrentTile, 1f, 0f, 100f, false)
-    val (cardStart, cardEnd) = cardSpan(width)
-    val right = mutableListOf<TilePose>()
-    // Behind the card: small, nearly flat and dim, as many as fit under it.
-    x = cardStart + BehindSize / 2 + 4f
-    var step = 1
-    while (x + BehindSize / 2 <= cardEnd + 10f) {
-        right += TilePose(x, BehindSize, BehindAlpha, -8f, step.toFloat(), true)
-        x += BehindStep
-        step++
-    }
-    // Past the card: bright, larger and more turned towards the edge, each over the one before.
-    size = PastFirstSize
-    x = cardEnd + PastGap + size / 2
-    var past = 0
-    while (x - size / 2 < width) {
-        right += TilePose(x, size, 1f, -(18f + 6f * past).coerceAtMost(42f), 20f + past, false)
-        val next = size + PastGrowth
-        x += (size / 2 + next / 2) * PastOverlap
-        size = next
-        past++
-    }
-    return left.reversed() + current + right
+    val (x0, h0) = WallHeights[i - 1]
+    val (x1, h1) = WallHeights[i]
+    return h0 + (h1 - h0) * (x - x0) / (x1 - x0)
+}
+
+/** The wall's top and bottom at [x]. */
+fun wallTop(x: Float): Float = WallMiddle - wallHeight(x) / 2
+fun wallBottom(x: Float): Float = WallMiddle + wallHeight(x) / 2
+
+/**
+ * A tile on the wall: its left and right edges, and its top and bottom at each, which are the wall's
+ * there. The corners go clockwise from the top left in [corners].
+ */
+data class WallTile(val left: Float, val right: Float) {
+    val topLeft get() = wallTop(left)
+    val bottomLeft get() = wallBottom(left)
+    val topRight get() = wallTop(right)
+    val bottomRight get() = wallBottom(right)
+
+    /** x, y of the top left, top right, bottom right and bottom left corners. */
+    fun corners(): FloatArray = floatArrayOf(left, topLeft, right, topRight, right, bottomRight, left, bottomLeft)
+
+    /** The same, mirrored under the wall's lower edge with [ReflectionGap] between. */
+    fun mirrored(): FloatArray = floatArrayOf(
+        left, bottomLeft + ReflectionGap + (bottomLeft - topLeft),
+        right, bottomRight + ReflectionGap + (bottomRight - topRight),
+        right, bottomRight + ReflectionGap,
+        left, bottomLeft + ReflectionGap,
+    )
 }
 
 /**
- * The pose of a tile [d] steps right of the current one (negative is left), for a carousel [width] dp wide.
- * Between whole steps, as while the row slides, the pose is between those of the steps either side. Null
- * where no tile shows: more than [TilesLeft] left, or past the right edge.
+ * The tile [slot] steps right of the current station (negative is left). Between whole steps, as while
+ * the row slides, its edges are between those of the slots either side, so it moves along the same curve
+ * and the gaps stay as they are. Null outside the slots.
  */
-fun carouselPose(d: Float, width: Float): TilePose? {
-    val all = anchors(width)
-    val i = d + TilesLeft
-    if (i < 0f || i > all.lastIndex.toFloat()) return null
-    val lo = floor(i).toInt()
-    val hi = ceil(i).toInt()
-    if (lo == hi) return all[lo]
+fun wallTile(slot: Float): WallTile? {
+    val i = slot - FirstSlot
+    if (i < 0f || i > Slots.lastIndex) return null
+    val lo = floor(i).toInt().coerceAtMost(Slots.lastIndex - 1)
     val t = i - lo
-    val a = all[lo]
-    val b = all[hi]
-    fun mix(p: Float, q: Float) = p + (q - p) * t
-    return TilePose(mix(a.x, b.x), mix(a.size, b.size), mix(a.alpha, b.alpha), mix(a.turn, b.turn), mix(a.z, b.z), if (t < 0.5f) a.behindCard else b.behindCard)
+    val (l0, r0) = Slots[lo]
+    val (l1, r1) = Slots[lo + 1]
+    return WallTile(l0 + (l1 - l0) * t, r0 + (r1 - r0) * t)
 }
 
-/** How many tiles show right of the current one for a carousel [width] dp wide. */
-fun tilesRight(width: Float): Int = anchors(width).size - TilesLeft - 1
+/** The slot whose tile is under [x] at rest, or null in a gap or outside the slots. */
+fun slotAt(x: Float): Int? = Slots.indexOfFirst { (l, r) -> x in l..r }.takeIf { it >= 0 }?.let { it + FirstSlot }
+
+/** The station in [slot] when station [base] is current, round the ring of [count] stations. */
+fun stationInSlot(base: Int, slot: Int, count: Int): Int = Math.floorMod(base + slot, count)
 
 /**
- * [d] moved into the steps the carousel shows, for a row of [count] stations without ends: about a third of
- * them left, at most [TilesLeft], and the rest right, where there is room. With 12 stations, -3 to 8.
+ * The solid plate, as 0xRRGGBB, behind the logos whose background is see-through, from Rune's target
+ * picture; null for a logo that brings its own background, which then fills the tile.
  */
-fun wrapSteps(d: Float, count: Int): Float {
-    if (count == 0) return d
-    val left = minOf(TilesLeft, (count - 1) / 3)
-    val m = ((d + left) % count + count) % count
-    return m - left
+fun logoPlate(stationId: String): Long? = when (stationId) {
+    "nrk-p1-trondelag" -> 0x12306B
+    "nrk-p2" -> 0x5A1230
+    "nrk-nyheter" -> 0x0B4A63
+    "nrk-klassisk" -> 0x5B1F52
+    "nrk-jazz" -> 0x35206E
+    "p4" -> 0xFFFFFF
+    "radio-rock" -> 0x000000
+    else -> null
 }

@@ -1071,21 +1071,28 @@ Road messages on the route:
 
 ## 2026-12-27: the media screen's layout
 
-- **Why:** Rune's picture of how the media screen should look: one large current station with a card beside
-  it, the rest in a curve, and the space under the carousel kept for the favourites and the dock.
-- **The curve** is plain Kotlin (`CarouselCurve.kt`): fixed anchors left of, at, under and past the card,
-  and every tile's place, size, turn and dimness is interpolated between them as the row is swiped. With few
-  stations fewer go to the left, so the right side is never empty. Tested without Android.
+- **Why:** Rune's picture of how the media screen should look, then his target picture drawn with our own
+  logos (media-screen-target.png, 2 px to 1 dp), whose numbers this follows.
+- **One curved wall** (`CarouselCurve.kt`, plain Kotlin and tested): the slots' edges at rest and the wall's
+  height at each x are Rune's numbers, linear between them, about the middle line at y 269. Each tile's left
+  and right edges take the wall's height there, so the tops and bottoms are one unbroken line, and gaps stay
+  5-6 dp while the row slides, as the edges move between neighbouring slots. A tile is bent onto its
+  trapezoid with a four-corner matrix (`Matrix.setPolyToPoly`), since rotationY cannot make the edges meet
+  the wall. Only drawing changes while the row slides, nothing is laid out again. Every slot is filled,
+  repeating the stations round the ring.
+- **The mirror** is the whole wall, mirrored 3 dp under its lower edge, 40 % strong and gone after 95 dp;
+  the fade is drawn in narrow strips so it follows the curve, in one layer. The wall fades to the
+  background over the last 72-80 dp at both screen edges.
 - **The large tile:** a short tap starts or stops the radio, and a small sign on the tile shows which. A long
-  press adds or removes the favourite, so a tap can no longer add one by mistake (Rune). There is no stop
-  button in the card; the card shows text only, which gives one more line.
-- **No Home button and no edge arrows** on the media screen for now (Rune): the dock goes home, and the row is
-  swiped or tapped. Settings is at the top right; Search sits beside it for podcasts.
-- **Favourites** in a 64 dp bar, five a page with ‹ ›, opening on the page of the station playing (paging in
-  `BarPages.kt`, tested). The Play/Settings bar under it was removed so the 82 dp dock fits.
-- **Reflections** are drawn in one offscreen layer with a single fade, 35 % alpha and 40 % of the height, no
-  blur, so the XTRONS draws one layer, not one per tile. Whether it is smooth there is a car test.
-- **Podcasts** use the same frame: the episode's picture where the station is, the card with ⏪15 ▶/❚❚ 30⏩ at
-  64 dp and the progress, the episodes on the right and the shows in the paged bar.
-- **Left out:** the left tiles overlap and are cut at the edge, and the large tile's reflection is faint;
-  both were kept as they are.
+  press adds or removes the favourite, so a tap can no longer add one by mistake (Rune). The card is joined
+  to it, with text only: there is no stop button, so it has room for one more line.
+- **Logos** fill their tiles, on Rune's plates for those with a see-through background (P1, P2, Nyheter,
+  Klassisk, Jazz, P4, Radio Rock); the others on the card's dark glass.
+- **Colours:** the target's ice blue (nearly black #03060F, glow #113A54, the card's glass) is turned to the
+  chosen colour with the themes' own tint, so every theme has the same shape in its own colour.
+- **No Home button and no edge arrows** on the media screen for now (Rune): the dock goes home. Settings is
+  at the top right; Search sits beside it for podcasts. Both are 64 dp.
+- **Favourites** in a thinly outlined 64 dp bar, five a page with ‹ ›, opening on the page of the station
+  playing (paging in `BarPages.kt`, tested). The Play/Settings bar under it was removed so the dock fits.
+- **Podcasts** use the same background, card and bar: the episode's picture where the large station
+  stands, with ⏪15 ▶/❚❚ 30⏩ at 64 dp and the progress in the card, the episodes on the right.

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -148,113 +149,148 @@ fun RadioScreen(
     }
 
     val flatDock = LocalSkin.current.dock.color != null
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = if (flatDock) 0.dp else 8.dp)) {
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = Gap),
-            verticalArrangement = Arrangement.spacedBy(Gap),
-        ) {
-            val inPanel = source == Source.PODCASTS && panel != PodcastPanel.EPISODES
-            Box(Modifier.fillMaxWidth().height(TopRowHeight)) {
-                if (inPanel && !showSettings) {
-                    TabTitle(podcast.state.show?.title.orEmpty(), Modifier.align(Alignment.Center))
-                } else if (showSettings) {
-                    TabTitle(
-                        stringResource(if (source == Source.PODCASTS) R.string.podcast_settings else R.string.radio_settings),
-                        Modifier.align(Alignment.Center),
-                    )
-                } else {
-                    // DAB, Bluetooth and Spotify are to come.
-                    Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                        TabTitle(
-                            stringResource(R.string.radio_title),
-                            selected = source == Source.RADIO,
-                            onClick = { source = Source.RADIO },
-                            lineWidth = TabLine,
-                        )
-                        TabTitle(
-                            stringResource(R.string.podcast_title),
-                            selected = source == Source.PODCASTS,
-                            onClick = { source = Source.PODCASTS },
-                            lineWidth = TabLine,
-                        )
+    val inPanel = source == Source.PODCASTS && panel != PodcastPanel.EPISODES
+    Box(Modifier.fillMaxSize()) {
+        MediaBackground()
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = if (flatDock) 0.dp else 8.dp)) {
+            if (!showSettings && !inPanel) {
+                // The stage, laid out in the screen's own coordinates after Rune's target picture.
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (source == Source.PODCASTS) {
+                        PodcastStage(podcast, onOpenSeasons = { panel = PodcastPanel.SEASONS }, modifier = Modifier.fillMaxSize())
+                    } else {
+                        NowOn(radio, onPlay, onPlayOrStopStation, ::toggleFavorite, Modifier.fillMaxSize())
                     }
-                    Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                    Row(Modifier.align(Alignment.TopCenter).offset(y = TabsTop), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // DAB, Bluetooth and Spotify are to come.
+                        MediaTab(stringResource(R.string.radio_title), source == Source.RADIO) { source = Source.RADIO }
+                        MediaTab(stringResource(R.string.podcast_title), source == Source.PODCASTS) { source = Source.PODCASTS }
+                    }
+                    Row(
+                        Modifier.align(Alignment.TopEnd).offset(y = (TabsMiddle - TopButton.value / 2).dp).padding(end = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Gap),
+                    ) {
                         if (source == Source.PODCASTS) {
                             RoundButton(
                                 R.drawable.ic_search,
                                 stringResource(R.string.podcast_find),
-                                TopRowHeight,
+                                TopButton,
                                 enabled = podcast.state.show != null,
                             ) { panel = PodcastPanel.FIND }
                         }
                         RoundButton(
                             R.drawable.ic_settings,
                             stringResource(if (source == Source.PODCASTS) R.string.podcast_settings else R.string.radio_settings),
-                            TopRowHeight,
+                            TopButton,
                         ) { showSettings = true }
+                    }
+                    Box(
+                        Modifier.offset(y = BarTop.dp).fillMaxWidth().height((BarBottom - BarTop).dp).padding(horizontal = 16.dp),
+                    ) {
+                        if (source == Source.PODCASTS) ShowsBar(podcast) else Favourites(state, onPlay)
+                    }
+                    message?.let { Message(it, Modifier.align(Alignment.TopCenter).offset(y = MessageTop)) }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = Gap),
+                    verticalArrangement = Arrangement.spacedBy(Gap),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(TopRowHeight)) {
+                        val title = when {
+                            !showSettings -> podcast.state.show?.title.orEmpty()
+                            source == Source.PODCASTS -> stringResource(R.string.podcast_settings)
+                            else -> stringResource(R.string.radio_settings)
+                        }
+                        TabTitle(title, Modifier.align(Alignment.Center))
+                    }
+                    if (showSettings && source == Source.PODCASTS) {
+                        Box(Modifier.weight(1f)) {
+                            PodcastSettings(
+                                podcast,
+                                onToggle = ::toggleFollow,
+                                onOpen = { show ->
+                                    podcast.onChoose(show)
+                                    podcast.onClearSearch()
+                                    showSettings = false
+                                },
+                                // Plays it and goes back to Podcasts, with its show's episodes listed.
+                                onPlayFound = { episode ->
+                                    podcast.onPlay(episode)
+                                    podcast.onChoose(PodcastShow(episode.showId, episode.showTitle))
+                                    podcast.onClearSearch()
+                                    showSettings = false
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
+                        }
+                        BackBar(stringResource(R.string.podcast_back)) { showSettings = false }
+                    } else if (showSettings) {
+                        FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f))
+                        BackBar(stringResource(R.string.radio_back)) { showSettings = false }
+                    } else {
+                        if (panel == PodcastPanel.SEASONS) {
+                            SeasonPicker(podcast, onDone = ::closePanel, modifier = Modifier.weight(1f).fillMaxWidth())
+                        } else {
+                            ShowSearch(
+                                podcast,
+                                onPlayFound = { episode ->
+                                    podcast.onPlay(episode)
+                                    closePanel()
+                                },
+                                onClose = ::closePanel,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                            )
+                        }
+                        BackBar(stringResource(R.string.podcast_back), ::closePanel)
                     }
                 }
             }
-            if (showSettings && source == Source.PODCASTS) {
-                Box(Modifier.weight(1f)) {
-                    PodcastSettings(
-                        podcast,
-                        onToggle = ::toggleFollow,
-                        onOpen = { show ->
-                            podcast.onChoose(show)
-                            podcast.onClearSearch()
-                            showSettings = false
-                        },
-                        // Plays it and goes back to Podcasts, with its show's episodes listed.
-                        onPlayFound = { episode ->
-                            podcast.onPlay(episode)
-                            podcast.onChoose(PodcastShow(episode.showId, episode.showTitle))
-                            podcast.onClearSearch()
-                            showSettings = false
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
-                }
-                BackBar(stringResource(R.string.podcast_back)) { showSettings = false }
-            } else if (inPanel) {
-                if (panel == PodcastPanel.SEASONS) {
-                    SeasonPicker(podcast, onDone = ::closePanel, modifier = Modifier.weight(1f).fillMaxWidth())
-                } else {
-                    ShowSearch(
-                        podcast,
-                        onPlayFound = { episode ->
-                            podcast.onPlay(episode)
-                            closePanel()
-                        },
-                        onClose = ::closePanel,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                    )
-                }
-                BackBar(stringResource(R.string.podcast_back), ::closePanel)
-            } else if (source == Source.PODCASTS) {
-                Box(Modifier.weight(1f)) {
-                    PodcastStage(podcast, onOpenSeasons = { panel = PodcastPanel.SEASONS }, modifier = Modifier.fillMaxSize())
-                    message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
-                }
-                ShowsBar(podcast)
-            } else if (showSettings) {
-                FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f))
-                BackBar(stringResource(R.string.radio_back)) { showSettings = false }
-            } else {
-                Box(Modifier.weight(1f)) {
-                    NowOn(radio, onPlay, onPlayOrStopStation, ::toggleFavorite, Modifier.fillMaxSize())
-                    message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
-                }
-                Favourites(state, onPlay)
-            }
+            dock()
         }
-        dock()
     }
 }
 
+/** Search and Settings at the top right: as large as every button used while driving. */
+private val TopButton = 64.dp
+
+/** The tabs' touch area starts here, so their text is centred at [TabsMiddle] and their line at [TabsLine]. */
+private val TabsTop = (TabsMiddle - TabPadding - TabText / 2).dp
+
+private const val TabPadding = 12f
+private const val TabText = 28f
+
+/** A short message sits here, just above the bar. */
+private val MessageTop = 372.dp
+
 /** The tabs' line is as wide as in Rune's media picture. */
 private val TabLine = 100.dp
+
+/** A source at the top of the media screen, with the line under it when chosen. */
+@Composable
+private fun MediaTab(title: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.clip(LocalSkin.current.shape)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 16.dp, vertical = TabPadding.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            title,
+            modifier = Modifier.height(TabText.dp),
+            style = MaterialTheme.typography.titleLarge,
+            color = if (selected) colors.primary else colors.onSurfaceVariant,
+            fontFamily = LocalSkin.current.font,
+            maxLines = 1,
+        )
+        // The line's middle at TabsLine.
+        Box(Modifier.padding(top = (TabsLine - TabsMiddle - TabText / 2 - 1.5f).dp).width(TabLine).height(3.dp)
+            .background(if (selected) colors.primary else Color.Transparent))
+    }
+}
 
 /** The bar under a settings panel that goes back. */
 @Composable
@@ -307,46 +343,18 @@ private fun NowOn(
         tapLabel = stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
         modifier = modifier,
     ) {
-        GlassCard(Modifier.fillMaxSize()) {
-            statusText(state.stationStatus)?.let {
-                Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-            }
-            Text(
-                station?.name ?: stringResource(R.string.radio_choose),
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = LocalSkin.current.font,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            state.nowPlaying?.let { Programme(it) }
-        }
+        statusText(state.stationStatus)?.let { CardLine(it, MaterialTheme.colorScheme.primary) }
+        CardName(station?.name ?: stringResource(R.string.radio_choose))
+        state.nowPlaying?.let { Programme(it) }
     }
 }
 
-/** Programme, then song and artist; the song may take two lines. */
+/** Programme, then song and artist, each on its own line. */
 @Composable
 private fun Programme(now: NowPlaying) {
-    now.programme?.let {
-        Text(
-            it,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-    now.title?.let {
-        Text(it, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-    now.artist?.let {
-        Text(
-            it,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    now.programme?.let { CardLine(it, MaterialTheme.colorScheme.onSurfaceVariant) }
+    now.title?.let { CardLine(it) }
+    now.artist?.let { CardLine(it, MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 /** The favourites in the paged bar, numbered like preset buttons. The one playing is in the accent colour. */

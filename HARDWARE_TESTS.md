@@ -383,7 +383,7 @@ crossing first (Flakk-Rørvik is Fv 715).
 | A short tap on the large station starts the radio, another stops it; the small sign shows play or stop | |
 | A long press on the large station adds it to the favourites, another removes it; a tap never does | |
 | A tap on another station plays it, and the row slides to it; a swipe moves through the stations | |
-| The carousel slides smoothly on the XTRONS, with the reflections, in every theme | |
+| The wall slides smoothly on the XTRONS, with its mirror, in every theme, and the tiles stay on one curve | |
 | The card's text is readable at a glance in sunlight: name, programme and song | |
 | Favourites: five a page, ‹ › turn the page, and the page with the station playing is shown | |
 | Podcasts: ⏪15 ▶/❚❚ 30⏩ in the card are easy to hit while parked; the progress moves | |

@@ -1,80 +1,95 @@
 package no.kasseth.ttlauncher.feature.radio
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The carousel on the head unit's 1024 dp wide screen, less the screen's margins. */
+/** The curved wall of the media screen, in dp on the head unit's 1024 x 600 screen. */
 class CarouselCurveTest {
-    private val width = 992f
+    /** Every slot, and every quarter step between them, as while the row slides. */
+    private val positions = (FirstSlot * 20..LastSlot * 20).map { it / 20f }
 
     @Test
-    fun currentTileStandsLeftOfTheMiddle() {
-        val current = carouselPose(0f, width)!!
-        assertEquals(CurrentTile, current.size)
-        assertEquals(width * 0.23f, current.x, 0.01f)
-        assertEquals(1f, current.alpha)
-        assertEquals(0f, current.turn)
-        assertTrue("in front of every other tile", (-TilesLeft..tilesRight(width)).filter { it != 0 }.all { carouselPose(it.toFloat(), width)!!.z < current.z })
+    fun wallHeightFollowsRunesPoints() {
+        assertEquals(186f, wallHeight(0f), 0.01f)
+        assertEquals(92f, wallHeight(230f), 0.01f)
+        assertEquals(77f, wallHeight(336f), 0.01f)
+        assertEquals(204f, wallHeight(1024f), 0.01f)
+        assertEquals((77f + 80f) / 2, wallHeight(478f), 0.01f)
+        assertTrue("goes on rising past the right edge", wallHeight(1068f) > 204f)
+        assertTrue("and past the left", wallHeight(-13f) > 186f)
+        assertEquals(WallMiddle, (wallTop(500f) + wallBottom(500f)) / 2, 0.01f)
     }
 
     @Test
-    fun tilesBehindTheCardAreDimAndPastItBrightAndGrowing() {
-        val (cardStart, cardEnd) = cardSpan(width)
-        val right = (1..tilesRight(width)).map { carouselPose(it.toFloat(), width)!! }
-        val behind = right.filter { it.behindCard }
-        val past = right.filter { !it.behindCard }
-        assertTrue("some under the card", behind.isNotEmpty())
-        assertTrue("some past it", past.size >= 3)
-        behind.forEach {
-            assertTrue(it.alpha < 0.5f)
-            assertTrue("under the card", it.x - it.size / 2 >= cardStart && it.x + it.size / 2 <= cardEnd + 10f)
+    fun tileEdgesMeetTheWall() {
+        for (s in positions) {
+            val tile = wallTile(s)!!
+            assertEquals(wallTop(tile.left), tile.topLeft, 0.001f)
+            assertEquals(wallTop(tile.right), tile.topRight, 0.001f)
+            assertEquals(wallBottom(tile.left), tile.bottomLeft, 0.001f)
+            assertEquals(wallBottom(tile.right), tile.bottomRight, 0.001f)
+            assertTrue(tile.right > tile.left)
         }
-        past.forEach {
-            assertEquals(1f, it.alpha)
-            assertTrue("past the card", it.x - it.size / 2 > cardEnd)
-        }
-        past.zipWithNext().forEach { (a, b) ->
-            assertTrue("larger towards the edge", b.size > a.size)
-            assertTrue("further turned", b.turn <= a.turn)
-            assertTrue("over the one before", b.z > a.z)
-        }
-        assertTrue("the last reaches the right edge", past.last().x + past.last().size / 2 >= width)
     }
 
     @Test
-    fun tilesOnTheLeftAreTurnedSmallerAndDimmer() {
-        val left = (1..TilesLeft).map { carouselPose(-it.toFloat(), width)!! }
-        left.forEach { assertTrue("turned", it.turn > 0f) }
-        left.zipWithNext().forEach { (near, far) ->
-            assertTrue(far.x < near.x)
-            assertTrue(far.size < near.size)
-            assertTrue(far.alpha < near.alpha)
-            assertTrue(far.z < near.z)
+    fun gapsStayTheSameAndTilesNeverOverlapWhileSliding() {
+        for (s in positions) {
+            val next = wallTile(s + 1) ?: continue
+            val gap = next.left - wallTile(s)!!.right
+            assertTrue("gap $gap at $s", gap in 4.999f..6.001f)
         }
-        assertNull("none further left", carouselPose(-TilesLeft - 0.5f, width))
-        assertNull("none past the right edge", carouselPose(tilesRight(width) + 0.5f, width))
     }
 
     @Test
-    fun slidingIsBetweenTheSteps() {
-        val a = carouselPose(0f, width)!!
-        val b = carouselPose(1f, width)!!
-        val half = carouselPose(0.5f, width)!!
-        assertEquals((a.x + b.x) / 2, half.x, 0.01f)
-        assertEquals((a.size + b.size) / 2, half.size, 0.01f)
-        assertNotNull(carouselPose(-2.25f, width))
+    fun restingEdgesAreRunesAndSlidingMovesAlongThem() {
+        assertEquals(336f, wallTile(1f)!!.left, 0.001f)
+        assertEquals(402f, wallTile(1f)!!.right, 0.001f)
+        assertEquals(-13f, wallTile(-2f)!!.left, 0.001f)
+        assertEquals(1068f, wallTile(10f)!!.right, 0.001f)
+        val half = wallTile(4.5f)!!
+        assertEquals((549f + 620f) / 2, half.left, 0.001f)
+        assertNull(wallTile(FirstSlot - 0.1f))
+        assertNull(wallTile(LastSlot + 0.1f))
+        assertTrue("the end slots lie off the screen", wallTile(FirstSlot.toFloat())!!.right < 0f)
+        assertTrue(wallTile(LastSlot.toFloat())!!.left > 1024f)
     }
 
     @Test
-    fun moreStationsShowOnTheRight() {
-        // Twelve stations: steps -3 to 8, the short way round never on the far side.
-        assertEquals(8f, wrapSteps(8f, 12))
-        assertEquals(-3f, wrapSteps(9f, 12))
-        assertEquals(-1f, wrapSteps(11f, 12))
-        assertEquals(2f, wrapSteps(-10f, 12))
-        assertEquals(0.5f, wrapSteps(12.5f, 12), 1e-4f)
+    fun theLargeTileCoversSlotZero() {
+        val zero = wallTile(0f)!!
+        assertTrue(zero.left >= LargeLeft && zero.right <= LargeRight)
+        assertTrue(zero.topLeft >= LargeTop && zero.bottomLeft <= LargeBottom)
+    }
+
+    @Test
+    fun theReflectionHangsUnderTheLowerEdge() {
+        val tile = wallTile(2f)!!
+        val m = tile.mirrored()
+        // Bottom left and right of the mirror are just under the wall's lower edge.
+        assertEquals(tile.bottomLeft + ReflectionGap, m[7], 0.001f)
+        assertEquals(tile.bottomRight + ReflectionGap, m[5], 0.001f)
+        assertEquals(tile.bottomLeft - tile.topLeft, m[1] - m[7], 0.001f)
+    }
+
+    @Test
+    fun tapsFindTheirSlotAndStationsRepeatRoundTheRing() {
+        assertEquals(1, slotAt(340f))
+        assertNull("in a gap", slotAt(404f))
+        assertEquals(-1, slotAt(100f))
+        // Twelve stations fill fourteen slots, so the ring repeats.
+        assertEquals(11, stationInSlot(0, -1, 12))
+        assertEquals(1, stationInSlot(3, 10, 12))
+        assertEquals(0, stationInSlot(0, 0, 2))
+        assertEquals(1, stationInSlot(0, 3, 2))
+    }
+
+    @Test
+    fun seeThroughLogosHaveRunesPlates() {
+        assertEquals(0x12306BL, logoPlate("nrk-p1-trondelag"))
+        assertEquals(0xFFFFFFL, logoPlate("p4"))
+        assertNull(logoPlate("nrj"))
     }
 }
