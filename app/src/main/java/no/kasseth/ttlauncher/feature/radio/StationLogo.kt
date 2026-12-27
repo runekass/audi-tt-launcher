@@ -30,6 +30,12 @@ internal fun logoSources(station: RadioStation): List<String> = listOfNotNull(
 )
 
 /**
+ * Where the media screen's tiles look for the logo: the bundled copy first, so the wall is complete at once
+ * without waiting for the network, then the broadcaster's site for a station without a copy.
+ */
+internal fun tileLogoSources(station: RadioStation): List<String> = logoSources(station).sortedBy { it.startsWith("https://") }
+
+/**
  * The station's logo, fitted inside this space. Falls back to the bundled copy when the online one fails,
  * and to the station's name when there is no logo at all. Decorative: [contentDescription] is null by default,
  * because the name is nearly always written next to it.

@@ -44,4 +44,13 @@ class LogoTrimTest {
         org.junit.Assert.assertEquals(emptyList<Int>(), halvingSteps(100, 164))
         org.junit.Assert.assertEquals(emptyList<Int>(), halvingSteps(100, 0))
     }
+
+    @Test
+    fun `a tile takes the bundled logo before the network`() {
+        val station = no.kasseth.ttlauncher.core.model.RadioStation(
+            "nrj", "NRJ", "https://example.com/stream", logoUrl = "https://example.com/logo.png", logoAsset = "nrj.png",
+        )
+        assertEquals(listOf("file:///android_asset/logos/nrj.png", "https://example.com/logo.png"), tileLogoSources(station))
+        assertEquals(listOf("https://example.com/logo.png"), tileLogoSources(station.copy(logoAsset = null)))
+    }
 }

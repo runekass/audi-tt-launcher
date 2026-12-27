@@ -200,6 +200,9 @@ fun RadioCarousel(
     val shown = remember { derivedStateOf { position.value + swipe.value } }
     // The station in slot 0, which changes only once a step.
     val base by remember { derivedStateOf { floor(shown.value).toInt() } }
+    // The station nearest slot 0, which also changes only once a step: read straight from [shown], it would
+    // compose the screen again for every frame of a slide.
+    val rest by remember { derivedStateOf { shown.value.roundToInt() } }
     val density = LocalDensity.current
     val pictures = rememberTilePictures(
         stations,
@@ -235,7 +238,6 @@ fun RadioCarousel(
     ) {
         if (count == 0) return@BoxWithConstraints
         val sx = maxWidth.value / FrameWidth
-        val rest = shown.value.roundToInt()
 
         // The mirror, in one layer with one fade that follows the wall's lower edge, and the wall over it.
         // Both only draw: sliding reads the row's place here and lays nothing out again.
@@ -261,6 +263,7 @@ fun RadioCarousel(
             stations = stations,
             pictures = pictures,
             base = base,
+            rest = rest,
             shown = shown,
             playing = playing,
             colors = colors,
@@ -363,6 +366,7 @@ private fun LargeTile(
     stations: List<RadioStation>,
     pictures: Map<String, TilePicture>,
     base: Int,
+    rest: Int,
     shown: State<Float>,
     playing: Boolean,
     colors: MediaColors,
@@ -374,7 +378,7 @@ private fun LargeTile(
 ) {
     val count = stations.size
     val shape = RoundedCornerShape(LargeRadius.dp)
-    val station = stations[Math.floorMod(shown.value.roundToInt(), count)]
+    val station = stations[Math.floorMod(rest, count)]
     val edge = colors.tileEdge
     Box(
         modifier

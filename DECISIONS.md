@@ -1119,3 +1119,7 @@ Road messages on the route:
     tested), fitted to Rune's original: #345C74 at x 300 and #2A455C at x 800 with the light on Media.
   - *The mirror under the large tile* is a third as strong (`mirrorShare`, tested), going over to full
     strength one step away while the row slides; the podcast picture's mirror too. The rest is unchanged.
+- **Review of #19 (2026-12-27):** the tiles take the bundled logo first and the broadcaster's site only for a
+  station without one (`tileLogoSources`, tested). They are made one after another, so on a poor signal each
+  wait for the site would have left the wall blank. The home widget still tries the site first. And the
+  station nearest the large tile is read once a step, not every frame, so a slide only draws.

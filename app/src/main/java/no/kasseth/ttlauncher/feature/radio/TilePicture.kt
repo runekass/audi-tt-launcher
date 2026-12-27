@@ -80,10 +80,10 @@ fun rememberTilePictures(stations: List<RadioStation>, side: Int, corner: Float,
     return pictures
 }
 
-/** The logo, from the first source that answers, at least twice as large as it is drawn; null if none does. */
+/** The logo, from the first source that answers (the bundled copy first), at least twice as large as it is drawn; null if none does. */
 private suspend fun loadLogo(context: PlatformContext, station: RadioStation, side: Int, trim: Boolean): Bitmap? {
     val loader = SingletonImageLoader.get(context)
-    for (source in logoSources(station)) {
+    for (source in tileLogoSources(station)) {
         val request = ImageRequest.Builder(context).data(source)
             .size(if (trim) maxOf(TrimmedSize, side * 3) else side * 2)
             .allowHardware(false)
