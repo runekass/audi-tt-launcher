@@ -925,6 +925,41 @@ it on for his Google Cloud project and has a key (2026-12-24).
 - Replayed on both trips: moving seconds without a speed fell from 392 to 42 of 1014, and from 41 to 0 of
   982. The trips themselves are not in Git.
 
+## 2026-12-27: road messages from the open map service, not the DATEX feed (Phase 4a-1)
+
+- Source: Statens vegvesen's WFS, layer `datex_3_1:Situation` as GeoJSON, open and without a login. It gives
+  the same DATEX 3.1 situations as the GetSituation feed, but for a box only, and each record carries its
+  NVDB place (link sequence and position, or a stretch), road number and place text. The feed has no box
+  filter (all of Norway, many MB of XML) and needs the login, so it is not used. No XML parser is added.
+- **What is sent to Statens vegvesen:** a box about 100 km across (at least 35 km from the centre every way,
+  measured at the far edge, so wider in Finnmark) around a point rounded to 0.05° north and 0.1° east. In a
+  tunnel the estimated position is used. The car's own position is never sent, and no position is logged:
+  the log has only counts and "fetch failed".
+- **What is sent to NVDB:** only the places of messages on the car's road beyond the loaded road tiles
+  (`veg?veglenkesekvens=…`) and the section lengths of that road (`segmentert?vegsystemreferanse=…`), with
+  `X-Client: TTLauncher`. Kept for 30 days.
+- Fetched every 5 minutes while driving and every 30 minutes parked, at once when the car nears the box's
+  edge, and again after 60 s when it fails. The answer is saved to a file and read off the main thread
+  (Oslo's is about 2.8 MB). Only an answer that reads in full replaces the saved copy; an error page, a cut
+  answer or a count that does not match keeps the last good copy, so a failure never looks like no messages.
+- Age: old after 12.5 minutes (shown with its age), not used after 30. Spoken only when the copy is fresh and
+  the record was confirmed by Statens vegvesen within 15 minutes; otherwise a chime and its age. A clock
+  behind the fetch gives no age: the copy is "not checked" and fetched again, never fresh (review of #13).
+- A situation is given again only when its meaning changes: its kind, whether it holds now, and the places
+  of all its records of that kind. Not only those found ahead, so a closure NVDB places part by part, or one
+  where the car passes a part, is not given again (review of #13).
+- "Ahead" is decided only on the car's own road: on the tiles by link and position, beyond them by section
+  and metre in the same county. Never by straight-line distance alone.
+- Levels: accidents, closed roads and landslides that close the road are spoken at the early notice (within
+  20 km) and chimed at the close alert; other landslides, floods, convoy driving, wind and animals chime at both;
+  road works are an icon early and a chime close. A record left out because it has no NVDB place is counted
+  in the log by type, so an accident is never dropped unseen.
+- An accident without a place is shown only on the car's own road number and within about 20 km: a chime and
+  "Accident on Fv 715, exact place unknown" with its place text. Never speech.
+- A temporary speed limit where the car is: NVDB's limit is not shown as live, there is no next limit and no
+  "keep", and the temporary limit is shown only when the message gives its number, marked as not live.
+- The road tiles are now format R2 (they keep the road reference). Older tiles are read but fetched again.
+
 ## 2026-12-27: a choice of colour in every theme, and Elegance's new look
 
 From Rune's two pictures of a home and a media screen.

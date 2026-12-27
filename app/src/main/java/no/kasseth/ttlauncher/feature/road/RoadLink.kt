@@ -22,11 +22,34 @@ enum class RoadCategory { E, R, F, K, OTHER }
 data class ParentPlacement(val sequence: Long, val from: Double, val to: Double, val with: Boolean)
 
 /**
+ * Where a link lies in NVDB's road reference ('vegsystemreferanse'): [road] such as "FV715" or "EV6", in
+ * [county], section [section] and subsection [subsection], from [fromMeter] to [toMeter]. [metering] is
+ * true when the metres grow in the sequence's own direction ('retning' MED). Only for the road itself, never
+ * an arm such as a ramp, and only for roads in use ('fase' V). Checked against a real answer for Fv 715
+ * (2026-12-26): "FV715 S3D1 m0-3391".
+ */
+data class RoadSection(
+    val road: String,
+    val county: Int?,
+    val section: Int,
+    val subsection: Int,
+    val fromMeter: Double,
+    val toMeter: Double,
+    val metering: Boolean,
+) {
+    /** The metre where a point [share] of the way along the link's points lies. */
+    fun meterAt(share: Double): Double {
+        val t = share.coerceIn(0.0, 1.0)
+        return if (metering) fromMeter + (toMeter - fromMeter) * t else toMeter - (toMeter - fromMeter) * t
+    }
+}
+
+/**
  * One piece of NVDB's road network that a car can drive on: a segment of a road link sequence, from
  * relative position [from] to [to] on [sequence], between two nodes. The [points] run from [startNode] to
  * [endNode], in the sequence's own direction. [road] is a short name such as "E6" or "Fv 152", [street]
  * the address name where there is one. [travel] says whether it is one-way, as each carriageway of a
- * divided road is: [Travel.WITH] in the order of the points.
+ * divided road is: [Travel.WITH] in the order of the points. [section] is its place in the road reference.
  */
 data class RoadLink(
     val id: String,
@@ -42,6 +65,7 @@ data class RoadLink(
     val points: List<GeoPoint>,
     val parent: ParentPlacement? = null,
     val travel: Travel = Travel.BOTH,
+    val section: RoadSection? = null,
 ) {
     /** Metres from the first point to each point. */
     private val distances: DoubleArray = DoubleArray(points.size).also { sums ->
@@ -126,6 +150,12 @@ data class RoadLink(
 
     /** A public road of category E, R, F or K. */
     val public: Boolean get() = category != RoadCategory.OTHER
+
+    /** The road-reference metre at [offset] metres along the link, if the link has a section. */
+    fun meterAt(offset: Double): Double? = section?.meterAt(if (length <= 0.0) 0.0 else offset / length)
+
+    /** Whether the metres grow when the link is driven [forward]; null without a section. */
+    fun metresGrow(forward: Boolean): Boolean? = section?.let { it.metering == forward }
 }
 
 data class Projection(val distance: Double, val offset: Double, val bearing: Double)

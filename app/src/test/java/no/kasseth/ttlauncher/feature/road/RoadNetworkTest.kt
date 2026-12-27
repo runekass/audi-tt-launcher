@@ -91,6 +91,51 @@ class RoadNetworkTest {
         assertEquals(links, decoded)
     }
 
+    /** A segment of Fv 715 as in NVDB's real answer (2026-12-26), with its road reference. */
+    private val fv715 = """
+        {"objekter": [
+          {"veglenkesekvensid": 72360, "startposisjon": 0.4, "sluttposisjon": 0.6, "startnode": "a", "sluttnode": "b",
+           "referanse": "72360-1-1", "detaljnivå": "Vegtrase og kjørebane", "typeVeg_sosi": "enkelBilveg",
+           "fylke": 50, "kommune": 5054, "feltoversikt": ["1", "2"],
+           "geometri": {"wkt": "LINESTRING Z (63.55 10.23 1,63.56 10.23 1)"},
+           "vegsystemreferanse": {"vegsystem": {"vegkategori": "F", "fase": "V", "nummer": 715},
+             "strekning": {"strekning": 3, "delstrekning": 1, "arm": false, "adskilte_løp": "Nei",
+               "trafikantgruppe": "K", "retning": "MOT", "fra_meter": 2000, "til_meter": 3391},
+             "kortform": "FV715 S3D1 m2000-3391"}}
+        ], "metadata": {"returnert": 1, "sidestørrelse": 1000}}
+    """.trimIndent()
+
+    @Test
+    fun keepsTheRoadReference() {
+        val link = parseRoadPage(fv715)!!.links.single()
+        assertEquals(RoadSection("FV715", 50, 3, 1, 2000.0, 3391.0, metering = false), link.section)
+        assertEquals("Fv 715", link.road)
+        // Metered against the points: the first point is metre 3391, the last 2000.
+        assertEquals(3391.0, link.meterAt(0.0)!!, 1e-6)
+        assertEquals(2000.0, link.meterAt(link.length)!!, 1e-6)
+        assertEquals(false, link.metresGrow(forward = true))
+        val arm = fv715.replace("\"arm\": false", "\"arm\": true")
+        assertNull("a ramp has no place in the road's metres", parseRoadPage(arm)!!.links.single().section)
+    }
+
+    @Test
+    fun roadReferenceSurvivesTheTileFile() {
+        val links = parseRoadPage(fv715)!!.links + parseRoadPage(page)!!.links
+        val decoded = decodeRoadTile(encodeRoadTile(5L, links).lines())!!
+        assertEquals(links, decoded.links)
+        assertTrue(decoded.current)
+    }
+
+    @Test
+    fun oldTileFileIsReadButNotCurrent() {
+        val text = encodeRoadTile(7L, parseRoadPage(page)!!.links)
+        val old = text.lines().mapIndexed { i, line -> if (i == 0) line.replace("R2;", "R1;") else line.substringBeforeLast('\t') }
+        val decoded = decodeRoadTile(old)!!
+        assertEquals(7L, decoded.fetchedAt)
+        assertEquals(3, decoded.links.size)
+        assertEquals(false, decoded.current)
+    }
+
     @Test
     fun damagedTileFileIsNotTrusted() {
         val text = encodeRoadTile(1L, parseRoadPage(page)!!.links)

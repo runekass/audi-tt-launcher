@@ -107,7 +107,41 @@ private fun parseLink(obj: JsonObject): RoadLink? {
         obj["feltoversikt"] as? JsonArray
     }?.map { it.jsonPrimitive.content }.orEmpty()
     val travel = travelOfLanes(lanes, with = parent?.with ?: true)
-    return RoadLink(id, sequence, from, to, startNode, endNode, kind, category, road, street, points, parent, travel)
+    val section = parseSection(obj, category, number)
+    return RoadLink(id, sequence, from, to, startNode, endNode, kind, category, road, street, points, parent, travel, section)
+}
+
+/** The road reference of a road in use, without arms; null for anything else. */
+private fun parseSection(obj: JsonObject, category: RoadCategory, number: Int?): RoadSection? {
+    if (category == RoadCategory.OTHER || number == null) return null
+    val reference = obj["vegsystemreferanse"] as? JsonObject ?: return null
+    val system = reference["vegsystem"] as? JsonObject ?: return null
+    if (system["fase"]?.jsonPrimitive?.content != "V") return null
+    val part = reference["strekning"] as? JsonObject ?: return null
+    if (part["arm"]?.jsonPrimitive?.content != "false") return null
+    val metering = when (part["retning"]?.jsonPrimitive?.content) {
+        "MED" -> true
+        "MOT" -> false
+        else -> return null
+    }
+    return RoadSection(
+        road = roadReferenceName(category, number),
+        county = obj["fylke"]?.jsonPrimitive?.intOrNull,
+        section = part["strekning"]?.jsonPrimitive?.intOrNull ?: return null,
+        subsection = part["delstrekning"]?.jsonPrimitive?.intOrNull ?: return null,
+        fromMeter = part["fra_meter"]?.jsonPrimitive?.doubleOrNull ?: return null,
+        toMeter = part["til_meter"]?.jsonPrimitive?.doubleOrNull ?: return null,
+        metering = metering,
+    )
+}
+
+/** NVDB's name for a road in a road reference: "EV6", "RV13", "FV715", "KV8270". */
+fun roadReferenceName(category: RoadCategory, number: Int): String = when (category) {
+    RoadCategory.E -> "EV$number"
+    RoadCategory.R -> "RV$number"
+    RoadCategory.F -> "FV$number"
+    RoadCategory.K -> "KV$number"
+    RoadCategory.OTHER -> "PV$number"
 }
 
 /**
@@ -127,38 +161,69 @@ internal fun travelOfLanes(lanes: List<String>, with: Boolean): Travel {
 }
 
 /** The tile file's format, so a change can be recognised and the tile fetched again. */
-private const val RoadTileFormat = "R1"
+private const val RoadTileFormat = "R2"
+
+/** The format before the road reference was kept: still read, but fetched again when there is a network. */
+private const val OldRoadTileFormat = "R1"
 
 /**
- * First line `R1;fetch time`, then one link a line, fields split by tabs since street names can hold
+ * First line `R2;fetch time`, then one link a line, fields split by tabs since street names can hold
  * anything else: id, sequence, from, to, start node, end node, kind, category, road, street, parent
- * (`sequence from to W|A` or `-`), travel (B, W or A) and points `lat lon,lat lon,...`. Empty road and
- * street are `-`.
+ * (`sequence from to W|A` or `-`), travel (B, W or A), points `lat lon,lat lon,...` and the road reference
+ * (`road county section subsection from to M|O`, county `-` when unknown, or `-`). Empty road and street are `-`.
+ * The old format `R1` has no road reference.
  */
 internal fun encodeRoadTile(fetchedAt: Long, links: List<RoadLink>): String = buildString {
     append(RoadTileFormat).append(';').append(fetchedAt).append('\n')
     links.forEach { link ->
         val parent = link.parent?.let { "${it.sequence} ${it.from} ${it.to} ${if (it.with) 'W' else 'A'}" } ?: "-"
+        val section = link.section?.let {
+            "${it.road} ${it.county ?: "-"} ${it.section} ${it.subsection} ${it.fromMeter} ${it.toMeter} ${if (it.metering) 'M' else 'O'}"
+        } ?: "-"
         listOf(
             link.id, link.sequence.toString(), link.from.toString(), link.to.toString(), link.startNode, link.endNode,
             link.kind.name, link.category.name, link.road.clean(), link.street.clean(), parent,
             link.travel.name.first().toString(),
             link.points.joinToString(",") { "${it.lat} ${it.lon}" },
+            section,
         ).joinTo(this, "\t")
         append('\n')
     }
 }
 
+/** A tile file read back. [current] is false for the old format, which lacks the road reference. */
+data class DecodedRoadTile(val fetchedAt: Long, val links: List<RoadLink>, val current: Boolean)
+
 private fun String?.clean() = this?.replace('\t', ' ')?.replace('\n', ' ')?.ifBlank { null } ?: "-"
 
 /** The fetch time and links of a tile file, or null if any of it is damaged or of an unknown format. */
-internal fun decodeRoadTile(lines: List<String>): Pair<Long, List<RoadLink>>? {
+internal fun decodeRoadTile(lines: List<String>): DecodedRoadTile? {
     val (version, fetchedAt) = lines.firstOrNull()?.split(';')?.takeIf { it.size == 2 } ?: return null
-    if (version != RoadTileFormat) return null
+    val fields = when (version) {
+        RoadTileFormat -> 14
+        OldRoadTileFormat -> 13
+        else -> return null
+    }
     val time = fetchedAt.toLongOrNull() ?: return null
     val links = lines.drop(1).filter { it.isNotBlank() }.map { row ->
         val f = row.split('\t')
-        if (f.size != 13) return null
+        if (f.size != fields) return null
+        val section = if (fields == 13 || f[13] == "-") null else {
+            val s = f[13].split(' ').takeIf { it.size == 7 } ?: return null
+            RoadSection(
+                road = s[0],
+                county = if (s[1] == "-") null else s[1].toIntOrNull() ?: return null,
+                section = s[2].toIntOrNull() ?: return null,
+                subsection = s[3].toIntOrNull() ?: return null,
+                fromMeter = s[4].toDoubleOrNull() ?: return null,
+                toMeter = s[5].toDoubleOrNull() ?: return null,
+                metering = when (s[6]) {
+                    "M" -> true
+                    "O" -> false
+                    else -> return null
+                },
+            )
+        }
         val parent = if (f[10] == "-") null else {
             val p = f[10].split(' ').takeIf { it.size == 4 } ?: return null
             ParentPlacement(
@@ -188,7 +253,8 @@ internal fun decodeRoadTile(lines: List<String>): Pair<Long, List<RoadLink>>? {
             points = points,
             parent = parent,
             travel = travel,
+            section = section,
         )
     }
-    return time to links
+    return DecodedRoadTile(time, links, current = version == RoadTileFormat)
 }

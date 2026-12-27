@@ -48,8 +48,10 @@ class RoadAlertModel(
         val pieces = position?.let { roadAhead(it, road.graph, planner.lookaheadMeters(it.speedMps?.toDouble())) }.orEmpty()
         val ahead = objectsAhead(pieces, road.objects)
         val live = sign.sign?.takeIf { it.live }?.kmh
-        // Where the sign cannot know the limit, as in a tunnel, NVDB's for the road position; never the kept one.
-        val checks = average.update(position, ahead, road.objects, live ?: position?.let(speedSign::limitOnRoad), clock())
+        // Where the sign cannot know the limit, as in a tunnel, NVDB's for the road position; never the kept one,
+        // and none where a road message gives a temporary limit.
+        val checkLimit = if (sign.temporary) null else live ?: position?.let(speedSign::limitOnRoad)
+        val checks = average.update(position, ahead, road.objects, checkLimit, clock())
         checks.posts.forEach(alerts::post)
         checks.passed.forEach(alerts::passed)
         // A check's own cameras are in its banner, unless the check is turned off and they must alert alone.
@@ -66,6 +68,12 @@ class RoadAlertModel(
             if (alert.type != AlertType.OVER_LIMIT || sign.soundOn) alerts.post(alert)
         }
         plan.passed.forEach(alerts::passed)
+        // No next limit inside a temporary one: NVDB's limits do not hold there.
+        if (sign.temporary) {
+            nextLimit.update(null, emptyList(), LimitIndex(emptyList()), null, sign.speed, speedSign::warningSpeedFor, clock(), keptKmh = null)
+                .passed.forEach(alerts::passed)
+            return
+        }
         speedSign.roadLimits()?.let { limits ->
             val kept = sign.sign?.takeIf { !it.live }?.kmh
             val next = nextLimit.update(position, pieces, limits, live, sign.speed, speedSign::warningSpeedFor, clock(), keptKmh = kept)

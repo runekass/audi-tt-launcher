@@ -35,6 +35,10 @@ enum class AlertType(
     NEW_LIMIT(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_new_limit, R.drawable.ic_warning),
     SLIPPERY_ROAD(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_slippery_road, R.drawable.ic_warning),
     WILDLIFE(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_wildlife, R.drawable.ic_warning),
+    /** Road messages: convoy driving, landslides that leave the road open, floods and strong wind. */
+    ROAD_WARNING(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_road_warning, R.drawable.ic_warning),
+    /** Road messages: road works, traffic lights, lanes closed and short closures. */
+    ROAD_WORKS(AlertPriority.NORMAL, AlertLevel.CHIME, R.string.alert_road_works, R.drawable.ic_build),
     /** An icon, chiming only where the road alerts ask for it: at 60 km/h and up, or over the limit. */
     PEDESTRIAN_CROSSING(AlertPriority.LOW, AlertLevel.CHIME, R.string.alert_pedestrian_crossing, R.drawable.ic_warning),
     TOLL(AlertPriority.LOW, AlertLevel.ICON, R.string.alert_toll, R.drawable.ic_toll),
@@ -55,7 +59,8 @@ enum class AlertType(
  * this pass. [wants] is the most the source asks for, such as a chime only when over the limit; Settings
  * can only lower it. [expiresAt] is in [android.os.SystemClock.elapsedRealtime] time.
  *
- * [title] replaces the type's name, shown and spoken. [limitKmh] shows a speed sign beside the alert, and
+ * [title] replaces the type's name, shown and spoken. [detail] is a short note shown after the distance,
+ * never spoken, such as a message's age or its place in words. [limitKmh] shows a speed sign beside the alert, and
  * [speedKmh] the car's own speed beside the distance. [alsoFollows] is a second type whose setting the
  * alert must obey too, as a camera's over-limit chime goes when Speed camera is turned off. [average] is
  * what an average speed check under way shows. A [leading] alert, as a check under way, stays the main one
@@ -69,6 +74,7 @@ data class Alert(
     val metersAway: Int? = null,
     val secondsAway: Int? = null,
     val title: String? = null,
+    val detail: String? = null,
     val limitKmh: Int? = null,
     val speedKmh: Int? = null,
     val alsoFollows: AlertType? = null,

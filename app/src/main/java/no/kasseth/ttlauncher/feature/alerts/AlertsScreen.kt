@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.feature.traffic.Freshness
+import no.kasseth.ttlauncher.feature.traffic.TrafficStatus
 import no.kasseth.ttlauncher.ui.theme.BarTextButton
 import no.kasseth.ttlauncher.ui.theme.HomeButton
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
@@ -47,6 +49,7 @@ fun AlertsScreen(
     prefs: AlertPrefs,
     muted: Boolean,
     voice: VoiceStatus,
+    roadMessages: TrafficStatus,
     onEnabled: (Boolean) -> Unit,
     onMuted: (Boolean) -> Unit,
     onMuteMode: (MuteMode) -> Unit,
@@ -99,6 +102,7 @@ fun AlertsScreen(
                 VoiceStatus.NO_ENGINE -> item { Note(stringResource(R.string.alerts_voice_none)) }
                 else -> Unit
             }
+            item { RoadMessagesRow(roadMessages) }
             item {
                 ListRow(Modifier.fillMaxWidth().clickable(onClick = onTest)) {
                     RowIcon(R.drawable.ic_warning)
@@ -125,6 +129,30 @@ fun AlertsScreen(
                 }
             }
             item { Note(stringResource(R.string.alerts_explanation), Modifier.padding(top = 16.dp)) }
+        }
+    }
+}
+
+/** How old Statens vegvesen's road messages are: never shown as current when they are not. */
+@Composable
+private fun RoadMessagesRow(status: TrafficStatus) {
+    val minutes = status.minutes
+    val text = when {
+        status.freshness == Freshness.FRESH && minutes != null -> stringResource(R.string.traffic_status_fresh, minutes)
+        status.freshness == Freshness.OLD && minutes != null -> stringResource(R.string.traffic_status_old, minutes)
+        else -> stringResource(R.string.traffic_status_not_checked)
+    }
+    ListRow(Modifier.fillMaxWidth()) {
+        RowIcon(R.drawable.ic_warning)
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            Text(stringResource(R.string.traffic_status), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (status.freshness == Freshness.FRESH) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -236,6 +264,7 @@ private fun AlertsScreenPreview() {
             prefs = AlertPrefs(levels = mapOf(AlertType.WILDLIFE to AlertLevel.OFF)),
             muted = false,
             voice = VoiceStatus.NO_LANGUAGE,
+            roadMessages = TrafficStatus(Freshness.FRESH, 2),
             onEnabled = {},
             onMuted = {},
             onMuteMode = {},

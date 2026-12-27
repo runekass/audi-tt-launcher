@@ -47,6 +47,7 @@ import no.kasseth.ttlauncher.feature.road.TripRecorder
 import no.kasseth.ttlauncher.feature.road.TripSettings
 import no.kasseth.ttlauncher.feature.road.RoadAlertModel
 import no.kasseth.ttlauncher.feature.speed.SpeedSignModel
+import no.kasseth.ttlauncher.feature.traffic.TrafficModel
 import no.kasseth.ttlauncher.feature.profiles.SimulatedPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.UnavailablePhoneSource
 
@@ -113,7 +114,12 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
     val road: RoadTracker by lazy { RoadTracker(this, trips, tripSettings) }
 
     /** The speed limit and over-limit warning, also while another app is in front. */
-    val speedSign: SpeedSignModel by lazy { SpeedSignModel(this, road, settingsRepository, alerts) }
+    val speedSign: SpeedSignModel by lazy {
+        SpeedSignModel(this, road, settingsRepository, alerts, temporaryLimit = { traffic.temporaryLimit.value })
+    }
+
+    /** Statens vegvesen's road messages on the road ahead, through the alert centre, and temporary limits for the sign. */
+    val traffic: TrafficModel by lazy { TrafficModel(this, road, alerts) }
 
     /** Speed cameras, bumps, crossings, toll stations and wildlife from NVDB, through the alert centre. */
     val roadAlerts: RoadAlertModel by lazy { RoadAlertModel(road, speedSign, alerts) }

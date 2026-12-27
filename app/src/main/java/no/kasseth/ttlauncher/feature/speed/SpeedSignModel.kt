@@ -36,6 +36,7 @@ import no.kasseth.ttlauncher.feature.road.limitOnRoad
 import no.kasseth.ttlauncher.feature.road.limitTiles
 import no.kasseth.ttlauncher.feature.road.RoadState
 import no.kasseth.ttlauncher.feature.road.RoadTracker
+import no.kasseth.ttlauncher.feature.traffic.TemporaryLimit
 
 /** Below this speed the GPS bearing is noise, so it is not used to pick the road. */
 private const val BearingFromSpeed = 3f
@@ -53,7 +54,10 @@ private const val OverLimitChimeMillis = 3_000L
  */
 data class SignState(val kmh: Int, val live: Boolean, @StringRes val reason: Int? = null)
 
-/** What the speed sign shows. [note] is shown under the sign when there is no limit; [variable] beside a live one. */
+/**
+ * What the speed sign shows. [note] is shown under the sign when there is no limit; [variable] beside a live
+ * one. [temporary] is true where a road message gives a temporary limit: then NVDB's limit is not used.
+ */
 data class SpeedSignState(
     val sign: SignState? = null,
     val sync: SyncStatus = SyncStatus.NO_SIGNAL,
@@ -62,6 +66,7 @@ data class SpeedSignState(
     val speed: Int? = null,
     val over: Boolean = false,
     val soundOn: Boolean = true,
+    val temporary: Boolean = false,
 )
 
 /**
@@ -75,6 +80,7 @@ class SpeedSignModel(
     private val road: RoadTracker,
     private val settingsRepository: SettingsRepository,
     private val alerts: AlertCentre,
+    private val temporaryLimit: () -> TemporaryLimit? = { null },
 ) {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -144,7 +150,8 @@ class SpeedSignModel(
         val ready = limits as? Limits.Ready
         val match = if (location == null || ready == null || estimated) null
         else matchLimit(fixOf(location, newLocation), ready.stretches, previous = roadLimit)
-        val (kmh, note) = when {
+        val temporary = temporaryLimit()
+        val (nvdbKmh, nvdbNote) = when {
             estimated -> null to R.string.speed_tunnel
             status == PositionStatus.OFF -> null to R.string.map_position_off
             status == PositionStatus.SEARCHING -> null to R.string.map_position_searching
@@ -159,7 +166,12 @@ class SpeedSignModel(
                 }
             }
         }
-        if (kmh != null) {
+        // Where a road message gives a temporary limit, NVDB's is not live and nothing is kept from before it.
+        val kmh = if (temporary != null) null else nvdbKmh
+        val note = if (temporary != null) null else nvdbNote
+        if (temporary != null) {
+            held = null
+        } else if (kmh != null) {
             held = kmh
             roadLimit = (match as? Match.Limit)?.roadKmh
         } else if (status == PositionStatus.OFF) {
@@ -179,16 +191,13 @@ class SpeedSignModel(
                 alerts.post(Alert(key = "over-limit-$time", type = AlertType.OVER_LIMIT, expiresAt = time + OverLimitChimeMillis))
             }
         }
-        val last = held
-        val sign = when {
-            kmh != null -> SignState(kmh, live = true)
-            last != null -> SignState(last, live = false, reason = note)
-            else -> null
-        }
+        val choice = chooseSign(kmh, held, note, temporary)
+        val sign = choice.sign
         _state.value = SpeedSignState(
             sign = sign,
+            temporary = temporary != null,
             sync = syncStatus(live = kmh != null, position = status, unreachable = limits is Limits.Offline),
-            note = if (sign == null) note else null,
+            note = choice.note,
             variable = (match as? Match.Limit)?.variable?.takeIf { sign?.live == true },
             speed = speed?.let { kotlin.math.round(it).toInt() },
             over = over && kmh != null,

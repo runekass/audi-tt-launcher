@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
         launcher.road.start()
         launcher.speedSign.start()
         launcher.roadAlerts.start()
+        launcher.traffic.start()
     }
 
     override fun onNewIntent(intent: Intent) {
