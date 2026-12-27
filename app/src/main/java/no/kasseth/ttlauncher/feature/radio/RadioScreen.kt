@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -132,9 +133,14 @@ fun RadioScreen(
     }
     val resources = LocalResources.current
     val state = radio.state
+    // Read when a favourite or a follow is toggled, not when the screen was first composed: the toggles
+    // below are passed on as function references, which Compose keeps between compositions, so a value
+    // they captured directly would stay as it was and a long press could only ever add.
+    val favorites by rememberUpdatedState(state.favorites)
+    val podcastState by rememberUpdatedState(podcast.state)
 
     fun toggleFavorite(station: RadioStation) {
-        val favorite = station.id in state.favorites
+        val favorite = station.id in favorites
         onSetFavorite(station, !favorite)
         message = resources.getString(
             if (favorite) R.string.radio_favorite_removed else R.string.radio_favorite_added,
@@ -143,7 +149,7 @@ fun RadioScreen(
     }
 
     fun toggleFollow(show: PodcastShow) {
-        val following = podcast.state.follows(show)
+        val following = podcastState.follows(show)
         podcast.onSetFollowed(show, !following)
         message = resources.getString(
             if (following) R.string.podcast_unfollowed else R.string.podcast_followed,
