@@ -38,6 +38,9 @@ class RouteMatcher {
 
     fun hasShape(sequence: Long) = sequence in shapes
 
+    /** The parts NVDB gave for [sequence], or null when it gave none or has not been asked. */
+    fun shape(sequence: Long): List<ShapePart>? = shapes[sequence]
+
     /** NVDB's answer for [sequence]: its parts, or null when it gave none that can be used. */
     fun putShape(sequence: Long, parts: List<ShapePart>?) {
         shapes[sequence] = parts?.takeIf { it.isNotEmpty() }
@@ -114,11 +117,22 @@ class RouteMatcher {
         var best: RoutePlace = RoutePlace.None
         var missing = false
         for (place in record.places) {
-            val parts = tileShape(place.sequence, place.from, place.to) ?: run {
-                if (place.sequence in shapes) shapes[place.sequence] else null.also { missing = true; wanted?.add(place.sequence) }
-            } ?: continue
-            val line = placeLine(parts, place.from, place.to, PlacePadMeters) ?: continue
-            val r = matchPlace(route, line, place.travel)
+            val r = if (record.kind.isFerry) {
+                // Only NVDB's own answer says which segments are ferry; the place is already the crossing.
+                if (place.sequence !in shapes) {
+                    missing = true
+                    wanted?.add(place.sequence)
+                    continue
+                }
+                val crossing = shapes[place.sequence]?.let { crossingAt(it, place.from) } ?: continue
+                matchFerry(route, crossing, place.travel)
+            } else {
+                val parts = tileShape(place.sequence, place.from, place.to) ?: run {
+                    if (place.sequence in shapes) shapes[place.sequence] else null.also { missing = true; wanted?.add(place.sequence) }
+                } ?: continue
+                val line = placeLine(parts, place.from, place.to, PlacePadMeters) ?: continue
+                matchPlace(route, line, place.travel)
+            }
             when (r) {
                 is RoutePlace.Sure -> if (best.let { it !is RoutePlace.Sure || r.entry < it.entry }) best = r
                 RoutePlace.Unsure -> if (best == RoutePlace.None) best = r
@@ -132,8 +146,10 @@ class RouteMatcher {
     private fun nearRoute(record: RoadMessage, route: RouteLine, carAlong: Double): Boolean {
         val lat = record.lat ?: return false
         val lon = record.lon ?: return false
-        val limit = if (record.kind == MessageKind.CLOSED) ClosureNearRouteMeters else OtherNearRouteMeters
-        val step = if (record.kind == MessageKind.CLOSED) 2_000.0 else 500.0
+        // A ferry's point lies out on the water, maybe far from Google's line over it.
+        val wide = record.kind == MessageKind.CLOSED || record.kind.isFerry
+        val limit = if (wide) ClosureNearRouteMeters else OtherNearRouteMeters
+        val step = if (wide) 2_000.0 else 500.0
         return route.roughDistance(GeoPoint(lat, lon), from = (carAlong - 1_000).coerceAtLeast(0.0), step = step) <= limit + step
     }
 }

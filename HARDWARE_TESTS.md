@@ -359,3 +359,18 @@ first for closures or road works on the route. The counts are in the log under `
 | Log: "Messages near the route: near N, sure S, unsure U" on a real drive; note the numbers | |
 | Mobile data for an hour of driving with a long route: about 3 MB or less | |
 | No stutter on the map when the route boxes or shapes are fetched | |
+
+## 17. Ferry messages (Phase 4a-2)
+A drive to a ferry with a message on it: check [vegvesen.no/trafikk](https://www.vegvesen.no/trafikk) for the
+crossing first (Flakk-Rørvik is Fv 715).
+
+| Check | Result |
+|---|---|
+| A cancelled ferry on the car's road: "Ferge innstilt" spoken once, "Ferry cancelled" with the crossing's name shown, about 20 km before the quay | |
+| Some departures cancelled: a chime, "Some departures cancelled", nothing spoken | |
+| A cancelled ferry on the route more than 20 km ahead: given early with its distance to the quay | |
+| A delayed ferry: a chime, "Ferry delayed"; a changed timetable, fully booked, changed capacity or limits for long vehicles: an icon only, with its own text | |
+| The distance counts down to the quay, not to the middle of the crossing | |
+| A ferry message on a crossing the route does not take: nothing | |
+| A ferry message marked "Annet" (other): nothing | |
+| On board: no new alert for the same ferry | |
