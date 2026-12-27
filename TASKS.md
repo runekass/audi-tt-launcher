@@ -448,6 +448,8 @@ In this order, each planned and approved on its own (Rune, 2026-12-26).
       on arrival; one alert per situation from route and road. Unit tests and a route on the emulator
       (Oslo-Lillehammer: 2 route boxes, 17 sure and 2 unsure of 97 near the route); not yet in the car
       (HARDWARE_TESTS 16). "Find another route" left out (Rune)
+      - [x] Fix from the review (built 2026-12-27): route boxes are kept while they cover the route ahead,
+        so they are not fetched again each time the car's box moves (simulated 400 km: 39 fetches, was 304)
     - [ ] Ferry messages (second pull request): cancelled or changed ferries on the route or the car's
       road. Check the DATEX 3.1 values of `transitServiceInformation` for a delay first
   - [ ] Google's closure prompt: show the Navigation SDK's own prompt about a suspected closure and let taps

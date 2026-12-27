@@ -1012,6 +1012,10 @@ Road messages on the route:
 - **What is sent to Statens vegvesen:** the same boxes of about 100 km around a rounded point as for the car,
   for the route up to 200 km ahead where the car's box does not reach: at most 3 more, each fetched every
   15 minutes. Never the route itself. The copies are in memory only, never on disk.
+- **Boxes are kept (fix, 2026-12-27):** a fetched route box is kept while it still covers part of the route
+  ahead that the car's box does not, and a new box is added only where none covers. Worked out afresh every
+  30 s, the boxes moved with the car's box every few kilometres and were fetched again: a simulated 400 km,
+  5-hour drive gave 304 fetches, now 39 (at most 60: 3 boxes every 15 minutes).
 - **What is sent to NVDB:** only the link sequence ids of messages within 40 km of the route (closures) or
   2 km (others), for their shape (`veglenkesekvenser/segmentert/{id}`, about 3 KB each), with
   `X-Client: TTLauncher`. At most 400 shapes kept, in memory.

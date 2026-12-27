@@ -23,8 +23,13 @@ private const val BoxAheadMeters = 40_000.0
  * The boxes to fetch for the route ahead from [fromAlong] metres along it, up to [RouteAheadMeters], where
  * the car's box ([carBox]) does not reach: at most [MaxRouteBoxes], the nearest first. Each is the usual
  * box around a rounded point (see [trafficBox]), so only boxes of about 100 km are sent, never the route.
+ *
+ * A box in [held] (the ones wanted last time) is kept while it still covers part of the route ahead that
+ * the car's box does not, and a new box is added only where none covers. Worked out afresh each time, the
+ * boxes would shift with the car's box every few kilometres and be fetched again (review of #15: 378
+ * fetches on a simulated 5-hour drive).
  */
-fun routeBoxes(route: RouteLine, fromAlong: Double, carBox: TrafficBox?): List<TrafficBox> {
+fun routeBoxes(route: RouteLine, fromAlong: Double, carBox: TrafficBox?, held: List<TrafficBox> = emptyList()): List<TrafficBox> {
     val boxes = mutableListOf<TrafficBox>()
     val end = minOf(route.length, fromAlong + RouteAheadMeters)
     var along = fromAlong.coerceAtLeast(0.0)
@@ -34,8 +39,8 @@ fun routeBoxes(route: RouteLine, fromAlong: Double, carBox: TrafficBox?): List<T
             boxes.any { it.reachMeters(p.lat, p.lon) >= CoverMarginMeters }
         if (!covered) {
             if (boxes.size == MaxRouteBoxes) break
-            val centre = route.pointAt(minOf(along + BoxAheadMeters, route.length))
-            boxes += trafficBox(centre.lat, centre.lon)
+            val kept = held.firstOrNull { it !in boxes && it.reachMeters(p.lat, p.lon) >= CoverMarginMeters }
+            boxes += kept ?: route.pointAt(minOf(along + BoxAheadMeters, route.length)).let { trafficBox(it.lat, it.lon) }
         }
         along += RouteStepMeters
     }
