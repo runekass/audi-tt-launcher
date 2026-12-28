@@ -475,4 +475,8 @@ road (diamond) for these checks.
 | Back, or Done, closes the keyboard; a second Back leaves the screen | |
 | A long press in the field gives Paste; a paste longer than the field allows is left out | |
 | Settings → Android's keyboard brings back the head unit's own keyboard, and Launcher's keyboard ours | |
+| Search in the place, podcast and directory searches closes the keyboard so the results show; a tap in the field opens it again | |
+| With our keyboard open on the media screen, the Back bar and the menu give the list their room | |
+| The place search's field has the Google Maps logo at its start while Google answers, and the magnifier without coverage | |
+| The place screens look the same with the head unit's system bars hidden, and keep clear of them if they show | |
 | The pages, favourites and profiles are the same after the update as before | |
