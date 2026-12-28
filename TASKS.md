@@ -560,13 +560,15 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   Tile format O5. On real tiles: Indre Fosen's 13 advance plates now give 1 give way more (941388951, at its
   road's end) and 5 fewer (85585765, 87145930 and 942573126 shown early before a minor junction, 85720565
   and 765107577 that reach a split); on the trips 1 more and 1 fewer
-- [ ] Google place search in Navigation, its own step and pull request (Rune approved Google Places;
-  plan to be proposed): Places Autocomplete (New) near the car with a session token, checking first
-  whether the Places SDK works with Navigation SDK 8.2.0 or the web service is better, and the APK size;
-  the official Google Maps logo in the results box by Google's rules; the route started with the place id
-  (`Waypoint.setPlaceIdString`, not with `setLatLng`); the EEA storage terms checked and how recent places
-  work; today's Geocoder without the logo when off, failing or over the free requests (counted like
-  routes); a setting; typing only while parked; key only in local.properties; searches never logged
+- [x] Google place search in Navigation (built 2026-12-28 on `feature/place-search`, not yet in the car):
+  Places API (New) over plain web calls, no new dependency; Norway, Sweden and Denmark with a 50 km bias
+  round the car (rounded to about 1 km); one session token per search, ended by the details (id and
+  location only); at most 9,000 of each call a month; the official Google Maps logo while Google answers;
+  Android's address lookup at once, with a note, on a refusal, a broken answer or the month's calls used up.
+  Google places are kept by label, place ID and a position for at most 30 days (EEA terms); Google's text
+  only in the suggestion list. Routes start by place ID (works with SDK 8.2.0 on the emulator), else by the
+  position. Recent places can be renamed while parked. See DECISIONS 2026-12-28
+- [ ] A setting to turn Google's place search off (in the first list, not in the approved plan; ask Rune)
 - [ ] Our own on-screen keyboard, inside the launcher only (Rune, 2026-12-28), after the Google place search;
   its own step and pull request, plan to be proposed. For the launcher's own text fields (places, stations,
   podcasts, names), drawn in the theme's look and colours, with a design picture from Rune first. Not an

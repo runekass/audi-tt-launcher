@@ -439,3 +439,16 @@ road (diamond) for these checks.
 | Delete asks once; the station leaves every profile's favourites | |
 | Without coverage, the search says the directory could not be reached; the radio's stations still show | |
 | The keyboard leaves room for the search field and at least one result | |
+
+## 22. Google place search
+
+| Check | Result |
+|---|---|
+| Navigation → Search for a place (parked): the Google Maps logo shows at once, above where the suggestions come | |
+| Typing a place name gives Google's suggestions over the car's data SIM; a far place such as "Oslo" is still found | |
+| Choosing a suggestion starts the route at once; the map says "Finding the route to" the words typed, never Google's name | |
+| The route goes to the right place (started by place ID) | |
+| The recent place shows the label with the small Google Maps mark and no address; Go starts it again | |
+| Rename (asks "I am parked" first) changes the label; a second place typed the same gets a number | |
+| Without coverage: the search says it could not be reached; Go on a recent Google place says it cannot be found right now, or that no route was found, and guesses nothing | |
+| After the free calls are used up, or if Google refuses, the note shows and the address lookup answers, without the logo | |

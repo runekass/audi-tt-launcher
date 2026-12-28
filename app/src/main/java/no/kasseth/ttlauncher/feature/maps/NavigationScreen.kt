@@ -2,7 +2,10 @@ package no.kasseth.ttlauncher.feature.maps
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
@@ -65,6 +70,7 @@ fun NavigationScreen(
     voice: Boolean,
     onVoice: (Boolean) -> Unit,
     onGo: (Place) -> Unit,
+    onRename: (Place) -> Unit,
     onEnd: () -> Unit,
     onSearch: () -> Unit,
     onTerms: () -> Unit,
@@ -134,30 +140,36 @@ fun NavigationScreen(
             if (recent.isEmpty()) {
                 item { Note(stringResource(R.string.navigation_recent_none)) }
             }
-            items(recent, key = { it.address }) { place -> PlaceRow(place, onGo) }
+            items(recent, key = { it.key }) { place -> PlaceRow(place, onGo, onRename) }
             item { Note(stringResource(R.string.navigation_explanation), Modifier.padding(top = 16.dp)) }
         }
     }
 }
 
 /**
- * A text field for a place or address, and what Android's address lookup finds as rows with a Go button.
- * The results come while typing, once it pauses ([typedSearch]); Search looks up at once and puts the
- * keyboard away. Only open while parked. [search] returns null when the lookup cannot be reached.
+ * A text field for a place or address, and what Google finds as suggestions, or Android's address lookup
+ * as places with a Go button when Google cannot be used. The results come while typing, once it pauses
+ * ([typedSearch]); Search looks up at once and puts the keyboard away. Choosing a suggestion starts the
+ * route at once, under the words typed. Google's logo shows while Google answers, from the moment the
+ * screen opens. Only open while parked. This screen never shows a map: Google's text may not be shown
+ * with one.
  */
 @Composable
 fun PlaceSearchScreen(
-    search: suspend (String) -> List<Place>?,
+    search: PlaceSearch,
     onGo: (Place) -> Unit,
     onBack: () -> Unit,
     onHome: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     var query by rememberSaveable { mutableStateOf("") }
-    // Null before the first search, and an empty list for nothing found.
-    var results by remember { mutableStateOf<List<Place>?>(null) }
+    // Null before the first search.
+    var results by remember { mutableStateOf<PlaceResults?>(null) }
     var searching by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var unreachable by remember { mutableStateOf(false) }
+    val fallback by search.fallback.collectAsState()
+    val google = fallback == null && search.usesGoogle
+    val unnamed = stringResource(R.string.places_unnamed)
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -169,9 +181,22 @@ fun PlaceSearchScreen(
         lookup = scope.launch {
             delay(wait)
             searching = true
-            val found = search(text)
-            failed = found == null
-            results = found.orEmpty()
+            unreachable = false
+            results = search.find(text)
+            searching = false
+        }
+    }
+    val choose = { suggestion: Suggestion ->
+        lookup?.cancel()
+        lookup = scope.launch {
+            searching = true
+            unreachable = false
+            when (val choice = search.choose(suggestion, query, unnamed)) {
+                is PlaceChoice.Found -> onGo(choice.place)
+                PlaceChoice.Unreachable -> unreachable = true
+                // Google refused: the same words go to the address lookup at once.
+                PlaceChoice.Fallback -> results = search.find(query.trim())
+            }
             searching = false
         }
     }
@@ -192,7 +217,7 @@ fun PlaceSearchScreen(
             // Too short to search: what was found for longer text no longer fits.
             lookup?.cancel()
             searching = false
-            failed = false
+            unreachable = false
             results = null
         }
     }
@@ -213,14 +238,75 @@ fun PlaceSearchScreen(
             )
             LauncherButton(stringResource(R.string.navigation_search_button), { run() }, enabled = valid)
         }
+        if (google || fallback != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val reason = when (fallback) {
+                    PlaceFallback.REFUSED -> R.string.places_fallback_refused
+                    PlaceFallback.BUDGET -> R.string.places_fallback_budget
+                    else -> null
+                }
+                if (reason != null) Note(stringResource(reason), Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                if (google) GoogleMapsLogo()
+            }
+        }
         val found = results
+        val count = when (found) {
+            is PlaceResults.Google -> found.suggestions.size
+            is PlaceResults.Lookup -> found.places?.size
+            null -> null
+        }
         when {
             // The places found so far stay while the next lookup runs, so the list does not flicker.
-            searching && found.isNullOrEmpty() -> Note(stringResource(R.string.navigation_searching))
-            failed -> Note(stringResource(R.string.navigation_search_failed))
-            found != null && found.isEmpty() -> Note(stringResource(R.string.navigation_search_none))
-            found != null -> LazyColumn { items(found, key = { it.address }) { place -> PlaceRow(place, onGo) } }
+            searching && (count == null || count == 0) -> Note(stringResource(R.string.navigation_searching))
+            unreachable -> Note(stringResource(R.string.navigation_problem_unreachable))
+            found is PlaceResults.Lookup && found.places == null -> Note(stringResource(R.string.navigation_search_failed))
+            count == 0 -> Note(stringResource(R.string.navigation_search_none))
+            found is PlaceResults.Google -> LazyColumn {
+                items(found.suggestions, key = { it.placeId }) { suggestion -> SuggestionRow(suggestion, choose) }
+            }
+            found is PlaceResults.Lookup -> LazyColumn {
+                items(found.places.orEmpty(), key = { it.key }) { place -> PlaceRow(place, onGo, onRename = null) }
+            }
         }
+    }
+}
+
+/**
+ * Google's official Google Maps logo, unchanged, [height] high (16-19 dp) with the clear space Google
+ * asks for: 10 dp at the sides and top, 5 dp below. TalkBack reads it as "Google Maps".
+ */
+@Composable
+fun GoogleMapsLogo(modifier: Modifier = Modifier, height: Dp = 18.dp) {
+    Image(
+        painterResource(R.drawable.google_maps_logo_white),
+        contentDescription = stringResource(R.string.google_maps),
+        modifier = modifier
+            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 5.dp)
+            .height(height)
+            .aspectRatio(GoogleMapsLogoRatio),
+    )
+}
+
+/** The logo files are 98 by 18 at mdpi. */
+private const val GoogleMapsLogoRatio = 98f / 18f
+
+/** Google's text for a suggestion, shown here only; a tap starts the route. */
+@Composable
+private fun SuggestionRow(suggestion: Suggestion, onChoose: (Suggestion) -> Unit) {
+    ListRow(Modifier.fillMaxWidth().clickable { onChoose(suggestion) }, height = 64.dp) {
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            Text(suggestion.main, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            suggestion.secondary?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        BarTextButton(stringResource(R.string.navigation_go), { onChoose(suggestion) })
     }
 }
 
@@ -236,22 +322,40 @@ private fun Header(onHome: () -> Unit, content: @Composable androidx.compose.fou
     }
 }
 
-/** The name, with the rest of the address under it; a tap anywhere on the row starts the route. */
+/**
+ * The name, with the rest of the address under it; a tap anywhere on the row starts the route. A place
+ * found through Google shows only its label, with a small Google Maps mark. [onRename], if given, adds
+ * a Rename button.
+ */
 @Composable
-private fun PlaceRow(place: Place, onGo: (Place) -> Unit) {
+private fun PlaceRow(place: Place, onGo: (Place) -> Unit, onRename: ((Place) -> Unit)?) {
     ListRow(Modifier.fillMaxWidth().clickable { onGo(place) }, height = 64.dp) {
-        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-            Text(place.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (place.address != place.name) {
+        if (place.fromGoogle) {
+            Row(Modifier.weight(1f).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    place.address,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    place.name,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                GoogleMapsLogo(height = 16.dp)
+            }
+        } else {
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                Text(place.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (place.address != place.name) {
+                    Text(
+                        place.address,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
+        if (onRename != null) BarTextButton(stringResource(R.string.navigation_rename), { onRename(place) })
         BarTextButton(stringResource(R.string.navigation_go), { onGo(place) })
     }
 }
@@ -290,6 +394,8 @@ private fun NavigationScreenPreview() {
         NavigationScreen(
             route = "Jernbanetorget",
             recent = listOf(
+                Place("Moa", "", placeId = "preview-1"),
+                Place("Moa 2", "", placeId = "preview-2"),
                 Place("Jernbanetorget", "Jernbanetorget, 0154 Oslo"),
                 Place("Holmenkollen", "Kongeveien 5, 0787 Oslo"),
             ),
@@ -298,6 +404,7 @@ private fun NavigationScreenPreview() {
             voice = true,
             onVoice = {},
             onGo = {},
+            onRename = {},
             onEnd = {},
             onSearch = {},
             onTerms = {},
@@ -319,6 +426,7 @@ private fun NavigationScreenEmptyPreview() {
             voice = false,
             onVoice = {},
             onGo = {},
+            onRename = {},
             onEnd = {},
             onSearch = {},
             onTerms = {},

@@ -39,7 +39,14 @@ import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.feature.maps.applyDirectionsLanguage
 import no.kasseth.ttlauncher.feature.alerts.AlertCentre
 import no.kasseth.ttlauncher.feature.alerts.AlertSettings
+import java.io.IOException
+import java.security.MessageDigest
+import no.kasseth.ttlauncher.core.net.httpCall
+import no.kasseth.ttlauncher.feature.maps.GooglePlaces
 import no.kasseth.ttlauncher.feature.maps.Guidance
+import no.kasseth.ttlauncher.feature.maps.PlaceSearch
+import no.kasseth.ttlauncher.feature.maps.certificateHeader
+import no.kasseth.ttlauncher.feature.speed.GeoPoint
 import no.kasseth.ttlauncher.feature.maps.GuidanceState
 import no.kasseth.ttlauncher.feature.maps.NavigationSettings
 import no.kasseth.ttlauncher.feature.profiles.BluetoothPhoneSource
@@ -68,6 +75,14 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
         scope.launch {
             alertSettings.prefs.map { it.language }.distinctUntilChanged().collect {
                 applyDirectionsLanguage(this@LauncherApplication, it)
+            }
+        }
+        // Google allows a place's position to be kept for 30 days: older ones go at every start.
+        scope.launch {
+            try {
+                navigationSettings.dropOldPositions()
+            } catch (_: IOException) {
+                // Tried again at the next start; an old position is never used meanwhile.
             }
         }
     }
@@ -102,8 +117,39 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
     /** Lives as long as the app, so guidance goes on while other screens are shown. */
     val guidance: Guidance by lazy {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        Guidance(this, navigationSettings, simulate = debuggable && isEmulator())
+        Guidance(this, navigationSettings, simulate = debuggable && isEmulator(), places = { googlePlaces })
     }
+
+    /**
+     * Google's place search with the app's key, sent as Google asks for a key restricted to Android apps:
+     * with the package name and the SHA-1 of the certificate this app is signed with, read from the app
+     * itself. Null without a key. The key is never logged.
+     */
+    val googlePlaces: GooglePlaces? by lazy {
+        val key = runCatching {
+            packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+                .metaData?.getString("com.google.android.geo.API_KEY")
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: return@lazy null
+        val certificate = signingCertificateSha1() ?: return@lazy null
+        GooglePlaces(key, packageName, certificateHeader(certificate), ::httpCall)
+    }
+
+    private fun signingCertificateSha1(): ByteArray? = runCatching {
+        val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val signing = info.signingInfo ?: return@runCatching null
+        // The certificate the app is signed with now (the history would start with the oldest).
+        val first = signing.apkContentsSigners?.firstOrNull() ?: return@runCatching null
+        MessageDigest.getInstance("SHA-1").digest(first.toByteArray())
+    }.getOrNull()
+
+    /** One opening of the place search: Google first, Android's address lookup when Google cannot be used. */
+    fun placeSearch(): PlaceSearch = PlaceSearch(
+        places = googlePlaces,
+        lookup = guidance::search,
+        takeCall = { kind -> runCatching { navigationSettings.takePlaceCall(kind) }.getOrDefault(false) },
+        position = { road.location.value?.let { GeoPoint(it.latitude, it.longitude) } },
+        recent = { runCatching { navigationSettings.recentNow() }.getOrDefault(emptyList()) },
+    )
 
     /** Every alert and its sound, for as long as the app runs. */
     val alerts: AlertCentre by lazy {

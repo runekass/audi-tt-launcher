@@ -76,6 +76,8 @@ import no.kasseth.ttlauncher.feature.maps.LocalMapControls
 import no.kasseth.ttlauncher.feature.maps.MapButtonsState
 import no.kasseth.ttlauncher.feature.maps.MapControls
 import no.kasseth.ttlauncher.feature.maps.NavigationScreen
+import no.kasseth.ttlauncher.feature.home.NameEditor
+import no.kasseth.ttlauncher.feature.maps.MaxPlaceLabelLength
 import no.kasseth.ttlauncher.feature.maps.Place
 import no.kasseth.ttlauncher.feature.maps.PlaceSearchScreen
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
@@ -86,6 +88,7 @@ import no.kasseth.ttlauncher.ui.theme.screenBackground
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
     SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, CONFIRM_SEARCH, SEARCH, CONFIRM_END_ROUTE, RADIO,
+    CONFIRM_RENAME_PLACE, RENAME_PLACE,
     ALERTS, CONFIRM_ALERT_TEST, ALERT_TEST, TRIPS, THEME,
 }
 
@@ -152,6 +155,8 @@ fun LauncherApp(
             var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
             // The tab the Apps screen opens on: the dock's Navigation opens it on navigation apps.
             var appsHub by rememberSaveable { mutableStateOf<AppHub?>(null) }
+            // The recent place being renamed; Back from its editor leads to the Navigation screen.
+            var renamingPlace by remember { mutableStateOf<Place?>(null) }
             // The map on the whole screen above the dock, from the map's own button.
             var mapFullscreen by rememberSaveable { mutableStateOf(false) }
             // The map's round buttons, hidden until the map is tapped.
@@ -348,6 +353,10 @@ fun LauncherApp(
                         voice = voice,
                         onVoice = { on -> scope.launch { guidance.setVoice(on) } },
                         onGo = go,
+                        onRename = { place ->
+                            renamingPlace = place
+                            destination = Destination.CONFIRM_RENAME_PLACE
+                        },
                         onEnd = guidance::stop,
                         onSearch = {
                             destination =
@@ -385,8 +394,43 @@ fun LauncherApp(
                     onConfirm = { destination = Destination.SEARCH },
                     onCancel = { destination = Destination.NAVIGATION },
                 )
+                destination == Destination.CONFIRM_RENAME_PLACE -> ConfirmParked(
+                    question = stringResource(R.string.parked_question_rename_place),
+                    onConfirm = { destination = Destination.RENAME_PLACE },
+                    onCancel = { destination = Destination.NAVIGATION },
+                )
+                destination == Destination.RENAME_PLACE -> {
+                    val place = renamingPlace
+                    val done = {
+                        renamingPlace = null
+                        destination = Destination.NAVIGATION
+                    }
+                    BackHandler(onBack = done)
+                    if (place == null) {
+                        LaunchedEffect(Unit) { done() }
+                    } else {
+                        Column(Modifier.safeDrawingPadding().padding(16.dp)) {
+                            NameEditor(
+                                name = place.name,
+                                label = stringResource(R.string.navigation_rename_label),
+                                maxLength = MaxPlaceLabelLength,
+                                onSave = { name ->
+                                    scope.launch {
+                                        try {
+                                            launcher.navigationSettings.rename(place, name)
+                                        } catch (_: IOException) {
+                                            Toast.makeText(context, R.string.pages_save_failed, Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                    done()
+                                },
+                                onCancel = done,
+                            )
+                        }
+                    }
+                }
                 destination == Destination.SEARCH -> PlaceSearchScreen(
-                    search = guidance::search,
+                    search = remember { launcher.placeSearch() },
                     onGo = { place ->
                         onNavigate(place)
                         goHome()

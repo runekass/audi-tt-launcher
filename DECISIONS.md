@@ -1278,3 +1278,57 @@ Road messages on the route:
 - **Norway or All countries** after a search searches again with the words last searched.
 - **A new search cancels the one before it** (`DirectorySearch`), and an answer is only shown if no newer
   search has started, also if its fetch could not be stopped in time.
+
+## 2026-12-28: Google place search
+
+- **Why:** Android's address lookup often misses places by name. Plan approved by Rune 2026-12-28: plain
+  web calls with the app's own `httpCall` and no new dependency; Norway, Sweden and Denmark; at most 9,000 of
+  each kind of call a month; the car's position rounded to about 1 km.
+- **Calls:** Places API (New). Autocomplete is `POST places:autocomplete` with `includedRegionCodes`
+  `no`, `se`, `dk`, `languageCode` `nb`, a session token (a v4 UUID) and, when the position is known,
+  `locationBias` as a 50 km circle round the position rounded to two decimals. A bias, never a restriction:
+  "Oslo" is found from Vanvikan (checked on the emulator, 411 km). Place Details is
+  `GET places/{id}?sessionToken=…` with `X-Goog-FieldMask: id,location` only, so it stays in Essentials;
+  it ends the session, and the next search gets a new token. The field mask for Autocomplete asks only for
+  the place ID and the two texts the list shows.
+- **Key:** the same key as the map, read from the manifest at run time. It goes in `X-Goog-Api-Key`, never
+  in the address, and is never logged. The key is restricted to Android apps, so each call also sends
+  `X-Android-Package` and `X-Android-Cert` (SHA-1 of the certificate the app is signed with, upper-case hex
+  without colons, from `PackageManager.GET_SIGNING_CERTIFICATES`). Tested with the restricted key: the right
+  certificate is accepted; a wrong one is refused.
+- **Fallback:** a refusal (403, 429 or any other error) or an answer that cannot be read switches that search
+  screen to Android's address lookup at once, with a short note; Google is not tried again until the screen
+  opens again. Nothing is retried. Without a network, only that one search goes to the lookup. When the
+  month's 9,000 calls of a kind are used up, the lookup is used with its own note. The calls are counted in the
+  settings file by Google's Pacific billing month, like routes.
+- **Attribution:** the official white Google Maps logo (Google's attribution assets, unchanged; the white one
+  because every theme is dark), 18 dp high with 10 dp clear space at the sides and top and 5 dp below, read as
+  "Google Maps" by TalkBack. It shows from the moment the search opens while Google answers, above the
+  suggestions, and not while the address lookup is used. Not "Powered by Google".
+- **What is kept (EEA terms, billing address in Norway):** the place ID may be kept; the position for at most
+  30 days; Google's names and addresses are not kept. Outside the place IDs and positions, Places content must
+  not be used with any map. So a place found through Google is saved as: its **label** (the words typed,
+  trimmed, with a capital first letter), its place ID, its position and when the position was fetched. The
+  address field is empty. Google's name and address are shown only in the suggestion list, never on or beside
+  a map, in the turn text, alerts, the notification or the log; the map's "Finding the route to …" and the
+  waypoint title use the label. Checked on the emulator: none of Google's text is in the settings file, the
+  database, the log or the notifications.
+- **Labels:** the same place keeps the label it has. Another place with the same label gets a number ("Moa 2"),
+  told apart by the place ID, so one never replaces the other. Rune can rename a recent place (any place)
+  while parked, with the same numbering; he never has to, since the route starts at once when a suggestion is
+  chosen.
+- **30 days:** positions older than 30 days are dropped from the recent places at each start of the app, and
+  are never used before that either. A place without a usable position is fetched again by its place ID
+  when needed. With no network and no usable position, the launcher says the place cannot be found right now
+  and does not guess.
+- **Routes:** Navigation SDK 8.2.0 has `Waypoint.Builder.setPlaceIdString`. It took a Places (New) ID on the
+  emulator on 2026-12-28 (one route, counted). The launcher starts by place ID; if the SDK refuses the ID
+  (`UnsupportedPlaceIdException` or `WAYPOINT_ERROR`), it uses the position (fetched again if older than 30
+  days), and a second route asked for is counted too. Google Maps, when the launcher cannot guide, gets
+  `https://www.google.com/maps/dir/?api=1&destination=…&destination_place_id=…&travelmode=driving&dir_action=navigate`:
+  Maps URLs need a destination beside the place ID, so it is the position while usable, else the label.
+- **Places saved earlier** keep working unchanged: they have an address and no place ID.
+- **Destination buttons** are typed by Rune with an address and do not use the place search, so they are
+  unchanged. If they ever take a place from the search, they keep Rune's name and the place ID, no address.
+- **Coming map screen:** it must not show suggestions over or beside the map. The search stays a screen of its
+  own (EEA terms, Places content "with any map").

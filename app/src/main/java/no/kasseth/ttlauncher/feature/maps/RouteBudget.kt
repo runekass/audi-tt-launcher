@@ -41,6 +41,25 @@ data class RouteBudget(val month: String, val used: Int = 0) {
     fun take(): RouteBudget? = if (exhausted) null else copy(used = used + 1)
 }
 
+/** Google place calls of each kind allowed a month (Rune: 9,000, under the 10,000 free). */
+const val PlaceCallsPerMonth = 9_000
+
+enum class PlaceCall { SUGGEST, DETAILS }
+
+/** The Google place calls made in [month]. */
+data class PlaceBudget(val month: String, val suggest: Int = 0, val details: Int = 0) {
+    fun on(month: String) = if (month == this.month) this else PlaceBudget(month)
+
+    fun used(kind: PlaceCall) = if (kind == PlaceCall.SUGGEST) suggest else details
+
+    /** One more call of [kind], or null when the month's are used up. */
+    fun take(kind: PlaceCall): PlaceBudget? = when {
+        used(kind) >= PlaceCallsPerMonth -> null
+        kind == PlaceCall.SUGGEST -> copy(suggest = suggest + 1)
+        else -> copy(details = details + 1)
+    }
+}
+
 /**
  * The month's route count, the recent places, the voice and the kind of map, kept in the settings file. Each route asked for counts,
  * even one Google does not bill, so the count can only be on the safe side. Recent places stay on the
@@ -86,6 +105,37 @@ class NavigationSettings(private val store: DataStore<Preferences>, private val 
         store.edit { it[Recent] = encodePlaces(decodePlaces(it[Recent]).withRecent(place)) }
     }
 
+    suspend fun recentNow(): List<Place> = recent.first()
+
+    /** Gives [place] among the recent places the name [newName], numbered if another place has it. */
+    suspend fun rename(place: Place, newName: String) {
+        store.edit { it[Recent] = encodePlaces(decodePlaces(it[Recent]).renamed(place, newName)) }
+    }
+
+    /** Drops the positions of Google places fetched more than [PositionKeepDays] days ago. */
+    suspend fun dropOldPositions() {
+        store.edit { prefs ->
+            val places = decodePlaces(prefs[Recent])
+            val kept = places.withoutOldPositions(clock().toEpochMilli())
+            if (kept != places) prefs[Recent] = encodePlaces(kept)
+        }
+    }
+
+    /** Counts one Google place call of [kind]; false without counting when the month's are used up. */
+    suspend fun takePlaceCall(kind: PlaceCall): Boolean {
+        var taken = false
+        store.edit { prefs ->
+            val month = billingMonth(clock())
+            val stored = prefs[PlacesMonth]?.let { PlaceBudget(it, prefs[PlacesSuggest] ?: 0, prefs[PlacesDetails] ?: 0) }
+            val next = (stored ?: PlaceBudget(month)).on(month).take(kind) ?: return@edit
+            prefs[PlacesMonth] = next.month
+            prefs[PlacesSuggest] = next.suggest
+            prefs[PlacesDetails] = next.details
+            taken = true
+        }
+        return taken
+    }
+
     private fun budgetOf(prefs: Preferences): RouteBudget {
         val month = billingMonth(clock())
         val stored = prefs[Month]?.let { RouteBudget(it, prefs[Used] ?: 0) } ?: RouteBudget(month)
@@ -98,5 +148,8 @@ class NavigationSettings(private val store: DataStore<Preferences>, private val 
         val Recent = stringPreferencesKey("navigation_recent_places")
         val Voice = booleanPreferencesKey("navigation_voice")
         val Layer = stringPreferencesKey("map_layer")
+        val PlacesMonth = stringPreferencesKey("places_month")
+        val PlacesSuggest = intPreferencesKey("places_suggest_used")
+        val PlacesDetails = intPreferencesKey("places_details_used")
     }
 }

@@ -57,7 +57,7 @@ before making it the home app; it includes the way back to the original launcher
 | Speed limit widget: the limit of the road from NVDB, guidance only, with school zones and other variable limits and limits that differ by direction | Working on the emulator with test positions; not yet tried in the car |
 | Over-limit warning: red sign, speed and a soft chime; mute on the widget; sound, the margin (same km/h or % for all, or per sign) and the delay in Settings > Speed warning | Built; not yet tried at speed |
 | Alert centre: one banner over the home screen, one sound at a time by priority, chime or speech in Norwegian or English, a mute for the trip, an hour or until turned on; Settings > Alerts per type, and test alerts while parked. Road alerts themselves come later | Working on the emulator; not yet tried in the car |
-| Navigation: the dock's Navigation button searches for a place (parked) or picks a recent one, and destination buttons start a route with one tap; turn-by-turn guidance in the map widget (Google's Navigation SDK, 1,000 free routes a month, counted on the unit, Google Maps after that); the dock button reads End route while guiding; a map button hands the route to the Google Maps app | Working on the emulator with a simulated drive; not yet tried in the car |
+| Navigation: the dock's Navigation button searches for a place with Google's place search (parked; Android's address lookup when Google cannot be used) or picks a recent one, and destination buttons start a route with one tap; turn-by-turn guidance in the map widget (Google's Navigation SDK, 1,000 free routes a month, counted on the unit, Google Maps after that); the dock button reads End route while guiding; a map button hands the route to the Google Maps app | Working on the emulator with a simulated drive; not yet tried in the car |
 | Road position: the car's road and place along it from NVDB's road network, kept going behind Google Maps by a quiet foreground service; tunnel mode moves the car on along the road without GPS; the speed sign and its chime now work behind other apps too; Settings > Trips records drives on the unit for testing | Working on the emulator; tunnel mode unit tested only; not yet tried in the car |
 | DAB, Bluetooth music, Spotify as sources; phone, vehicle, TPMS | Not started |
 
@@ -68,10 +68,21 @@ MAPS_API_KEY=your-key-here
 ```
 Then build again. Without it the map widget says that a key is needed. Never commit the key or paste it into chats or issues.
 
-The key must allow **Maps SDK for Android** and **Navigation SDK** only, restricted to Android apps
-with the package `no.kasseth.ttlauncher` and the SHA-1 of the Mac's debug key
-(`~/.android/debug.keystore`; keep a copy of it, or the map goes blank on a new Mac). Set a daily quota
-of 32 for the Navigation SDK in the Cloud console, as a backstop to the launcher's own count.
+The key must allow **Maps SDK for Android**, **Navigation SDK** and **Places API (New)** only, restricted
+to Android apps with the package `no.kasseth.ttlauncher` and the SHA-1 of the Mac's debug key
+(`~/.android/debug.keystore`; keep a copy of it, or the map and the place search stop working on a new
+Mac). Set a daily quota of 32 for the Navigation SDK in the Cloud console, as a backstop to the launcher's
+own count.
+
+The place search calls Places API (New) over plain HTTPS. It sends the key in the `X-Goog-Api-Key` header
+(never in the address), with `X-Android-Package` and `X-Android-Cert` read from the installed app, so the
+Android restriction still applies. The launcher counts at most 9,000 suggestion requests and 9,000 place
+details a month (Google gives 10,000 of each free), then searches with Android's address lookup.
+
+The place search uses Google Maps content, under the
+[Google Maps Platform Terms of Service](https://cloud.google.com/maps-platform/terms) and, for customers in
+the EEA, the [EEA terms](https://cloud.google.com/terms/maps-platform/eea). Google's
+[privacy policy](https://policies.google.com/privacy) applies to what is sent to Google.
 
 ## Speed limits
 The speed limit widget uses NVDB from Statens vegvesen. It needs no key or account. Contains data under
