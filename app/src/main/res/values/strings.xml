@@ -69,14 +69,12 @@
     <string name="navigation_apps">Navigation apps</string>
     <string name="navigation_recent">Recent places</string>
     <string name="navigation_recent_none">Places you drive to are listed here.</string>
-    <string name="navigation_go">Go</string>
     <string name="navigation_route_to">Route to %1$s</string>
     <string name="navigation_terms_needed">Google’s terms must be accepted once, while parked.</string>
     <string name="navigation_terms_read">Read</string>
     <string name="navigation_end_question">End the route to %1$s?</string>
     <string name="navigation_keep_route">Keep going</string>
     <string name="navigation_search_field">Place or address</string>
-    <string name="navigation_search_button">Search</string>
     <string name="navigation_voice">Spoken directions</string>
     <string name="navigation_voice_on">On</string>
     <string name="navigation_voice_off">Off</string>
@@ -108,6 +106,7 @@
     <string name="places_unnamed">Place</string>
     <string name="navigation_rename">Rename</string>
     <string name="navigation_rename_label">Name of the place</string>
+    <string name="navigation_clear">Clear</string>
     <string name="parked_question_rename_place">Only rename places while parked.</string>
     <string name="navigation_problem_no_route">No route found. Opening Google Maps.</string>
     <string name="navigation_problem_unavailable">Navigation could not start. Opening Google Maps.</string>

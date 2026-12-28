@@ -1332,3 +1332,25 @@ Road messages on the route:
   unchanged. If they ever take a place from the search, they keep Rune's name and the place ID, no address.
 - **Coming map screen:** it must not show suggestions over or beside the map. The search stays a screen of its
   own (EEA terms, Places content "with any map").
+
+## 2026-12-28: the place search's look
+
+- **Model:** Rune's keyboard-target picture (dp on 1024 x 600), approved 2026-12-28. Built in `PlaceLook.kt`
+  and shared by the search, the Navigation screen and Rename.
+- **Field:** x 74-950, y 76-138, radius 12, glass #2B4657 with a 1.5 dp edge #56A0C3 and a soft glow, the
+  search icon (#76D5F5 from the picture), text 28 sp, a grey clear button with a 64 dp touch area while there
+  is text. State-based `BasicTextField` (`TextFieldState`), at most as many characters as before.
+- **List:** the same width, from y 158 down to the keyboard (16 dp above the screen's bottom, 8 dp while the
+  keyboard is open). Glass #213442 to #263D4F, rows of 73 dp: a pin, the name in semibold 21 sp, the address in
+  grey 17 sp (#A9BBC9 from the picture), thin dividers. A tap anywhere on the row starts the route, so "Go" and
+  the Search button beside the field are gone; the keyboard's Search still looks up at once.
+- **Logo:** in a strip at the bottom of the list's box, always above the keyboard, with Google's clear space.
+  It shows only with Google's answers, or before the first search while Google is used (`showsGoogleLogo`).
+  The fix: when Google could not be reached, that search's address-lookup answers were shown with the logo.
+  When Google refused or the month's calls are used up, the strip holds the short note instead.
+- **Top:** HomeCorner and StatusRow as on the media screen. No Messages corner, and no "Navigation" title: Back
+  is the system's back. The driver's name and the turn in the picture wait for the map screen.
+- **Navigation screen and Rename** use the same glass box and rows; the month's routes are in the strip at
+  the bottom. Rename is the glass field with the name chosen and Save and Cancel as rows; the keyboard's Done
+  saves. Other names (pages, profiles) keep the old editor.
+- **Other themes:** every colour is turned from ice blue to the theme's accent with `tintOf`, as the dock's are.
