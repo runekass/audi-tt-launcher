@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,6 +46,7 @@ import no.kasseth.ttlauncher.core.model.StationLists
 import no.kasseth.ttlauncher.core.model.canRemove
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
 import no.kasseth.ttlauncher.feature.home.LauncherButton
+import no.kasseth.ttlauncher.feature.keyboard.LauncherTextField
 import no.kasseth.ttlauncher.ui.theme.Bar
 import no.kasseth.ttlauncher.ui.theme.BarDivider
 import no.kasseth.ttlauncher.ui.theme.BarIconButton
@@ -228,24 +230,24 @@ private fun Notice(text: String) {
 /** The search field, with the keyboard open at once. */
 @Composable
 private fun DirectoryField(onSearch: (String) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+    val query = rememberTextFieldState()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun submit() {
+        // Either keyboard closes, so the stations found show.
         keyboard?.hide()
-        onSearch(query)
+        focusManager.clearFocus()
+        onSearch(query.text.toString())
     }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
+        LauncherTextField(
+            state = query,
+            label = stringResource(R.string.station_directory_field),
             modifier = Modifier.weight(1f).focusRequester(focus),
-            label = { Text(stringResource(R.string.station_directory_field)) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.titleLarge,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { submit() }),
+            onKeyboardAction = { submit() },
         )
         Bar {
             BarIconButton(R.drawable.ic_search, stringResource(R.string.station_directory_search), ::submit, width = ToolWidth)
@@ -309,21 +311,23 @@ private fun ChosenStation(
     onSaved: () -> Unit,
     modifier: Modifier,
 ) {
-    var name by rememberSaveable(found.uuid) { mutableStateOf(found.name.trim()) }
+    val name = rememberSaveable(found.uuid, saver = TextFieldState.Saver) { TextFieldState(found.name.trim()) }
+    val typedName = name.text.toString()
     val test by tester.state.collectAsStateWithLifecycle()
-    val station = remember(found, name) { stationToSave(found, name) }
+    val station = remember(found, typedName) { stationToSave(found, typedName) }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
+        LauncherTextField(
+            state = name,
+            label = stringResource(R.string.station_name),
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.station_name)) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.titleLarge,
             // Done closes the keyboard, which covers Test and Save.
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+            onKeyboardAction = {
+                keyboard?.hide()
+                focusManager.clearFocus()
+            },
         )
         Text(
             listOfNotNull(found.codec, found.bitrate.takeIf { it > 0 }?.let { "$it kbit/s" }, found.countrycode).joinToString(" · "),

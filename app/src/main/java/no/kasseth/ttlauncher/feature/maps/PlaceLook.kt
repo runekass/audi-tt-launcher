@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.feature.keyboard.KeyboardField
+import no.kasseth.ttlauncher.feature.keyboard.ownKeyboardShown
 import no.kasseth.ttlauncher.ui.status.StatusRow
 import no.kasseth.ttlauncher.ui.theme.HomeCorner
 import no.kasseth.ttlauncher.ui.theme.IceBlue
@@ -131,7 +133,7 @@ fun PlaceScreen(
         val start = (BoxLeft * sx).dp
         val width = ((BoxRight - BoxLeft) * sx).dp
         // Less room under the box while the keyboard is open, so more of the list shows.
-        val bottom = if (WindowInsets.isImeVisible) 8.dp else 16.dp
+        val bottom = if (WindowInsets.isImeVisible || ownKeyboardShown()) 8.dp else 16.dp
         Column(Modifier.fillMaxSize().imePadding().padding(bottom = bottom)) {
             if (field != null) {
                 Box(Modifier.padding(start = start, top = FieldTop.dp).width(width).height(FieldHeight.dp)) { field() }
@@ -183,9 +185,10 @@ fun PlaceField(
     @DrawableRes icon: Int = R.drawable.ic_search,
 ) {
     val look = rememberPlaceLook()
+    KeyboardField(state, maxLength, keyboardOptions, onKeyboardAction) { keyboard ->
     BasicTextField(
         state = state,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().then(keyboard),
         inputTransformation = InputTransformation.maxLengthReject(maxLength),
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = TextStyle(color = Color.White, fontSize = 28.sp),
@@ -212,6 +215,7 @@ fun PlaceField(
             }
         },
     )
+    }
 }
 
 /** The field's glass: a soft glow round it, the fill, and a 1.5 dp edge. */

@@ -59,6 +59,8 @@ data class GlobalSettings(
     val speedWarningDelaySeconds: Int = DefaultSpeedDelay,
     /** The key of the colour chosen for each theme; a theme not here, or a key it no longer has, uses its first. */
     val accents: Map<ThemeId, String> = emptyMap(),
+    /** The launcher's own keyboard in its text fields; false gives Android's. */
+    val ownKeyboard: Boolean = true,
 ) {
     /** The margin in km/h for any limit, by [speedMarginMode]. */
     fun speedMarginFor(limit: Int): Int = when (speedMarginMode) {

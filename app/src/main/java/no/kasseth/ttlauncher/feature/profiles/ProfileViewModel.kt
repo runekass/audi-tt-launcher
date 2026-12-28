@@ -228,6 +228,8 @@ class ProfileViewModel(
 
     fun setAccent(theme: ThemeId, key: String) = save { settingsRepository.setAccent(theme, key) }
 
+    fun setOwnKeyboard(on: Boolean) = save { settingsRepository.setOwnKeyboard(on) }
+
     fun setInHub(profileId: String, hub: AppHub, packageName: String, shown: Boolean) =
         save { repository.setInHub(profileId, hub, packageName, shown) }
 

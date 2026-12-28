@@ -7,18 +7,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,6 +29,7 @@ import java.net.URLEncoder
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.feature.home.LauncherButton
+import no.kasseth.ttlauncher.feature.keyboard.LauncherTextField
 
 const val DESTINATION_NAME_MAX = 24
 const val DESTINATION_ADDRESS_MAX = 120
@@ -103,12 +99,12 @@ fun DestinationWidget(config: DestinationConfig?) {
 /** Sets a destination. Keep it at the top of the screen, so the keyboard does not cover it. */
 @Composable
 fun DestinationEditor(config: DestinationConfig?, onSave: (DestinationConfig) -> Unit, onCancel: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(config?.name.orEmpty()) }
-    var address by rememberSaveable { mutableStateOf(config?.address.orEmpty()) }
+    val name = rememberTextFieldState(config?.name.orEmpty())
+    val address = rememberTextFieldState(config?.address.orEmpty())
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val valid = address.isNotBlank()
-    val save = { if (valid) onSave(destinationOf(name, address)) }
+    val valid = address.text.isNotBlank()
+    val save = { if (valid) onSave(destinationOf(name.text.toString(), address.text.toString())) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -116,24 +112,20 @@ fun DestinationEditor(config: DestinationConfig?, onSave: (DestinationConfig) ->
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { if (it.length <= DESTINATION_NAME_MAX) name = it },
+            LauncherTextField(
+                state = name,
+                label = stringResource(R.string.destination_name),
                 modifier = Modifier.weight(1f),
-                label = { Text(stringResource(R.string.destination_name)) },
-                textStyle = MaterialTheme.typography.titleLarge,
-                singleLine = true,
+                maxLength = DESTINATION_NAME_MAX,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
             )
-            OutlinedTextField(
-                value = address,
-                onValueChange = { if (it.length <= DESTINATION_ADDRESS_MAX) address = it },
+            LauncherTextField(
+                state = address,
+                label = stringResource(R.string.destination_address),
                 modifier = Modifier.weight(2f).focusRequester(focus),
-                label = { Text(stringResource(R.string.destination_address)) },
-                textStyle = MaterialTheme.typography.titleLarge,
-                singleLine = true,
+                maxLength = DESTINATION_ADDRESS_MAX,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
+                onKeyboardAction = { save() },
             )
             LauncherButton(stringResource(R.string.action_cancel), onCancel)
             LauncherButton(stringResource(R.string.action_save), save, enabled = valid)

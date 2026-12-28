@@ -514,4 +514,18 @@
     <string name="alerts_priority_normal">Normal</string>
     <string name="alerts_priority_low">Low</string>
     <string name="parked_question_alerts">Only send test alerts while parked.</string>
+
+    <!-- The launcher's own keyboard. -->
+    <string name="keyboard_search">Search</string>
+    <string name="keyboard_done">Done</string>
+    <string name="keyboard_next">Next</string>
+    <string name="keyboard_shift">Shift</string>
+    <string name="keyboard_backspace">Backspace</string>
+    <string name="keyboard_space">Space</string>
+    <string name="keyboard_numbers">Numbers and signs</string>
+    <string name="keyboard_letters">Letters</string>
+    <string name="keyboard_comma">Comma</string>
+    <string name="keyboard_period">Full stop</string>
+    <string name="settings_keyboard_own">Launcher\'s keyboard</string>
+    <string name="settings_keyboard_android">Android\'s keyboard</string>
 </resources>

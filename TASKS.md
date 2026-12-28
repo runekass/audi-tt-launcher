@@ -572,15 +572,14 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   `feature/place-search-look`, not yet in the car): glass field and list, 73 dp rows that start the route
   on a tap, the Google Maps logo in a strip at the bottom of the list only with Google's answers, HomeCorner
   and StatusRow on top; the same look on the Navigation screen and for Rename. See DECISIONS 2026-12-28
-- [ ] Our own on-screen keyboard, inside the launcher only (Rune, 2026-12-28), after the Google place search;
-  its own step and pull request, plan to be proposed. For the launcher's own text fields (places, stations,
-  podcasts, names), drawn in the theme's look and colours, with a design picture from Rune first. Not an
-  Android keyboard for other apps
-  - Large keys with Æ, Ø and Å, digits and the signs an address or a name needs; lower than the system
-    keyboard, so more of the results show; Search or Done as the field needs
-  - The system keyboard must not open as well, and stays available if ours fails (a setting)
-  - One shared text field for the eight places that have one today; typing only while parked, as now
-  - No swipe typing or autocorrect. What is typed is never logged or saved by the keyboard
+- [x] Our own on-screen keyboard, inside the launcher only (plan approved by Rune 2026-12-28, built
+  2026-12-28 on `feature/own-keyboard`, not yet in the car). After the keyboard-target picture: 229 dp high
+  (y 371-600) on #162029 with the dock's lit top line, four rows of 78 x 45 dp keys with ÆØÅ, 123 for digits
+  and the signs addresses and names need, Search or Done (Next in the destination's name) as the field needs,
+  a capital first in names, a held backspace that deletes on. Android's keyboard is kept closed in our fields
+  with Compose's `InterceptPlatformTextInput`; Settings has Launcher's keyboard / Android's keyboard. All
+  eight fields are on `TextFieldState`; typing still waits for "I am parked". No new dependency. Unit tests,
+  and checked on the emulator. See DECISIONS 2026-12-28
 
 ### Phase 4: Traffic, slippery roads and the ferry
 In this order, each planned and approved on its own (Rune, 2026-12-26).

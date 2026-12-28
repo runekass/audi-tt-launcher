@@ -9,11 +9,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
+import no.kasseth.ttlauncher.feature.keyboard.LauncherTextField
 import no.kasseth.ttlauncher.ui.theme.Bar
 import no.kasseth.ttlauncher.ui.theme.BarIconButton
 import no.kasseth.ttlauncher.ui.theme.BarSegment
@@ -61,8 +64,9 @@ fun StationSearch(
     modifier: Modifier = Modifier,
 ) {
     var typing by rememberSaveable { mutableStateOf(Typing.NO) }
-    var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(stations, query) { stationsMatching(stations, query) }
+    val query = rememberTextFieldState()
+    val typed = query.text.toString()
+    val shown = remember(stations, typed) { stationsMatching(stations, typed) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (typing) {
             Typing.NO -> Bar {
@@ -79,15 +83,15 @@ fun StationSearch(
                 onConfirm = { typing = Typing.YES },
                 onCancel = { typing = Typing.NO },
             )
-            Typing.YES -> NameField(query, { query = it }, onClose = {
-                query = ""
+            Typing.YES -> NameField(query, onClose = {
+                query.clearText()
                 typing = Typing.NO
             })
         }
         if (typing == Typing.ASK) return@Column
         if (shown.isEmpty()) {
             Text(
-                stringResource(R.string.station_search_none, query.trim()),
+                stringResource(R.string.station_search_none, typed.trim()),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -102,20 +106,21 @@ fun StationSearch(
 
 /** The text field, with the keyboard open at once, and Close beside it. */
 @Composable
-private fun NameField(query: String, onChange: (String) -> Unit, onClose: () -> Unit) {
+private fun NameField(query: TextFieldState, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onChange,
+        LauncherTextField(
+            state = query,
+            label = stringResource(R.string.station_search_field),
             modifier = Modifier.weight(1f).focusRequester(focus),
-            label = { Text(stringResource(R.string.station_search_field)) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.titleLarge,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+            onKeyboardAction = {
+                keyboard?.hide()
+                focusManager.clearFocus()
+            },
         )
         Bar {
             BarIconButton(R.drawable.ic_close, stringResource(R.string.station_search_clear), onClose, width = 120.dp)

@@ -1354,3 +1354,40 @@ Road messages on the route:
   the bottom. Rename is the glass field with the name chosen and Save and Cancel as rows; the keyboard's Done
   saves. Other names (pages, profiles) keep the old editor.
 - **Other themes:** every colour is turned from ice blue to the theme's accent with `tintOf`, as the dock's are.
+
+## 2026-12-28: the launcher's own keyboard
+
+- **Why:** the system keyboard on the 600 dp high screen leaves room for about one row of results. Ours is
+  229 dp high, only in the launcher's own fields, and not an Android keyboard (no IME service) for other apps.
+  Plan approved by Rune 2026-12-28. Code in `feature/keyboard`.
+- **Look:** after the keyboard-target picture: y 371-600 on #162029 with the dock's lit top line; rows
+  centred at y 404, 459, 513 and 568; letter keys 78 x 45 dp, 11 apart, radius 6; keys #46606F in the middle
+  to #424A55 at the sides, shift, 123 and backspace #29323D; a pressed key #378BAA with a glow and no bubble;
+  Search (with the magnifier), Done or Next in the chosen dock button's glass with a lit outline. Capitals on
+  the keys as in the picture; shift is lit while on. Every colour turned to the theme's accent with `tintOf`.
+  Rows 1 and 2 both start 28 dp in, with 78 dp keys as Rune gave them; the picture's second row is shifted
+  in with narrower keys.
+- **Keys:** QWERTYUIOPÅ / ASDFGHJKLØÆ / shift Z-M backspace / 123 , Space . action. 123 gives
+  1-0 and -, then / & ( ) ' : # + @ ° ", and ! ? ; % * = _ in the third row (no shift there). A key types when
+  it is touched; each key's touch area takes half of every gap and those at the edges reach the edges, so a
+  tap anywhere on the keyboard hits a key. Several fingers may be down at once.
+- **Typing:** at the cursor or over the selection; backspace removes the selection or the character before
+  the cursor. A held backspace waits 450 ms, then deletes every 90 ms, after ten every 45 ms. Shift is worked
+  out after every change: a capital at the start for names (Sentences), at each word for addresses and
+  station names (Words), none for searches; a tap on shift turns it on or off for the next letter. No swipe or
+  autocorrect; what is typed is not logged or saved by the keyboard.
+- **Android's keyboard kept closed:** each field is wrapped in Compose's `InterceptPlatformTextInput` with an
+  interceptor that never starts the input method (`awaitCancellation`, as Compose's own sample does), so the
+  text field's session runs without the system keyboard. Ours shows while one of our fields has focus and goes
+  when focus leaves; Back closes it first. It sits under the screen, which gets the room above it.
+- **Setting:** Settings has Launcher's keyboard / Android's keyboard (`own_keyboard` in the settings
+  DataStore, ours by default). With Android's, nothing is intercepted. Without the keyboard's host (for
+  example in a preview) the fields use Android's keyboard.
+- **Cursor, paste, TalkBack:** a tap places the cursor and the handles select, as before. A long press gives
+  the text menu (Cut, Copy, Paste); a paste longer than the field's limit is left out (`maxLengthReject`).
+  Fields without a limit of their own get 100 characters. Every key is a button for TalkBack, read as its
+  letter or name (Shift, Backspace, Space, Search, Comma, Full stop).
+- **Fields:** all eight on `TextFieldState`: the place search and Rename (`PlaceField`), the destination's name
+  and address, the podcast search, the station search, the directory search and the found station's name, and
+  the page and profile names (`NameEditor`), through `LauncherTextField` or `KeyboardField`. Search and Done in
+  the station and podcast searches close either keyboard, so the results show.

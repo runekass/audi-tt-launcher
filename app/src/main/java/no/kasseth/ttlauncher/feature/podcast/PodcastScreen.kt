@@ -34,9 +34,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.platform.LocalFocusManager
+import no.kasseth.ttlauncher.feature.keyboard.LauncherTextField
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -449,24 +450,24 @@ fun ShowSearch(
 /** A text field with Search and Close beside it. The keyboard opens at once, and hides on Search. */
 @Composable
 private fun SearchField(initial: String?, label: String, onSearch: (String) -> Unit, onClose: () -> Unit) {
-    var query by rememberSaveable { mutableStateOf(initial.orEmpty()) }
+    val query = rememberTextFieldState(initial.orEmpty())
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun submit() {
+        // Either keyboard closes, so the results show.
         keyboard?.hide()
-        onSearch(query)
+        focusManager.clearFocus()
+        onSearch(query.text.toString())
     }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
+        LauncherTextField(
+            state = query,
+            label = label,
             modifier = Modifier.weight(1f).focusRequester(focus),
-            label = { Text(label) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.titleLarge,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { submit() }),
+            onKeyboardAction = { submit() },
         )
         Bar {
             BarIconButton(R.drawable.ic_search, stringResource(R.string.podcast_search), ::submit, width = ToolWidth)
