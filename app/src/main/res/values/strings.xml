@@ -101,6 +101,14 @@
     <string name="navigation_problem_terms">Accept Google’s terms on the Navigation screen first.</string>
     <string name="navigation_problem_budget">This month’s free routes are used up. Opening Google Maps.</string>
     <string name="navigation_problem_not_found">Address not found.</string>
+    <string name="navigation_problem_unreachable">This place cannot be found right now. Check the network.</string>
+    <string name="google_maps">Google Maps</string>
+    <string name="places_fallback_refused">Google’s search is not available. Searching with Android’s address lookup.</string>
+    <string name="places_fallback_budget">This month’s Google searches are used up. Searching with Android’s address lookup.</string>
+    <string name="places_unnamed">Place</string>
+    <string name="navigation_rename">Rename</string>
+    <string name="navigation_rename_label">Name of the place</string>
+    <string name="parked_question_rename_place">Only rename places while parked.</string>
     <string name="navigation_problem_no_route">No route found. Opening Google Maps.</string>
     <string name="navigation_problem_unavailable">Navigation could not start. Opening Google Maps.</string>
     <string name="navigation_end">End route</string>

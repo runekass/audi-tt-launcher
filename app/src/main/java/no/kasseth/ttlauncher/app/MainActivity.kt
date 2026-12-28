@@ -178,9 +178,10 @@ class MainActivity : ComponentActivity() {
                 GuidanceProblem.CANCELLED -> Unit
                 GuidanceProblem.TERMS -> toast(getString(R.string.navigation_problem_terms))
                 GuidanceProblem.NOT_FOUND -> toast(getString(R.string.navigation_problem_not_found))
+                GuidanceProblem.UNREACHABLE -> toast(getString(R.string.navigation_problem_unreachable))
                 GuidanceProblem.BUDGET, GuidanceProblem.NO_ROUTE, GuidanceProblem.UNAVAILABLE -> {
                     toast(getString(fallbackText(problem)))
-                    openDirections(destination.address)
+                    openDirections(destination)
                 }
             }
         }
@@ -214,15 +215,15 @@ class MainActivity : ComponentActivity() {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     /** Directions in Google Maps, or else the place in another map app. */
-    private fun openDirections(address: String) {
-        val directions = Intent(Intent.ACTION_VIEW, Uri.parse(navigationUri(address)))
+    private fun openDirections(place: Place) {
+        val directions = Intent(Intent.ACTION_VIEW, Uri.parse(navigationUri(place)))
             .setPackage(GOOGLE_MAPS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             startActivity(directions)
         } catch (_: ActivityNotFoundException) {
             start(
-                Intent(Intent.ACTION_VIEW, Uri.parse(searchUri(address))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(Intent.ACTION_VIEW, Uri.parse(searchUri(place))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 failure = getString(R.string.destination_no_map_app),
             )
         }

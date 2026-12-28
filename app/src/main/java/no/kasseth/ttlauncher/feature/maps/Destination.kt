@@ -43,16 +43,35 @@ private fun encode(text: String) = URLEncoder.encode(text.trim(), "UTF-8").repla
 /** Starts driving directions in Google Maps. */
 fun navigationUri(address: String) = "google.navigation:q=${encode(address)}&mode=d"
 
-/** Driving directions in Google Maps to the place itself, so it does not look the address up again. */
-fun navigationUri(place: Place): String =
-    if (place.lat != null && place.lon != null) {
+/**
+ * Driving directions in Google Maps to the place itself, so it does not look the address up again. A
+ * Google place goes by its place ID, with its position while that may still be used, else its label,
+ * since Maps URLs need a destination beside the ID.
+ */
+fun navigationUri(place: Place, now: Long = System.currentTimeMillis()): String {
+    val placeId = place.placeId
+    if (placeId != null && isPlaceId(placeId)) {
+        val destination = place.positionAt(now)?.let { (lat, lon) -> "$lat,$lon" } ?: encode(place.name)
+        return "https://www.google.com/maps/dir/?api=1&destination=$destination" +
+            "&destination_place_id=$placeId&travelmode=driving&dir_action=navigate"
+    }
+    return if (place.lat != null && place.lon != null) {
         "google.navigation:q=${place.lat},${place.lon}&mode=d"
     } else {
         navigationUri(place.address)
     }
+}
 
 /** Shows the place in any map app, for when Google Maps is missing. */
 fun searchUri(address: String) = "geo:0,0?q=${encode(address)}"
+
+/** [place] in any map app: its position while that may be used, else what it is called or its address. */
+fun searchUri(place: Place, now: Long = System.currentTimeMillis()): String =
+    if (place.fromGoogle) {
+        place.positionAt(now)?.let { (lat, lon) -> "geo:$lat,$lon" } ?: searchUri(place.name)
+    } else {
+        searchUri(place.address)
+    }
 
 /** The name to show, which is the address when no name was given. */
 fun destinationOf(name: String, address: String) =

@@ -6,6 +6,7 @@ import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.navigation.AudioGuidanceSettings
 import com.google.android.libraries.navigation.NavigationApi
@@ -68,7 +69,19 @@ enum class GuidanceProblem {
 
     /** The route was ended while Google was still finding it. */
     CANCELLED,
+
+    /** A place found through Google cannot be found right now: no network, and no position it may still use. */
+    UNREACHABLE,
 }
+
+/** Where a route is asked to go: a Google place by its ID, or a position. */
+sealed interface RouteTarget {
+    data class ById(val placeId: String) : RouteTarget
+
+    data class At(val lat: Double, val lon: Double) : RouteTarget
+}
+
+private const val Tag = "Guidance"
 
 /**
  * Turn-by-turn guidance in the launcher's map widget, with Google's Navigation SDK. One route at a time;
@@ -81,6 +94,7 @@ class Guidance(
     private val app: Application,
     private val settings: NavigationSettings,
     private val simulate: Boolean = false,
+    private val places: () -> GooglePlaces? = { null },
 ) {
     private val current = MutableStateFlow<GuidanceState>(GuidanceState.Idle)
     val state: StateFlow<GuidanceState> = current.asStateFlow()
@@ -149,7 +163,15 @@ class Guidance(
     suspend fun start(activity: Activity, destination: Place): GuidanceProblem? {
         if (!termsAccepted()) return GuidanceProblem.TERMS
         stop()
-        val position = destination.position() ?: positionOf(destination.address) ?: return GuidanceProblem.NOT_FOUND
+        var place = destination
+        val placeId = place.placeId
+        val target = if (placeId != null) {
+            RouteTarget.ById(placeId)
+        } else {
+            val position = place.position() ?: positionOf(place.address) ?: return GuidanceProblem.NOT_FOUND
+            place = place.copy(lat = position.latitude, lon = position.longitude)
+            RouteTarget.At(position.latitude, position.longitude)
+        }
         settings.takeRoute() ?: return GuidanceProblem.BUDGET
         current.value = GuidanceState.Routing(destination.name)
         val nav = navigator ?: navigatorFor(activity)?.also {
@@ -162,18 +184,36 @@ class Guidance(
             current.value = GuidanceState.Idle
             return GuidanceProblem.UNAVAILABLE
         }
-        val waypoint = Waypoint.builder()
-            .setLatLng(position.latitude, position.longitude)
-            .setTitle(destination.name)
-            .build()
-        val status = suspendCancellableCoroutine { done ->
-            nav.setDestination(waypoint) { description -> done.resume(description.routeStatus) }
+        var status = routeTo(nav, target, place.name)
+        if (placeId != null && (status == null || status == Navigator.RouteStatus.WAYPOINT_ERROR)) {
+            // The SDK did not take the place ID: the route goes to its position instead.
+            Log.d(Tag, "Place ID not taken (${status ?: "unsupported"}); routing to the position")
+            if (status != null) nav.clearDestinations()
+            if (current.value !is GuidanceState.Routing) return GuidanceProblem.CANCELLED
+            val fresh = positionNow(place)
+            if (fresh == null) {
+                current.value = GuidanceState.Idle
+                return GuidanceProblem.UNREACHABLE
+            }
+            place = fresh
+            // A route was asked for already, unless the ID was turned down before that.
+            if (status != null && settings.takeRoute() == null) {
+                current.value = GuidanceState.Idle
+                return GuidanceProblem.BUDGET
+            }
+            status = routeTo(nav, RouteTarget.At(fresh.lat!!, fresh.lon!!), place.name)
+        } else if (placeId != null) {
+            Log.d(Tag, "Route by place ID: $status")
         }
         if (current.value !is GuidanceState.Routing) return GuidanceProblem.CANCELLED
         if (status != Navigator.RouteStatus.OK) {
             nav.clearDestinations()
             current.value = GuidanceState.Idle
-            return if (status == Navigator.RouteStatus.QUOTA_CHECK_FAILED) GuidanceProblem.BUDGET else GuidanceProblem.NO_ROUTE
+            return when {
+                status == Navigator.RouteStatus.QUOTA_CHECK_FAILED -> GuidanceProblem.BUDGET
+                placeId != null && status == Navigator.RouteStatus.NETWORK_ERROR -> GuidanceProblem.UNREACHABLE
+                else -> GuidanceProblem.NO_ROUTE
+            }
         }
         applyVoice(nav, settings.voice.first())
         nav.startGuidance()
@@ -188,13 +228,12 @@ class Guidance(
                 .build(),
         )
         if (simulate) nav.simulator.simulateLocationsAlongExistingRoute()
-        val found = destination.copy(lat = position.latitude, lon = position.longitude)
-        this.destination = found
+        this.destination = place
         session++
-        current.value = GuidanceState.Guiding(destination.name)
+        current.value = GuidanceState.Guiding(place.name)
         readRoute()
         try {
-            settings.addRecent(found)
+            settings.addRecent(place)
         } catch (_: IOException) {
             // The route runs; it is only missing from the recent places.
         }
@@ -277,6 +316,38 @@ class Guidance(
     }
 
     private fun Place.position(): LatLng? = if (lat != null && lon != null) LatLng(lat, lon) else null
+
+    /**
+     * Asks Google for a route to [target], shown as [title]. Null when the SDK will not take the place ID,
+     * in which case nothing was asked.
+     */
+    private suspend fun routeTo(nav: Navigator, target: RouteTarget, title: String): Navigator.RouteStatus? {
+        val waypoint = try {
+            when (target) {
+                is RouteTarget.ById -> Waypoint.builder().setPlaceIdString(target.placeId)
+                is RouteTarget.At -> Waypoint.builder().setLatLng(target.lat, target.lon)
+            }.setTitle(title).build()
+        } catch (_: Waypoint.UnsupportedPlaceIdException) {
+            return null
+        }
+        return suspendCancellableCoroutine { done ->
+            nav.setDestination(waypoint) { description -> done.resume(description.routeStatus) }
+        }
+    }
+
+    /**
+     * [place] with a position Google still allows to be used: the one kept if it is under 30 days old,
+     * otherwise fetched again by its place ID. Null when neither can be had, such as without a network.
+     */
+    private suspend fun positionNow(place: Place): Place? {
+        val now = System.currentTimeMillis()
+        if (place.positionAt(now) != null) return place
+        val id = place.placeId ?: return null
+        val google = places() ?: return null
+        if (!runCatching { settings.takePlaceCall(PlaceCall.DETAILS) }.getOrDefault(false)) return null
+        val fix = (google.details(id, sessionToken = null) as? PlacesAnswer.Found)?.value ?: return null
+        return Place.google(place.name, fix, now)
+    }
 
     private suspend fun lookUp(geocoder: Geocoder, query: String, max: Int): List<Address>? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
