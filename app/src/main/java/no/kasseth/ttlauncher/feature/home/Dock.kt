@@ -63,7 +63,7 @@ enum class DockItem { APPS, NAVIGATION, MEDIA, PHONE, SETTINGS }
 
 /**
  * What the dock's buttons do. [onPhone] is null until calls are implemented, and its button is then dimmed.
- * While [routeActive], Navigation reads End route.
+ * [onNavigation] is the Map button: the map start page, and from it the Navigation screen.
  */
 class DockActions(
     val onApps: () -> Unit,
@@ -71,7 +71,6 @@ class DockActions(
     val onMedia: () -> Unit,
     val onPhone: (() -> Unit)?,
     val onSettings: () -> Unit,
-    val routeActive: Boolean = false,
 )
 
 /**
@@ -93,8 +92,7 @@ private val FlatButtonWidth = 120.dp
 private val DockMargin = 16.dp
 
 /**
- * The dock along the bottom. [shown] is the button for the screen shown, lit; Navigation is also lit while a
- * route runs. A skin with a flat [DockLook][no.kasseth.ttlauncher.ui.theme.DockLook] has a band across the
+ * The dock along the bottom. [shown] is the button for the screen shown, lit: Map on the map start page. A skin with a flat [DockLook][no.kasseth.ttlauncher.ui.theme.DockLook] has a band across the
  * bottom with the names under their icons; the others have a framed bar, with the names beside their icons
  * where they all fit.
  */
@@ -103,22 +101,15 @@ fun Dock(actions: DockActions, shown: DockItem? = null) {
     val items = listOf(DockItem.APPS, DockItem.NAVIGATION, DockItem.MEDIA, DockItem.PHONE, DockItem.SETTINGS)
     val buttons = listOf(
         MenuButton(R.drawable.ic_dock_apps, R.drawable.ic_apps, stringResource(R.string.dock_apps), false, actions.onApps),
-        MenuButton(
-            if (actions.routeActive) R.drawable.ic_dock_close else R.drawable.ic_dock_navigation,
-            if (actions.routeActive) R.drawable.ic_close else R.drawable.ic_navigation,
-            stringResource(if (actions.routeActive) R.string.navigation_end else R.string.dock_navigation),
-            false,
-            actions.onNavigation,
-        ),
+        MenuButton(R.drawable.ic_dock_navigation, R.drawable.ic_navigation, stringResource(R.string.dock_navigation), false, actions.onNavigation),
         MenuButton(R.drawable.ic_dock_media, R.drawable.ic_media, stringResource(R.string.dock_media), false, actions.onMedia),
         MenuButton(R.drawable.ic_dock_phone, R.drawable.ic_phone, stringResource(R.string.dock_phone), false, actions.onPhone),
         MenuButton(R.drawable.ic_dock_settings, R.drawable.ic_settings, stringResource(R.string.dock_settings), false, actions.onSettings),
     ).mapIndexed { i, button ->
-        val on = items[i] == shown || (items[i] == DockItem.NAVIGATION && actions.routeActive)
-        MenuButton(button.flatIcon, button.framedIcon, button.label, on, button.onClick)
+        MenuButton(button.flatIcon, button.framedIcon, button.label, items[i] == shown, button.onClick)
     }
-    // The light follows the screen shown, or Navigation while a route runs.
-    val chosen = items.indexOf(shown).takeIf { it >= 0 } ?: buttons.indexOfFirst { it.on }.takeIf { it >= 0 }
+    // The light follows the screen shown.
+    val chosen = items.indexOf(shown).takeIf { it >= 0 }
     MenuDock(buttons, chosen)
 }
 

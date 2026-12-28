@@ -29,6 +29,11 @@
     <string name="map_position_searching">Finding position…</string>
     <string name="map_position_uncertain">Position uncertain</string>
     <string name="map_traffic_offline">No traffic: offline</string>
+    <string name="map_live">LIVE</string>
+    <string name="map_traffic">TRAFFIC</string>
+    <string name="map_live_traffic">Live traffic</string>
+    <string name="map_next_turn">In %1$s, %2$s</string>
+    <string name="speed_unit">km/h</string>
     <string name="widget_speed_limit">Speed limit</string>
     <string name="speed_short">Speed</string>
     <string name="speed_loading">Loading limits…</string>
@@ -72,8 +77,6 @@
     <string name="navigation_route_to">Route to %1$s</string>
     <string name="navigation_terms_needed">Google’s terms must be accepted once, while parked.</string>
     <string name="navigation_terms_read">Read</string>
-    <string name="navigation_end_question">End the route to %1$s?</string>
-    <string name="navigation_keep_route">Keep going</string>
     <string name="navigation_search_field">Place or address</string>
     <string name="navigation_voice">Spoken directions</string>
     <string name="navigation_voice_on">On</string>
@@ -272,7 +275,7 @@
     <string name="startup_waiting">Looking for phones…</string>
     <string name="startup_waiting_simulated">Looking for SIMULATED phones…</string>
     <string name="dock_settings">Settings</string>
-    <string name="dock_navigation">Navigation</string>
+    <string name="dock_navigation">Map</string>
     <string name="dock_media">Media</string>
     <string name="dock_phone">Phone</string>
     <string name="settings_edit_page">Edit this page</string>

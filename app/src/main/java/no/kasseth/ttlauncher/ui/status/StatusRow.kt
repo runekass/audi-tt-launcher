@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import no.kasseth.ttlauncher.feature.alerts.AlertMutedIndicator
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -85,28 +86,45 @@ fun StatusRow(modifier: Modifier = Modifier) {
                 ArrivalPart(arrival.time, arrival.distance, colors, Modifier.align(Alignment.CenterStart).offset(x = (ArrivalLeft * sx).dp))
             }
         }
-        Row(
-            Modifier.align(Alignment.CenterEnd).padding(end = (maxWidth.value - ClockRight * sx).coerceAtLeast(0f).dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (app != null) {
-                val network by app.network.state.collectAsStateWithLifecycle()
-                // The mobile signal is listened to only while the bars could show.
-                val levels = remember(network.transport == Transport.WIFI) {
-                    if (network.transport == Transport.WIFI) flowOf(null) else app.network.signalLevel
-                }
-                val level by levels.collectAsStateWithLifecycle(null)
-                InternetSign(internetIcon(network, level), colors)
+        StatusSigns(Modifier.align(Alignment.CenterEnd).padding(end = statusSignsEnd(maxWidth.value).dp))
+    }
+}
+
+/** How far from the right edge of a [width] dp wide row the clock ends: left of the Messages corner. */
+fun statusSignsEnd(width: Float): Float = (width - ClockRight * width / Frame).coerceAtLeast(0f)
+
+/**
+ * The internet sign and the clock, as at the right of the status row. [muted] adds the crossed-out speaker
+ * before them while alert sounds are muted, as the map start page has no other place for it.
+ */
+@Composable
+fun StatusSigns(modifier: Modifier = Modifier, muted: Boolean = false) {
+    val context = LocalContext.current
+    val app = remember { context.applicationContext as? LauncherApplication }
+    val accent = MaterialTheme.colorScheme.primary
+    val colors = remember(accent) { StatusColors(accent) }
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (muted) AlertMutedIndicator()
+        if (app != null) {
+            val network by app.network.state.collectAsStateWithLifecycle()
+            // The mobile signal is listened to only while the bars could show.
+            val levels = remember(network.transport == Transport.WIFI) {
+                if (network.transport == Transport.WIFI) flowOf(null) else app.network.signalLevel
             }
-            Text(
-                formatTime(rememberCurrentTime()),
-                color = colors.text,
-                fontSize = StatusText,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
+            val level by levels.collectAsStateWithLifecycle(null)
+            InternetSign(internetIcon(network, level), colors)
         }
+        Text(
+            formatTime(rememberCurrentTime()),
+            color = colors.text,
+            fontSize = StatusText,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 

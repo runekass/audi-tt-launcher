@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
@@ -48,14 +49,15 @@ private val HighAmber = WarningAmber
 /**
  * The alerts under way, over the top of the home screen: the most important one large, with its distance
  * counting down, at most two more as icons, and the mute. Nothing to answer; it goes by itself.
+ * [muteSize] is larger where the banner is drawn scaled down, so the mute stays at least 48 dp to touch.
  */
 @Composable
-fun AlertBanner(modifier: Modifier = Modifier) {
+fun AlertBanner(modifier: Modifier = Modifier, muteSize: Dp = MuteSize) {
     val centre = rememberAlertCentre() ?: return
     val shown by centre.shown.collectAsStateWithLifecycle()
     val muted by centre.muted.collectAsStateWithLifecycle()
     val main = shown.main ?: return
-    AlertBannerContent(main, shown.small, muted, onMute = { if (muted) centre.unmute() else centre.mute() }, modifier)
+    AlertBannerContent(main, shown.small, muted, onMute = { if (muted) centre.unmute() else centre.mute() }, modifier, muteSize)
 }
 
 /** A crossed-out speaker while alert sounds are muted, so a forgotten mute is seen; a tap turns them on. */
@@ -86,11 +88,18 @@ private fun rememberAlertCentre(): AlertCentre? {
 }
 
 @Composable
-private fun AlertBannerContent(main: Alert, small: List<Alert>, muted: Boolean, onMute: () -> Unit, modifier: Modifier) {
+private fun AlertBannerContent(
+    main: Alert,
+    small: List<Alert>,
+    muted: Boolean,
+    onMute: () -> Unit,
+    modifier: Modifier,
+    muteSize: Dp = MuteSize,
+) {
     Row(
         modifier
             .fillMaxWidth()
-            .height(BannerHeight)
+            .height(maxOf(BannerHeight, muteSize + 8.dp))
             .clip(MaterialTheme.shapes.medium)
             .background(Color.Black.copy(alpha = 0.9f)),
         verticalAlignment = Alignment.CenterVertically,
@@ -130,7 +139,7 @@ private fun AlertBannerContent(main: Alert, small: List<Alert>, muted: Boolean, 
             )
         }
         Box(
-            Modifier.padding(end = 12.dp).size(MuteSize).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onMute),
+            Modifier.padding(end = 12.dp).size(muteSize).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onMute),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

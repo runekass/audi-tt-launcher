@@ -7,7 +7,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +43,9 @@ import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.alerts.AlertBanner
 import no.kasseth.ttlauncher.feature.alerts.AlertMutedIndicator
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
+import no.kasseth.ttlauncher.feature.maps.LocalMapAllowed
 import no.kasseth.ttlauncher.feature.maps.LocalMapControls
+import androidx.compose.runtime.CompositionLocalProvider
 import no.kasseth.ttlauncher.feature.maps.MapWidget
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.ui.theme.Tile
@@ -61,6 +62,9 @@ private val ScreenMargin = 16.dp
 /**
  * [onEdit] (a long press on the page) and [onProfile] are null when saved data cannot be used.
  * [banner] is shown over the top of the page, so the page does not move under the user's finger.
+ * The first page is the fixed map start page ([MapStartPage]); the saved [pages] follow it, each with its
+ * own status bar as before. [pagerState] has a page more than [pages].
+ * The page shown alone may have the Google map, so there is only ever one ([mayShowMap]).
  * With [mapFullscreen] the map fills the screen above the dock instead of the pages; Back puts it back with
  * [onExitMapFullscreen].
  */
@@ -91,12 +95,11 @@ fun HomeScreen(
             top = if (skin.topBar != null) 0.dp else 8.dp,
             bottom = if (skin.dock.color != null) 0.dp else 8.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (mapFullscreen) {
             BackHandler(onBack = onExitMapFullscreen)
-            // The dock stays, so End route is still one tap away.
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenMargin)) {
+            // The dock stays, so the Navigation screen is still one tap away.
+            Box(Modifier.weight(1f).fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, top = 12.dp, bottom = 12.dp)) {
                 val buttons = LocalMapControls.current?.buttons
                 Tile(Modifier.fillMaxSize().clip(LocalSkin.current.shape).clickable { buttons?.show() }) { MapWidget() }
                 AlertBanner(Modifier.padding(8.dp))
@@ -104,38 +107,49 @@ fun HomeScreen(
             Dock(dock)
             return@Column
         }
-        StatusBar(profileName, pages, pagerState.currentPage, notice, noticeIsError, now, onHome, onProfile)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-                // Padding inside the pager, so swipes that start at the screen edge also count.
-                contentPadding = PaddingValues(horizontal = ScreenMargin),
-                pageSpacing = ScreenMargin,
-                key = { index -> pages.getOrNull(index)?.id ?: index },
-            ) { index ->
-                pages.getOrNull(index)?.let { page ->
-                    val currentOnEdit by rememberUpdatedState(onEdit)
-                    Box(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { currentOnEdit?.invoke() }) }) {
-                        PageContent(page, apps, now, onOpenApp, onNavigate, onEdit)
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            pageSpacing = ScreenMargin,
+            key = { index -> if (index == MapPageIndex) MapPageKey else savedPageAt(index)?.let { pages.getOrNull(it)?.id } ?: index },
+        ) { index ->
+            CompositionLocalProvider(LocalMapAllowed provides mayShowMap(index, pagerState.currentPage)) {
+                val saved = savedPageAt(index)
+                if (saved == null) {
+                    MapStartPage(profileName, onHome, onProfile, notice, noticeIsError, banner)
+                } else {
+                    pages.getOrNull(saved)?.let { page ->
+                        Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            StatusBar(profileName, pagerState.pageCount, index, notice, noticeIsError, now, onHome, onProfile)
+                            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenMargin)) {
+                                val currentOnEdit by rememberUpdatedState(onEdit)
+                                Box(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { currentOnEdit?.invoke() }) }) {
+                                    PageContent(page, apps, now, onOpenApp, onNavigate, onEdit)
+                                }
+                                // Over the top of the page, so nothing moves under the driver's finger.
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AlertBanner()
+                                    if (banner != null) banner()
+                                }
+                            }
+                        }
                     }
                 }
             }
-            // Over the top of the page, so nothing moves under the driver's finger.
-            Column(Modifier.padding(horizontal = ScreenMargin), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AlertBanner()
-                if (banner != null) banner()
-            }
         }
-        Dock(dock)
+        // Map is lit on the map page.
+        Dock(dock, shown = if (pagerState.currentPage == MapPageIndex) DockItem.NAVIGATION else null)
     }
 }
+
+/** The map page's key in the pager; the saved pages have their ids. */
+private const val MapPageKey = "map-start-page"
 
 /** Home and the driver's name at the top left, then which page this is, any notice and the time. */
 @Composable
 private fun StatusBar(
     profileName: String,
-    pages: List<Page>,
+    pageCount: Int,
     current: Int,
     notice: String?,
     noticeIsError: Boolean,
@@ -162,9 +176,9 @@ private fun StatusBar(
             HomeButton(onHome, more = true)
             TopButton(R.drawable.ic_person, profileName, onClick = { onProfile?.invoke() }, maxWidth = 260.dp)
         }
-        if (pages.size > 1) {
+        if (pageCount > 1) {
             Text(
-                stringResource(R.string.page_position, current + 1, pages.size),
+                stringResource(R.string.page_position, current + 1, pageCount),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -233,7 +247,7 @@ private fun HomeScreenPreview() {
     LauncherTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             HomeScreen(
-                "Driver", pages, rememberPagerState { pages.size }, null, ZonedDateTime.now(),
+                "Driver", pages, rememberPagerState { pagerPageCount(pages.size) }, null, ZonedDateTime.now(),
                 onOpenApp = {}, onNavigate = {}, onHome = {}, onProfile = {},
                 dock = DockActions(onApps = {}, onNavigation = {}, onMedia = {}, onPhone = null, onSettings = {}), onEdit = {},
             )

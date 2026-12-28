@@ -51,6 +51,11 @@ import no.kasseth.ttlauncher.feature.home.DockItem
 import no.kasseth.ttlauncher.feature.home.HomeScreen
 import no.kasseth.ttlauncher.feature.home.HomeUiState
 import no.kasseth.ttlauncher.feature.home.HomeViewModel
+import no.kasseth.ttlauncher.feature.home.MapButtonAction
+import no.kasseth.ttlauncher.feature.home.MapPageIndex
+import no.kasseth.ttlauncher.feature.home.mapButtonAction
+import no.kasseth.ttlauncher.feature.home.pagerPageCount
+import no.kasseth.ttlauncher.feature.home.savedPageAt
 import no.kasseth.ttlauncher.feature.home.ManagePagesScreen
 import no.kasseth.ttlauncher.feature.home.SettingsScreen
 import no.kasseth.ttlauncher.feature.profiles.ManageProfilesScreen
@@ -87,7 +92,7 @@ import no.kasseth.ttlauncher.ui.theme.screenBackground
 
 private enum class Destination {
     HOME, CONFIRM_EDIT, CONFIRM_PAGES, PAGES, PROFILE, PROFILES, CONFIRM_PROFILES, MANAGE_PROFILES, STARTUP, APPS,
-    SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, CONFIRM_SEARCH, SEARCH, CONFIRM_END_ROUTE, RADIO,
+    SETTINGS, SPEED_WARNING, NAVIGATION, CONFIRM_NAVIGATION_TERMS, CONFIRM_SEARCH, SEARCH, RADIO,
     CONFIRM_RENAME_PLACE, RENAME_PLACE,
     ALERTS, CONFIRM_ALERT_TEST, ALERT_TEST, TRIPS, THEME,
 }
@@ -163,10 +168,16 @@ fun LauncherApp(
             var mapFullscreen by rememberSaveable { mutableStateOf(false) }
             // The map's round buttons, hidden until the map is tapped.
             val mapButtons = remember { MapButtonsState() }
-            // Each profile starts on its first page.
-            val pagerState = key(session.activeId) { rememberPagerState { pages.orEmpty().size } }
+            // Each profile starts on the map page; its saved pages follow.
+            val pagerState = key(session.activeId) { rememberPagerState { pagerPageCount(pages.orEmpty().size) } }
             val scope = rememberCoroutineScope()
-            val goHome = { destination = Destination.HOME }
+            // Home always leads to the map page.
+            val goHome = {
+                destination = Destination.HOME
+                mapFullscreen = false
+                scope.launch { pagerState.scrollToPage(MapPageIndex) }
+                Unit
+            }
 
             LaunchedEffect(homePresses, pagerState) {
                 homePresses.collect {
@@ -214,14 +225,17 @@ fun LauncherApp(
                     appsHub = null
                     destination = Destination.APPS
                 },
+                // Map: the map page, and on it the Navigation screen, where a running route is ended.
                 onNavigation = {
-                    destination = if (routeName != null) Destination.CONFIRM_END_ROUTE else Destination.NAVIGATION
+                    when (mapButtonAction(destination == Destination.HOME, pagerState.currentPage, mapFullscreen)) {
+                        MapButtonAction.OPEN_NAVIGATION -> destination = Destination.NAVIGATION
+                        MapButtonAction.SHOW_MAP_PAGE -> goHome()
+                    }
                 },
                 onMedia = { destination = Destination.RADIO },
                 // Calls come with Bluetooth, in Milestone 5; the button stays dimmed until the pairing is fixed.
                 onPhone = null,
                 onSettings = { destination = Destination.SETTINGS },
-                routeActive = routeName != null,
             )
 
             when {
@@ -312,7 +326,9 @@ fun LauncherApp(
                 destination == Destination.SETTINGS -> SettingsScreen(
                     onAndroidSettings = onOpenSettings,
                     onChooseHomeApp = onChooseHomeApp,
-                    onEdit = { destination = Destination.CONFIRM_EDIT }.takeUnless { loadFailed || pages == null },
+                    // The map page is fixed: Edit this page is for the saved pages.
+                    onEdit = { destination = Destination.CONFIRM_EDIT }
+                        .takeUnless { loadFailed || pages == null || savedPageAt(pagerState.currentPage) == null },
                     onPages = { destination = Destination.CONFIRM_PAGES }.takeUnless { loadFailed || pages == null },
                     onProfiles = { destination = Destination.PROFILES }.takeUnless { loadFailed },
                     onSpeedWarning = { destination = Destination.SPEED_WARNING },
@@ -440,22 +456,6 @@ fun LauncherApp(
                     onBack = { destination = Destination.NAVIGATION },
                     onHome = goHome,
                 )
-                destination == Destination.CONFIRM_END_ROUTE -> {
-                    BackHandler(onBack = goHome)
-                    // The route may end by itself, at the destination, while this is shown.
-                    LaunchedEffect(routeName) { if (routeName == null) goHome() }
-                    ConfirmPanel(
-                        question = stringResource(R.string.navigation_end_question, routeName.orEmpty()),
-                        confirmLabel = stringResource(R.string.navigation_end),
-                        onConfirm = {
-                            guidance.stop()
-                            goHome()
-                        },
-                        onCancel = goHome,
-                        modifier = Modifier.safeDrawingPadding().padding(16.dp),
-                        cancelLabel = stringResource(R.string.navigation_keep_route),
-                    )
-                }
                 destination == Destination.SPEED_WARNING -> {
                     val settings by profileViewModel.settings.collectAsStateWithLifecycle()
                     SpeedWarningScreen(
@@ -607,7 +607,7 @@ fun LauncherApp(
                         now = now,
                         onOpenApp = { onOpenApp(apps?.find(it), it) },
                         onNavigate = { onNavigate(Place.of(it)) },
-                        onHome = { scope.launch { pagerState.animateScrollToPage(0) } },
+                        onHome = { scope.launch { pagerState.animateScrollToPage(MapPageIndex) } },
                         onProfile = { destination = Destination.PROFILE }.takeUnless { loadFailed || activeProfile == null },
                         dock = dock,
                         mapFullscreen = mapFullscreen && !loadFailed,
@@ -650,12 +650,14 @@ fun LauncherApp(
                             Destination.CONFIRM_PAGES -> destination = Destination.PAGES
                             Destination.CONFIRM_PROFILES -> destination = Destination.MANAGE_PROFILES
                             else -> {
-                                goHome()
-                                pages.getOrNull(pagerState.currentPage)?.let(viewModel::startEditing)
+                                // The page shown, not the map page; Home would lead away from it.
+                                destination = Destination.HOME
+                                savedPageAt(pagerState.currentPage)?.let(pages::getOrNull)?.let(viewModel::startEditing)
                             }
                         }
                     },
-                    onCancel = goHome,
+                    // Back to the page the long press was on.
+                    onCancel = { destination = Destination.HOME },
                 )
             }
         }
