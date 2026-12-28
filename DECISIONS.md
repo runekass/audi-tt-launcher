@@ -1354,6 +1354,10 @@ Road messages on the route:
   the bottom. Rename is the glass field with the name chosen and Save and Cancel as rows; the keyboard's Done
   saves. Other names (pages, profiles) keep the old editor.
 - **Other themes:** every colour is turned from ice blue to the theme's accent with `tintOf`, as the dock's are.
+- **Changed in the review of #29 (Rune):** `PlaceScreen` keeps clear of the system bars with
+  `safeDrawingPadding`, as the media screen does (the status row too, Home stays in the corner); with the bars
+  hidden nothing moves (the emulator's screenshot was the same to the pixel). On the Navigation screen the
+  recent places come right under "Search for a place", then Navigation apps and Spoken directions.
 
 ## 2026-12-28: the launcher's own keyboard
 

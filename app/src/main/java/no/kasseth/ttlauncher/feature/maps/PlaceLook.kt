@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
@@ -130,7 +131,8 @@ fun PlaceScreen(
         val width = ((BoxRight - BoxLeft) * sx).dp
         // Less room under the box while the keyboard is open, so more of the list shows.
         val bottom = if (keyboardOpen()) 8.dp else 16.dp
-        Column(Modifier.fillMaxSize().imePadding().padding(bottom = bottom)) {
+        // Clear of the system bars as the media screen is; with them hidden, as on the head unit, nothing moves.
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(bottom = bottom)) {
             if (field != null) {
                 Box(Modifier.padding(start = start, top = FieldTop.dp).width(width).height(FieldHeight.dp)) { field() }
             }
@@ -148,7 +150,7 @@ fun PlaceScreen(
                 }
             }
         }
-        StatusRow(Modifier.align(Alignment.TopStart))
+        StatusRow(Modifier.align(Alignment.TopStart).safeDrawingPadding())
         HomeCorner(onHome, Modifier.align(Alignment.TopStart))
     }
 }

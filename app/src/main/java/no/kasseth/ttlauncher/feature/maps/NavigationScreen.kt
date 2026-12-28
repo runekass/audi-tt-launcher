@@ -43,8 +43,8 @@ import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 /**
  * What the dock's Navigation button opens, in the place search's glass look: the route under way with its
- * End button, searching for a place (typing waits for "I am parked"), the navigation apps, the voice, and
- * the recent places, where a tap on the row starts the route. [route] is the name of the place guided to,
+ * End button, searching for a place (typing waits for "I am parked"), the recent places, where a tap on the
+ * row starts the route, then the navigation apps and the voice. [route] is the name of the place guided to,
  * or null. [budget] is null while loading; it shows in the strip at the bottom.
  */
 @Composable
@@ -95,6 +95,14 @@ fun NavigationScreen(
                         iconTint = look.searchIcon,
                     )
                 }
+                // The recent places right under the search, so they are at hand; then the apps and the voice.
+                item { PlaceNote(stringResource(R.string.navigation_recent), Modifier.padding(top = 8.dp), height = 40.dp) }
+                if (recent.isEmpty()) {
+                    item { PlaceNote(stringResource(R.string.navigation_recent_none)) }
+                }
+                itemsIndexed(recent, key = { _, place -> place.key }) { _, place ->
+                    PlaceRow(place, onGo, onRename)
+                }
                 item {
                     PlaceListRow(
                         stringResource(R.string.navigation_apps),
@@ -114,13 +122,6 @@ fun NavigationScreen(
                         PlaceRowButton(stringResource(R.string.navigation_voice_on), { onVoice(true) }, lit = voice)
                         PlaceRowButton(stringResource(R.string.navigation_voice_off), { onVoice(false) }, lit = !voice)
                     }
-                }
-                item { PlaceNote(stringResource(R.string.navigation_recent), Modifier.padding(top = 8.dp), height = 40.dp) }
-                if (recent.isEmpty()) {
-                    item { PlaceNote(stringResource(R.string.navigation_recent_none)) }
-                }
-                itemsIndexed(recent, key = { _, place -> place.key }) { _, place ->
-                    PlaceRow(place, onGo, onRename)
                 }
                 item { PlaceNote(stringResource(R.string.navigation_explanation), Modifier.padding(vertical = 8.dp)) }
             }
