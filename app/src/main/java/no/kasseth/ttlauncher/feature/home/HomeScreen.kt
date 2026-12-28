@@ -116,7 +116,7 @@ fun HomeScreen(
             CompositionLocalProvider(LocalMapAllowed provides mayShowMap(index, pagerState.currentPage)) {
                 val saved = savedPageAt(index)
                 if (saved == null) {
-                    MapStartPage(profileName, onHome, onProfile, banner)
+                    MapStartPage(profileName, onHome, onProfile, notice, noticeIsError, banner)
                 } else {
                     pages.getOrNull(saved)?.let { page ->
                         Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

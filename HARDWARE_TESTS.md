@@ -498,4 +498,9 @@ road (diamond) for these checks.
 | A tap on the map shows its buttons above the radio card | |
 | Swiping between the map page and a page with a map widget is smooth enough, and the map comes back within a few seconds | |
 | The map page works and says what is missing without GPS, without the internet, and without Play services | |
+| The XTRONS's own dpi: nothing on the map page is cut off or overlaps, with and without an alert | |
+| The radio card's buttons and the alert's mute are still easy to hit at the XTRONS's dpi | |
+| The next road is centred in the top bar, a long one ends in dots before the distance, the distance and arrow stand clear of the internet sign and the clock | |
+| "Looking for phones..." shows on the map page under any alert while the phone is not found yet | |
+| The muted sign shows beside the internet sign on the map page after Mute | |
 | The pages, favourites and profiles are the same after the update as before | |

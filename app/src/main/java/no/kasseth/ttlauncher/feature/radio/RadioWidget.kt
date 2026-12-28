@@ -200,12 +200,18 @@ private fun RadioWidgetContent(radio: RadioHandle?, state: RadioUiState, padding
 private val CardButton = 64.dp
 private val CardLogo = 50.dp
 
+/** Room in the card for the logo, the name and the buttons, from top to bottom. */
+private val CardHeight = 138.dp
+
 /**
  * The start page's radio card: the logo, the station and what is on, and Previous, Play or Stop and Next.
- * A tap elsewhere on the card opens Media, through [RadioHandle.onOpen].
+ * A tap elsewhere on the card opens Media, through [RadioHandle.onOpen]. [touch] is the buttons' size: larger
+ * where the card is drawn scaled down, so they stay at least 48 dp; the logo then gives way.
  */
 @Composable
-fun RadioCardContent(modifier: Modifier = Modifier) {
+fun RadioCardContent(modifier: Modifier = Modifier, touch: Dp = CardButton) {
+    // 8 above, 2 between, as in the picture; what is left is the logo's row.
+    val row = (CardHeight - 8.dp - 2.dp - touch).coerceIn(28.dp, CardLogo)
     val radio = LocalRadio.current
     val state = radio?.state ?: RadioUiState()
     Column(
@@ -213,11 +219,11 @@ fun RadioCardContent(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(CardLogo),
+            Modifier.fillMaxWidth().height(row),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.station != null || state.episode != null) Picture(state, Modifier.size(CardLogo))
+            if (state.station != null || state.episode != null) Picture(state, Modifier.size(row))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 StationName(state, maxFontSize = 22.sp)
                 val line = statusText(state.status) ?: state.episode?.title ?: state.nowPlaying?.oneLine
@@ -239,6 +245,7 @@ fun RadioCardContent(modifier: Modifier = Modifier) {
                 CardButton(
                     if (episode) R.drawable.ic_skip_back else R.drawable.ic_radio_previous,
                     stringResource(if (episode) R.string.podcast_skip_back else R.string.radio_previous),
+                    touch,
                     radio.onPrevious,
                 )
                 CardButton(
@@ -254,11 +261,13 @@ fun RadioCardContent(modifier: Modifier = Modifier) {
                             else -> R.string.radio_stop
                         },
                     ),
+                    touch,
                     radio.onPlayOrStop,
                 )
                 CardButton(
                     if (episode) R.drawable.ic_skip_forward else R.drawable.ic_radio_next,
                     stringResource(if (episode) R.string.podcast_skip_forward else R.string.radio_next),
+                    touch,
                     radio.onNext,
                 )
             }
@@ -268,9 +277,9 @@ fun RadioCardContent(modifier: Modifier = Modifier) {
 
 /** A plain icon in the accent with a 64 dp touch area, so the card stays quiet over the map. */
 @Composable
-private fun CardButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit) {
+private fun CardButton(@DrawableRes icon: Int, description: String, size: Dp, onClick: () -> Unit) {
     Box(
-        Modifier.size(CardButton).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        Modifier.size(size).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

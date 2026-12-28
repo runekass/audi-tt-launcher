@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.viewinterop.AndroidView
@@ -136,7 +137,6 @@ val LocalMapAllowed = compositionLocalOf { true }
 private const val StartZoom = 17f
 private const val StartTilt = 45f
 
-private val MapButtonSize = 64.dp
 
 /** The kinds of map close by themselves after this, so the choice never stays over the map. */
 private const val LayerChoiceMillis = 8_000L
@@ -191,12 +191,12 @@ fun hasLocationPermission(context: Context) =
  * touched, shows traffic only while online (never stale traffic as if live), and says when the position
  * may be wrong. Taps go to the widget around it, which shows the map's buttons ([MapButtonsState]).
  *
- * On the [startPage] it fills the screen between the top bar and the dock under the cards: tilted, heading
- * up, dark, with its padding ([StartPagePadding]) keeping the car between the cards and Google's logo clear
+ * On the start page ([page] is its geometry) it fills the screen between the top bar and the dock under the
+ * cards: tilted, heading up, dark, with its padding keeping the car between the cards and Google's logo clear
  * of them. The next turn and the arrival are then in the top bar and the arrival card, not on the map.
  */
 @Composable
-fun MapWidget(startPage: Boolean = false) {
+fun MapWidget(page: MapPageGeometry? = null) {
     val context = LocalContext.current
     val preview = LocalInspectionMode.current
     if (!LocalMapAllowed.current) {
@@ -223,9 +223,9 @@ fun MapWidget(startPage: Boolean = false) {
                 }
             }
             if (guidance != null && state != GuidanceState.Idle) {
-                GuidanceMap(guidance, state, look, startPage)
+                GuidanceMap(guidance, state, look, page)
             } else {
-                LiveMap(look, startPage)
+                LiveMap(look, page)
             }
         }
         MapAvailability.NO_PLAY_SERVICES -> MapMessage(stringResource(R.string.map_no_play_services))
@@ -238,7 +238,8 @@ fun MapWidget(startPage: Boolean = false) {
 private class MapLook(val layer: MapLayer, val onLayer: (MapLayer) -> Unit)
 
 @Composable
-private fun LiveMap(look: MapLook, startPage: Boolean) {
+private fun LiveMap(look: MapLook, page: MapPageGeometry?) {
+    val startPage = page != null
     val context = LocalContext.current
     val permitted = remember { hasLocationPermission(context) }
     // The road tracker's position, which keeps the best of the providers: listening to each provider here
@@ -297,7 +298,7 @@ private fun LiveMap(look: MapLook, startPage: Boolean) {
         GoogleMap(
             modifier = Modifier.matchParentSize(),
             cameraPositionState = camera,
-            contentPadding = if (startPage) StartPagePadding.toPaddingValues() else PaddingValues(),
+            contentPadding = page?.padding?.toPaddingValues() ?: PaddingValues(),
             properties = MapProperties(
                 isMyLocationEnabled = permitted,
                 isTrafficEnabled = online,
@@ -325,8 +326,8 @@ private fun LiveMap(look: MapLook, startPage: Boolean) {
             PositionStatus.GOOD -> null
         }
         val notes = listOfNotNull(status, if (online) null else stringResource(R.string.map_traffic_offline))
-        MapNotes(notes, startPage)
-        MapButtons(guidance = null, look, startPage = startPage)
+        MapNotes(notes, page)
+        MapButtons(guidance = null, look, page = page)
     }
 }
 
@@ -335,11 +336,12 @@ private fun LiveMap(look: MapLook, startPage: Boolean) {
  * cards, above Google's logo, so no card hides them.
  */
 @Composable
-private fun BoxScope.MapNotes(notes: List<String>, startPage: Boolean) {
+private fun BoxScope.MapNotes(notes: List<String>, page: MapPageGeometry?) {
     if (notes.isEmpty()) return
-    val place = if (startPage) {
+    val startPage = page != null
+    val place = if (page != null) {
         Modifier.align(Alignment.BottomCenter)
-            .padding(start = StartPagePadding.start.dp, end = StartPagePadding.end.dp, bottom = 36.dp)
+            .padding(start = page.padding.start.dp, end = page.padding.end.dp, bottom = page.notesAboveBottom.dp)
     } else {
         Modifier.align(Alignment.BottomStart).padding(12.dp)
     }
@@ -360,7 +362,8 @@ private fun MapPadding.toPaddingValues() = PaddingValues(start = start.dp, top =
  * Big enough to hit while driving. The kinds of map open beside the layers button, one tap each.
  */
 @Composable
-private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boolean = false, startPage: Boolean = false) {
+private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boolean = false, page: MapPageGeometry? = null) {
+    val startPage = page != null
     val controls = LocalMapControls.current
     val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }
@@ -383,24 +386,26 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
     if (controls == null || !shown) return
     // A tap on a button keeps them shown for the full time again.
     val touched = { controls.buttons.show() }
-    // On the start page they stand above the radio card, at its right edge.
-    val end = if (startPage) (MapPageLayout.Width - MapPageLayout.Radio.right).dp else 12.dp
-    val bottom = if (startPage) {
-        (MapPageLayout.MapBottom - MapPageLayout.Radio.top + MapPageLayout.ButtonsAboveRadio).dp
-    } else {
-        40.dp
-    }
+    // On the start page they stand above the radio card, at its right edge: one above the other where they
+    // fit, else in a row, never smaller than 48 dp.
+    val count = listOf(guiding, guidance != null, !startPage, true).count { it }
+    val placement = page?.let { mapButtonsPlacement(it.buttons, count) } ?: MapButtonsPlacement(Touch, 12f, inRow = false)
+    val size = placement.size.dp
+    val gap = placement.gap.dp
+    val end = page?.let { (it.width - it.buttons.right).dp } ?: 12.dp
+    val bottom = page?.let { (it.height - it.buttons.bottom).dp } ?: 40.dp
+    val across = if (placement.inRow) size * count + gap * (count - 1) else size
     if (choosing) {
         Row(
             Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = end + MapButtonSize + 12.dp, bottom = bottom)
+                .padding(end = end + across + 12.dp, bottom = bottom)
                 .background(Color.Black.copy(alpha = 0.85f), MaterialTheme.shapes.medium)
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MapLayer.entries.forEach { option ->
-                LayerChoice(option, chosen = option == look.layer) {
+                LayerChoice(option, chosen = option == look.layer, height = size) {
                     look.onLayer(option)
                     choosing = false
                     touched()
@@ -408,14 +413,12 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
             }
         }
     }
-    Column(
-        Modifier.align(Alignment.BottomEnd).padding(end = end, bottom = bottom),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val content: @Composable () -> Unit = {
         if (guiding) {
             MapButton(
                 R.drawable.ic_open_in_new,
                 stringResource(R.string.navigation_continue_in_maps),
+                size = size,
                 onClick = controls.onContinueInMaps,
             )
         }
@@ -425,6 +428,7 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
                 if (voice) R.drawable.ic_volume_on else R.drawable.ic_volume_off,
                 stringResource(if (voice) R.string.navigation_mute else R.string.navigation_unmute),
                 highlighted = !voice,
+                size = size,
             ) {
                 touched()
                 scope.launch { guidance.setVoice(!voice) }
@@ -435,24 +439,31 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
             MapButton(
                 if (controls.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
                 stringResource(if (controls.fullscreen) R.string.map_fullscreen_exit else R.string.map_fullscreen),
+                size = size,
             ) {
                 touched()
                 controls.onToggleFullscreen()
             }
         }
-        MapButton(R.drawable.ic_layers, stringResource(R.string.map_layers), highlighted = choosing) {
+        MapButton(R.drawable.ic_layers, stringResource(R.string.map_layers), highlighted = choosing, size = size) {
             touched()
             choosing = !choosing
         }
+    }
+    val place = Modifier.align(Alignment.BottomEnd).padding(end = end, bottom = bottom)
+    if (placement.inRow) {
+        Row(place, horizontalArrangement = Arrangement.spacedBy(gap)) { content() }
+    } else {
+        Column(place, verticalArrangement = Arrangement.spacedBy(gap)) { content() }
     }
 }
 
 /** One kind of map, 64 dp high like the round buttons; the one shown is in the accent colour. */
 @Composable
-private fun LayerChoice(layer: MapLayer, chosen: Boolean, onClick: () -> Unit) {
+private fun LayerChoice(layer: MapLayer, chosen: Boolean, height: Dp, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(width = 132.dp, height = MapButtonSize)
+            .size(width = 132.dp, height = height)
             .clip(MaterialTheme.shapes.small)
             .background(if (chosen) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.12f))
             .clickable(onClick = onClick),
@@ -469,10 +480,16 @@ private fun LayerChoice(layer: MapLayer, chosen: Boolean, onClick: () -> Unit) {
 
 /** Dark and round, so it reads on both the light and the dark map; [highlighted] is for a muted voice. */
 @Composable
-private fun MapButton(@DrawableRes icon: Int, description: String, highlighted: Boolean = false, onClick: () -> Unit) {
+private fun MapButton(
+    @DrawableRes icon: Int,
+    description: String,
+    highlighted: Boolean = false,
+    size: Dp = Touch.dp,
+    onClick: () -> Unit,
+) {
     Box(
         Modifier
-            .size(MapButtonSize)
+            .size(size)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.75f))
             .clickable(onClick = onClick),
@@ -481,7 +498,7 @@ private fun MapButton(@DrawableRes icon: Int, description: String, highlighted: 
         Icon(
             painterResource(icon),
             contentDescription = description,
-            modifier = Modifier.size(34.dp),
+            modifier = Modifier.size(size * 0.53f),
             tint = if (highlighted) MaterialTheme.colorScheme.primary else Color.White,
         )
     }
@@ -493,7 +510,8 @@ private fun MapButton(@DrawableRes icon: Int, description: String, highlighted: 
  * cannot be touched, except for its own round buttons.
  */
 @Composable
-private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook, startPage: Boolean) {
+private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook, page: MapPageGeometry?) {
+    val startPage = page != null
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -518,10 +536,10 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook,
     LaunchedEffect(view, look.layer) {
         view.getMapAsync { map -> map.mapType = look.layer.googleType }
     }
-    if (startPage) {
-        LaunchedEffect(view) {
+    if (page != null) {
+        LaunchedEffect(view, page.padding) {
             view.getMapAsync { map ->
-                val p = StartPagePadding
+                val p = page.padding
                 fun px(dp: Float) = (dp * density).toInt()
                 map.setPadding(px(p.start), px(p.top), px(p.end), px(p.bottom))
                 // Heading up, as the live map; the compass would stand between the cards.
@@ -577,7 +595,7 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook,
             }
         }
         // The route is ended on the Navigation screen, which the dock's Map button opens from the start page.
-        MapButtons(guidance, look, guiding = state is GuidanceState.Guiding, startPage = startPage)
+        MapButtons(guidance, look, guiding = state is GuidanceState.Guiding, page = page)
     }
 }
 

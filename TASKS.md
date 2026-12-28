@@ -115,7 +115,12 @@ One pull request per step, each planned and approved on its own.
   the map from the top bar to the dock; the next turn in the top bar, the arrival card top left (Rune's plan,
   not top right), the speed and limit bottom left, the radio bottom right, alerts at the top between them.
   The widget pages stay a swipe away and unchanged. Home and the dock's Map lead to it; Map on it opens the
-  Navigation screen. The ferry line comes with 4c. Google draws the route and the map
+  Navigation screen. The ferry line comes with 4c. Google draws the route and the map.
+  After Rune's review: scaled to the room a screen has (tested; seen at 160, 200, 213 and 240 dpi and
+  1280 x 720 on the emulator), the notice and muted sign on it, and the next turn placed as in the picture
+- [ ] Seen at 213 and 240 dpi, not fixed in #30 (for later): Media's covers are cut by the dock and the
+  messages corner covers the clock at 240; the place search's suggestion list has room for one row at 213
+  and almost none at 240 above the keyboard
 - [ ] 3 The turn window: opens 150 m before a turn (one named constant), on the right, x 739-997, y 83-491,
   in place of the radio card (the arrival card is top left now). The distance, the road name, a progress bar, a large arrow, and the lanes when
   Google gives them. Data from `NavUpdatesService`. Closes after the turn; stays open if the next turn is also

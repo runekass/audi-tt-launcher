@@ -1463,3 +1463,25 @@ the layout and the positions, in dp on 1024 x 600).
   it. The other themes use their own tiles, with a thin edge in the accent where the tile has none.
 - **Missing things:** without Play services or a key the page has the map's message and the cards still work.
   Without the internet, the crossed sign and "No traffic: offline"; without a position, its note.
+- **Other screens (Rune's review of #30):** the places above are for 1024 x 600 at 160 dpi, where nothing
+  moved (`mapPageGeometry(1024, 518)` gives them exactly, tested). On a page with less room the cards, their
+  contents, the gaps, the alerts, the notes and the map's padding are scaled by one factor: the smallest of 1,
+  width / 1024, and what the left and right columns need in height (the right one keeps a row of map buttons of
+  48 dp). Never larger than 1, never under 0.5. The arrival card stays at the top left; the speed and radio cards
+  stand on the dock, the radio card and the map's buttons at the right edge; the alerts fill the room between
+  the cards. The cards are drawn in a scaled `LocalDensity`, so they keep the picture's proportions; their
+  buttons and the alert's mute are given a size that is never under 48 real dp (`touch()`), 64 where there is
+  room. The map's buttons are real dp: one above the other where three fit, else in a row of 64, else a row
+  as large as fits and never under 48 (`mapButtonsPlacement`). The top bar is not scaled, as on every screen.
+  Seen on the emulator at 1024 x 600 at 160, 200, 213 and 240 dpi, and 1280 x 720 at 160. With system bars
+  showing only in tests, as the launcher hides them.
+- **Notice and muted sign:** the start page shows the saved pages' notice ("Looking for phones...", "Pages
+  could not be loaded") in a small card at the top between the cards, under any alert, in the error colour
+  for an error. The muted sign stands beside the internet sign, as on the other pages (`StatusSigns`).
+- **The next turn in the top bar** stands as in map-turn-target.jpg: the road name centred at x 512, the
+  distance ending at x 729, the arrow at x 752-776 (24 dp), scaled with the width (`topBarTurnPlaces`). Where
+  the signs at the right are nearer (a denser screen, or the muted sign), the distance and arrow move left of
+  them, 12 dp apart. The road name's box is centred and ends 12 dp short of the name tab's slant and of the
+  distance, so a long name is cut with dots there; when the middle cannot be kept, it takes the room between
+  them, and under 40 dp it is left out. Seen on the emulator at 160 dpi: name centred at 511, distance ending
+  at 726 (the glyph's edge in its 729 box), arrow 754-773.
