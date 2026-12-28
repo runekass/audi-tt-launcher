@@ -21,18 +21,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import no.kasseth.ttlauncher.ui.theme.IceBlue
-import no.kasseth.ttlauncher.ui.theme.blurAlpha
-import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.core.content.ContextCompat
+import no.kasseth.ttlauncher.ui.theme.rememberIconGlow
 import no.kasseth.ttlauncher.ui.theme.tintOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -296,7 +290,7 @@ private fun LitDockButton(button: DockButton, label: String, on: Boolean, chosen
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val iconColor = if (on) light.on else light.off
-            val glow = if (on) rememberIconGlow(button.icon) else null
+            val glow = if (on) rememberIconGlow(button.icon, DockIcon, DockIcon, IconGlow) else null
             Icon(
                 painterResource(button.icon),
                 contentDescription = null,
@@ -341,39 +335,6 @@ private fun DrawScope.chosenGlass(light: DockLight) {
 /** The flat dock's icons, and how far the lit one's glow reaches. */
 private val DockIcon = 32.dp
 private val IconGlow = 4.dp
-
-/** The glow is this much stronger than the blurred lines, which are thin and spread thin. */
-private const val IconGlowGain = 1.8f
-
-/**
- * A glow for [icon], made once: the icon drawn in white with room round it, blurred by [IconGlow] (see
- * [blurAlpha]), and drawn tinted behind it. Null if the icon cannot be drawn.
- */
-@Composable
-private fun rememberIconGlow(@DrawableRes icon: Int): ImageBitmap? {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    return remember(icon, density) {
-        val side = with(density) { DockIcon.roundToPx() }
-        val radius = with(density) { IconGlow.roundToPx() }
-        val drawable = ContextCompat.getDrawable(context, icon)?.mutate() ?: return@remember null
-        val room = 2 * radius
-        val full = side + 2 * room
-        val bitmap = Bitmap.createBitmap(full, full, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(room, room, room + side, room + side)
-        drawable.setTint(android.graphics.Color.WHITE)
-        drawable.draw(android.graphics.Canvas(bitmap))
-        val pixels = IntArray(full * full)
-        bitmap.getPixels(pixels, 0, full, 0, 0, full, full)
-        val blurred = blurAlpha(IntArray(pixels.size) { pixels[it] ushr 24 }, full, full, radius)
-        for (i in pixels.indices) {
-            val alpha = (blurred[i] * IconGlowGain).toInt().coerceAtMost(255)
-            pixels[i] = (alpha shl 24) or 0xFFFFFF
-        }
-        bitmap.setPixels(pixels, 0, full, 0, 0, full, full)
-        bitmap.asImageBitmap()
-    }
-}
 
 /** Phone is this faint while it cannot be used. */
 private const val DimmedAlpha = 0.38f

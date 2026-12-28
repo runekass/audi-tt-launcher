@@ -65,6 +65,9 @@ import no.kasseth.ttlauncher.feature.podcast.PodcastSettings
 import no.kasseth.ttlauncher.feature.podcast.SeasonPicker
 import no.kasseth.ttlauncher.feature.podcast.ShowSearch
 import no.kasseth.ttlauncher.ui.theme.Bar
+import no.kasseth.ttlauncher.ui.theme.CornerGeometry
+import no.kasseth.ttlauncher.ui.theme.HomeCorner
+import no.kasseth.ttlauncher.ui.theme.MessagesCorner
 import no.kasseth.ttlauncher.ui.theme.BarDivider
 import no.kasseth.ttlauncher.ui.theme.BarHeight
 import no.kasseth.ttlauncher.ui.theme.BarIconButton
@@ -176,7 +179,9 @@ fun RadioScreen(
                         MediaTab(stringResource(R.string.podcast_title), source == Source.PODCASTS) { source = Source.PODCASTS }
                     }
                     Row(
-                        Modifier.align(Alignment.TopEnd).offset(y = (TabsMiddle - TopButton.value / 2).dp).padding(end = 16.dp),
+                        // Left of the Messages corner.
+                        Modifier.align(Alignment.TopEnd).offset(y = (TabsMiddle - TopButton.value / 2).dp)
+                            .padding(end = CornerGeometry.Width.dp + Gap),
                         horizontalArrangement = Arrangement.spacedBy(Gap),
                     ) {
                         if (source == Source.PODCASTS) {
@@ -258,6 +263,10 @@ fun RadioScreen(
             }
             dock()
         }
+        // Flush with the screen's top corners, over everything.
+        HomeCorner(onClose, Modifier.align(Alignment.TopStart))
+        // What Messages opens is not decided yet.
+        MessagesCorner(onClick = null, modifier = Modifier.align(Alignment.TopEnd))
     }
 }
 

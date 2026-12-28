@@ -1123,6 +1123,13 @@ Road messages on the route:
   station without one (`tileLogoSources`, tested). They are made one after another, so on a poor signal each
   wait for the site would have left the wall blank. The home widget still tries the site first. And the
   station nearest the large tile is read once a step, not every frame, so a slide only draws.
+- **Home and Messages corners (Rune, 2026-12-28):** not today's HomeButton, but a shape of its own after the
+  new target and Rune's HomeScreen picture, flush with the screen's top corners (`CornerButton`,
+  `CornerGeometry`, shared so the Home screen can have it later; the Home screen is not changed yet). Line
+  1.2 dp along the outline only, a fill darker at the top, the filled icon with a 4 dp glow made once from
+  its shape (`rememberIconGlow`, now shared with the dock). Its colours are ice blue's turned to the theme's
+  accent, as the dock's are. Messages, until what it opens is decided, has its icon dimmed and no glow. On
+  the media screen Settings and Search moved left of the Messages corner, which takes their old place.
 
 ## 2026-12-27: priority road and the duty to give way
 

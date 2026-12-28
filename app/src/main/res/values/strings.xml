@@ -298,6 +298,7 @@
     <string name="radio_favorite_removed">%1$s removed from favourites</string>
     <string name="radio_settings">Radio settings</string>
     <string name="radio_home">Home</string>
+    <string name="corner_messages">Messages</string>
     <string name="radio_favorite_up">Move %1$s up</string>
     <string name="radio_favorite_down">Move %1$s down</string>
     <string name="radio_favorites_only">Favourites only</string>
