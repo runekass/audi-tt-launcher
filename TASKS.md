@@ -118,9 +118,10 @@ One pull request per step, each planned and approved on its own.
   Navigation screen. The ferry line comes with 4c. Google draws the route and the map.
   After Rune's review: scaled to the room a screen has (tested; seen at 160, 200, 213 and 240 dpi and
   1280 x 720 on the emulator), the notice and muted sign on it, and the next turn placed as in the picture
-- [ ] Seen at 213 and 240 dpi, not fixed in #30 (for later): Media's covers are cut by the dock and the
+- [x] Seen at 213 and 240 dpi, not fixed in #30: Media's covers are cut by the dock and the
   messages corner covers the clock at 240; the place search's suggestion list has room for one row at 213
-  and almost none at 240 above the keyboard
+  and almost none at 240 above the keyboard. Solved by drawing every screen at least 1024 x 600 dp
+  (2026-12-28, pull request feature/fit-head-unit; seen on the emulator, not yet in the car)
 - [ ] 3 The turn window: opens 150 m before a turn (one named constant), on the right, x 739-997, y 83-491,
   in place of the radio card (the arrival card is top left now). The distance, the road name, a progress bar, a large arrow, and the lanes when
   Google gives them. Data from `NavUpdatesService`. Closes after the turn; stays open if the next turn is also
@@ -132,6 +133,14 @@ One pull request per step, each planned and approved on its own.
 - [x] Twelve Norwegian stations, each address checked to answer with audio (2026-12-22)
 - [x] Media3 playback in the background, with audio focus and notification and media button controls
 - [x] Reconnects after network loss; Pause stops, so Play always starts at the live point
+- [ ] Found 2026-12-28, not fixed yet: after a reconnect, a station can stop for good with "No connection,
+  trying again" until Stop and Play. On the emulator with NRK mP3, the network off for 1 and for 5 minutes:
+  it started again by itself 10-25 s after the network came back, then stopped 60-100 s later with Media3's
+  "Unexpected runtime error" and never tried again. That error is Media3 1.11's stuck-player check
+  (`StuckPlayerDetector`, `ERROR_CODE_TIMEOUT`, not logged). It is the 30 s (10 s on a real device) "playing
+  but not moving" or the 60 s "playing past its duration" check. Without an outage it played on. Why the
+  Reconnector does not prepare again after it (no new audio focus or connection was seen) is not yet known; the
+  fix starts with a log line there
 - [x] Favourites and last station per profile; Next and Previous step through favourites
 - [x] Radio widget in every size, replacing the sample; station list screen
 - [x] Show the station's own title, split into programme, song and artist. NRK P3, P1, mP3, P4, P5 Hits

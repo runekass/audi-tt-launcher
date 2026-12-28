@@ -285,7 +285,7 @@
     <string name="profile_page_guest">The guest profile has no phones.</string>
     <string name="profile_page_switch">Switch driver</string>
     <string name="profile_page_manage">Manage profiles</string>
-    <string name="settings_screen_info">Screen: %1$d × %2$d px at %3$d dpi, %4$d × %5$d dp, text size %6$d %%</string>
+    <string name="settings_screen_info">Screen: %1$d × %2$d px at %3$d dpi, %4$d × %5$d dp, text size %6$d %%. Drawn at %7$d %%: %8$d × %9$d dp</string>
     <string name="dock_home_app">Home app</string>
     <string name="settings_unavailable">This device does not offer that settings screen</string>
     <string name="radio_title">Internet radio</string>
