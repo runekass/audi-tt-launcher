@@ -112,6 +112,10 @@ private val Shape = RoundedCornerShape(Radius)
 private val TextStart = 63.dp
 private val IconCentre = 32.dp
 
+/** The logo in the field: 98 x 18 dp with 10 dp clear on each side, so the text starts 118 dp in. */
+private val LogoTextStart = 10.dp + 18.dp * (98f / 18f) + 10.dp
+private val LogoLift = 2.5.dp
+
 /**
  * A screen of the place search's look: Home in the top corner and the status row as on the media screen,
  * [field] at the picture's place and a glass box under it with [list], down to the keyboard. [strip] is
@@ -170,7 +174,9 @@ private fun DrawScope.listGlass(look: PlaceLook) {
 
 /**
  * The glass field: [icon] at the start, the text in 28 sp, and a clear button with a 64 dp touch area at
- * the end while there is text. [placeholder] shows while it is empty; at most [maxLength] characters.
+ * the end while there is text. [placeholder] shows while it is empty; at most [maxLength] characters. With
+ * [googleLogo], Google's official Google Maps logo stands at the start in place of [icon], unchanged and 18 dp
+ * high with its clear space, and the text starts after it.
  */
 @Composable
 fun PlaceField(
@@ -181,8 +187,10 @@ fun PlaceField(
     onKeyboardAction: KeyboardActionHandler,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int = R.drawable.ic_search,
+    googleLogo: Boolean = false,
 ) {
     val look = rememberPlaceLook()
+    val textStart = if (googleLogo) LogoTextStart else TextStart
     KeyboardField(state, maxLength, keyboardOptions, onKeyboardAction) { keyboard ->
     BasicTextField(
         state = state,
@@ -195,13 +203,19 @@ fun PlaceField(
         onKeyboardAction = onKeyboardAction,
         decorator = { inner ->
             Box(Modifier.fillMaxSize().drawBehind { fieldGlass(look) }, contentAlignment = Alignment.CenterStart) {
-                Icon(
-                    painterResource(icon),
-                    contentDescription = null,
-                    tint = look.searchIcon,
-                    modifier = Modifier.offset(x = IconCentre - 16.dp).size(32.dp),
-                )
-                Box(Modifier.padding(start = TextStart, end = 64.dp).fillMaxWidth()) {
+                if (googleLogo) {
+                    // 10 dp clear at its left, right and top and 5 dp under it (in GoogleMapsLogo); moved up
+                    // by half the difference, so the logo itself is in the middle of the field's height.
+                    GoogleMapsLogo(Modifier.offset(y = -LogoLift))
+                } else {
+                    Icon(
+                        painterResource(icon),
+                        contentDescription = null,
+                        tint = look.searchIcon,
+                        modifier = Modifier.offset(x = IconCentre - 16.dp).size(32.dp),
+                    )
+                }
+                Box(Modifier.padding(start = textStart, end = 64.dp).fillMaxWidth()) {
                     if (state.text.isEmpty()) {
                         Text(placeholder, color = look.grey, fontSize = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

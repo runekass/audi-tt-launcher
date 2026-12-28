@@ -1358,6 +1358,15 @@ Road messages on the route:
   `safeDrawingPadding`, as the media screen does (the status row too, Home stays in the corner); with the bars
   hidden nothing moves (the emulator's screenshot was the same to the pixel). On the Navigation screen the
   recent places come right under "Search for a place", then Navigation apps and Spoken directions.
+- **Google's logo in the search field (Rune, in the review of #29):** in the place search only, while Google
+  is used, the official Google Maps logo (`google_maps_logo_white`, 18 dp high, unchanged and not tinted)
+  stands at the start of the field in place of the magnifier, with 10 dp clear at its left, right and top and
+  5 dp under it; the text and the placeholder start after it (118 dp in). The rule is `showsGoogleLogo`: with
+  the address lookup's answers, or once Google refused or the month's calls are used up, the magnifier is
+  back. The strip under the list shows the logo only while Google's suggestions are listed
+  (`showsGoogleLogoInStrip`); before the first search the field's logo is enough and the empty strip is left
+  out. The notes in the strip are as before. TalkBack reads the logo as "Google Maps". No coloured G or
+  Google pin. Rename keeps its pencil, and the keyboard's Search key its magnifier.
 
 ## 2026-12-28: the launcher's own keyboard
 

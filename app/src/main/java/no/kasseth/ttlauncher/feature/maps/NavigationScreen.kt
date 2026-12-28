@@ -145,8 +145,9 @@ fun NavigationScreen(
  * The glass field for a place or address, and what Google finds as suggestions under it, or Android's
  * address lookup when Google cannot be used. The results come while typing, once it pauses
  * ([typedSearch]); the keyboard's Search looks up at once and puts the keyboard away. A tap on a row starts
- * the route at once, under the words typed. Google's logo is in the strip at the bottom of the list, with
- * Google's answers or before the first search ([showsGoogleLogo]). Only open while parked. This screen never
+ * the route at once, under the words typed. Google's logo stands at the start of the field while Google is
+ * used ([showsGoogleLogo]), and in the strip at the bottom of the list while Google's suggestions are listed
+ * ([showsGoogleLogoInStrip]). Only open while parked. This screen never
  * shows a map: Google's text may not be shown with one.
  */
 @Composable
@@ -226,7 +227,9 @@ fun PlaceSearchScreen(
         is PlaceResults.Lookup -> found.places?.size
         null -> null
     }
-    val logo = showsGoogleLogo(search.usesGoogle, found)
+    // In the field while Google is used; in the strip only while its suggestions are listed.
+    val fieldLogo = showsGoogleLogo(search.usesGoogle, found)
+    val stripLogo = showsGoogleLogoInStrip(search.usesGoogle, found, unreachable)
     val reason = when (fallback) {
         PlaceFallback.REFUSED -> R.string.places_fallback_refused
         PlaceFallback.BUDGET -> R.string.places_fallback_budget
@@ -242,6 +245,7 @@ fun PlaceSearchScreen(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
                 onKeyboardAction = run,
                 modifier = Modifier.focusRequester(focus),
+                googleLogo = fieldLogo,
             )
         },
         list = {
@@ -270,7 +274,7 @@ fun PlaceSearchScreen(
             }
         },
         strip = when {
-            logo -> { { StripSpacer(); GoogleMapsLogo() } }
+            stripLogo -> { { StripSpacer(); GoogleMapsLogo() } }
             reason != null -> { { PlaceStripNote(stringResource(reason)) } }
             else -> null
         },

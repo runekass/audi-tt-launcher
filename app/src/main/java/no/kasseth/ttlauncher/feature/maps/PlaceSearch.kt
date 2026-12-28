@@ -25,12 +25,21 @@ sealed interface PlaceResults {
 }
 
 /**
- * Whether Google's logo is shown with [results]: only with Google's answers, or before the first search
- * while Google is used. Not with the address lookup's answers, also when only that one search went to the
- * lookup because Google could not be reached.
+ * Whether Google's logo stands at the start of the search field, in place of the magnifier: only with
+ * Google's answers, or before the first search while Google is used. Not with the address lookup's answers,
+ * also when only that one search went to the lookup because Google could not be reached, nor once Google
+ * refused or the month's calls are used up.
  */
 fun showsGoogleLogo(usesGoogle: Boolean, results: PlaceResults?): Boolean =
     usesGoogle && (results == null || results is PlaceResults.Google)
+
+/**
+ * Whether the strip under the list shows Google's logo: only while Google's suggestions are listed, so not
+ * before the first search (the field's logo is enough then), not when Google found nothing, and not while
+ * a note that the chosen place [unreachable] takes the list's place.
+ */
+fun showsGoogleLogoInStrip(usesGoogle: Boolean, results: PlaceResults?, unreachable: Boolean): Boolean =
+    usesGoogle && !unreachable && results is PlaceResults.Google && results.suggestions.isNotEmpty()
 
 /** What choosing a Google suggestion gave. */
 sealed interface PlaceChoice {
