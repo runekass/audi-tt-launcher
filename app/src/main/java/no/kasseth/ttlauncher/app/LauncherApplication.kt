@@ -27,6 +27,8 @@ import no.kasseth.ttlauncher.core.data.ProfileRepository
 import no.kasseth.ttlauncher.core.data.RoomPageRepository
 import no.kasseth.ttlauncher.core.data.RoomProfileRepository
 import no.kasseth.ttlauncher.core.data.SettingsRepository
+import no.kasseth.ttlauncher.core.data.RoomStationRepository
+import no.kasseth.ttlauncher.core.data.StationRepository
 import no.kasseth.ttlauncher.feature.apps.AndroidAppCatalog
 import no.kasseth.ttlauncher.feature.apps.AppCatalog
 import kotlinx.coroutines.MainScope
@@ -42,7 +44,11 @@ import no.kasseth.ttlauncher.feature.maps.GuidanceState
 import no.kasseth.ttlauncher.feature.maps.NavigationSettings
 import no.kasseth.ttlauncher.feature.profiles.BluetoothPhoneSource
 import no.kasseth.ttlauncher.feature.profiles.PhoneSource
+import no.kasseth.ttlauncher.feature.radio.RadioBrowser
 import no.kasseth.ttlauncher.feature.radio.RadioPlayer
+import no.kasseth.ttlauncher.feature.radio.StationCatalog
+import no.kasseth.ttlauncher.feature.radio.StationEditor
+import no.kasseth.ttlauncher.feature.radio.StreamResolver
 import no.kasseth.ttlauncher.feature.road.RoadTracker
 import no.kasseth.ttlauncher.feature.road.TripRecorder
 import no.kasseth.ttlauncher.feature.road.TripSettings
@@ -156,6 +162,22 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
 
     /** Lives as long as the app, so the radio keeps playing while screens come and go. */
     val radioPlayer: RadioPlayer by lazy { RadioPlayer(this) }
+
+    /** The app's own stations, those added from the directory, and which are hidden; the same for every profile. */
+    val stations: StationRepository by lazy { RoomStationRepository(database.stationDao(), StationCatalog.stations, scope) }
+
+    /** A generic client name for the station directory and stream addresses: nothing about Rune. */
+    val clientName: String by lazy {
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "0"
+        "TTLauncher/$version"
+    }
+
+    val radioBrowser: RadioBrowser by lazy { RadioBrowser(clientName) }
+
+    val streamResolver: StreamResolver by lazy { StreamResolver(clientName) }
+
+    /** Hides, puts back, adds and deletes stations; in the app's scope, so a change is saved even if the screen closes. */
+    val stationEditor: StationEditor by lazy { StationEditor(stations, radioBrowser, scope) }
 
     val podcastProgress: PodcastProgressRepository by lazy { RoomPodcastProgressRepository(database.podcastDao()) }
 

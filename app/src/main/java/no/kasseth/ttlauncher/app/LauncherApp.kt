@@ -66,7 +66,10 @@ import no.kasseth.ttlauncher.feature.podcast.PodcastHandle
 import no.kasseth.ttlauncher.feature.podcast.PodcastViewModel
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.radio.RadioHandle
+import no.kasseth.ttlauncher.feature.radio.ExoTrialPlayer
 import no.kasseth.ttlauncher.feature.radio.RadioScreen
+import no.kasseth.ttlauncher.feature.radio.StationEditing
+import no.kasseth.ttlauncher.feature.radio.StationTester
 import no.kasseth.ttlauncher.feature.speed.SpeedWarningScreen
 import no.kasseth.ttlauncher.feature.maps.GuidanceState
 import no.kasseth.ttlauncher.feature.maps.LocalMapControls
@@ -177,6 +180,18 @@ fun LauncherApp(
             val now = rememberCurrentTime()
             val editing = editor
             val radioState by radioViewModel.uiState.collectAsStateWithLifecycle()
+            // The Test play of a station found in the directory, apart from the radio's own player.
+            val stationEditing = remember(launcher) {
+                StationEditing(
+                    launcher.stationEditor,
+                    StationTester(
+                        launcher.radioPlayer,
+                        launcher.streamResolver::resolve,
+                        { ExoTrialPlayer(launcher, launcher.streamResolver) },
+                        scope,
+                    ),
+                )
+            }
             val radio = RadioHandle(
                 state = radioState,
                 onPlayOrStop = radioViewModel::playOrStop,
@@ -522,6 +537,7 @@ fun LauncherApp(
                     // The media screen has its own menu; Home (the corner and Back) leads out, and a running
                     // route is reached and ended from Home's dock.
                     onClose = goHome,
+                    stationEditing = stationEditing,
                 )
                 pages == null -> Unit
                 // Also for the profile page while no profile is loaded.

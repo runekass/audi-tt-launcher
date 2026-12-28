@@ -212,7 +212,22 @@ One pull request per step, each planned and approved on its own.
   - [x] A podcast sign on the theme's tile while no episode is loaded, in place of the grey square
     (Rune, 2026-12-22)
   - [ ] Later: reorder followed shows
-- [ ] Later: auto-resume after ignition on, editing the station list, a source for Radio Norge and Radio Rock
+- [x] Adding and removing stations (built 2026-12-28; seen on the emulator, not yet in the car). In the radio's
+  Settings: hide a built-in station and put it back; add one from Radio Browser's open directory while parked
+  (search Norway or every country, Test, edit the name, Save); delete an added one after one question. The
+  directory is asked only for HTTPS streams, and every redirect and playlist is checked again; http is refused.
+  An address with a token or session is not saved: the station's own is, resolved when played. A station
+  playing when hidden or deleted plays on until another is chosen; the last visible station cannot be
+  removed. Deleting also removes it from every profile's favourites and last station. Tests: the lists, the
+  wall's stations, saved addresses, playlists, the directory's answers and failover, Test's pausing and
+  resuming, 1, 2, 5 and 40 stations. Checked on the emulator: database 10 to 11 kept every row
+- [ ] Migration test for database version 11 written but not run (instrumented tests erase the emulator's data);
+  the upgrade was checked by hand on the emulator instead (every table's rows the same before and after)
+- [ ] With fewer stations than the wall's tiles, the ring repeats them (one station fills the wall with copies).
+  Rune to decide whether each should show once
+- [ ] "In the app" goes by stream address: the same station in another format (Radio Rock's MP3 stream,
+  NRK Jazz's MP3 stream) is not marked. Rune to decide whether names should count too
+- [ ] Later: auto-resume after ignition on, a source for Radio Norge and Radio Rock
 
 ## Proposed: speed limits and traffic (agreed with Rune 2026-12-22, not scheduled)
 Guidance only: the driver's own reading of the signs always comes first.

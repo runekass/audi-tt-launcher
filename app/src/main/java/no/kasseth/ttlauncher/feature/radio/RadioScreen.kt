@@ -19,9 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
@@ -54,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import no.kasseth.ttlauncher.R
@@ -114,8 +119,12 @@ fun RadioScreen(
     onSetFavorite: (RadioStation, Boolean) -> Unit,
     onMoveFavorite: (RadioStation, Int) -> Unit,
     onClose: () -> Unit,
+    /** Hides, adds and deletes stations in the radio's settings; null where that is not offered, as in previews. */
+    stationEditing: StationEditing? = null,
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var addingStation by rememberSaveable { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<RadioStation?>(null) }
     var showStations by rememberSaveable { mutableStateOf(false) }
     // Opens on what is loaded in the player.
     var source by rememberSaveable { mutableStateOf(if (radio.state.episode != null) Source.PODCASTS else Source.RADIO) }
@@ -134,6 +143,8 @@ fun RadioScreen(
     BackHandler {
         when {
             showStations -> showStations = false
+            addingStation -> addingStation = false
+            deleting != null -> deleting = null
             showSettings -> showSettings = false
             panel != PodcastPanel.EPISODES -> closePanel()
             else -> onClose()
@@ -168,6 +179,9 @@ fun RadioScreen(
     val flatDock = LocalSkin.current.dock.color != null
     val inPanel = source == Source.PODCASTS && panel != PodcastPanel.EPISODES
     val onStage = !showSettings && !inPanel && !showStations
+    // The keyboard takes the lower half of the screen: a panel with a text field then gets all that is left.
+    @OptIn(ExperimentalLayoutApi::class)
+    val keyboardOpen = WindowInsets.isImeVisible
     Box(Modifier.fillMaxSize()) {
         MediaBackground()
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = if (flatDock) 0.dp else 8.dp)) {
@@ -246,8 +260,33 @@ fun RadioScreen(
                             message?.let { Message(it, Modifier.align(Alignment.BottomCenter)) }
                         }
                         BackBar(stringResource(R.string.podcast_back)) { showSettings = false }
+                    } else if (showSettings && addingStation && stationEditing != null) {
+                        AddStation(stationEditing.editor, stationEditing.tester, onDone = { addingStation = false }, modifier = Modifier.weight(1f))
+                        BackBar(stringResource(R.string.radio_settings_back)) { addingStation = false }
+                    } else if (showSettings && deleting != null && stationEditing != null) {
+                        val station = deleting!!
+                        ConfirmDeleteStation(
+                            station,
+                            onDelete = {
+                                stationEditing.editor.delete(station)
+                                deleting = null
+                            },
+                            onCancel = { deleting = null },
+                            modifier = Modifier.weight(1f),
+                        )
                     } else if (showSettings) {
-                        FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f))
+                        val lists = stationEditing?.editor?.lists?.collectAsStateWithLifecycle()?.value
+                        FavouriteSettings(state, onRemove = ::toggleFavorite, onMove = onMoveFavorite, modifier = Modifier.weight(1f)) {
+                            if (stationEditing != null && lists != null) {
+                                stationItems(
+                                    lists,
+                                    onHide = stationEditing.editor::hide,
+                                    onRestore = stationEditing.editor::restore,
+                                    onAskDelete = { deleting = it },
+                                    onAdd = { addingStation = true },
+                                )
+                            }
+                        }
                         BackBar(stringResource(R.string.radio_back)) { showSettings = false }
                     } else {
                         if (panel == PodcastPanel.SEASONS) {
@@ -267,7 +306,7 @@ fun RadioScreen(
                     }
                 }
             }
-            MediaMenu(
+            if (onStage || !keyboardOpen) MediaMenu(
                 source = source,
                 radio = radio,
                 podcast = podcast,
@@ -438,9 +477,11 @@ private fun MediaTab(title: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The bar under a settings panel that goes back. */
+/** The bar under a settings panel that goes back; left out while the keyboard is open, to give the list room. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BackBar(label: String, onBack: () -> Unit) {
+    if (WindowInsets.isImeVisible) return
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         Bar(height = PagedBarHeight) {
             BarSegment(onClick = onBack, modifier = Modifier.width(ToolWidth * 2)) {
@@ -527,6 +568,8 @@ private fun FavouriteSettings(
     onRemove: (RadioStation) -> Unit,
     onMove: (RadioStation, Int) -> Unit,
     modifier: Modifier,
+    /** More settings under the favourites: the stations. */
+    more: LazyListScope.() -> Unit = {},
 ) {
     val favorites = state.favorites.mapNotNull { id -> state.stations.find { it.id == id } }
     LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Gap)) {
@@ -575,5 +618,9 @@ private fun FavouriteSettings(
                 )
             }
         }
+        more()
     }
 }
+
+/** What the radio's settings need to hide, add and delete stations, and to test one before it is saved. */
+class StationEditing(val editor: StationEditor, val tester: StationTester)

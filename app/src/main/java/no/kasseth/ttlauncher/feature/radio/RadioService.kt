@@ -3,6 +3,7 @@
 package no.kasseth.ttlauncher.feature.radio
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -17,12 +18,19 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.IOException
+import no.kasseth.ttlauncher.app.LauncherApplication
 import no.kasseth.ttlauncher.app.MainActivity
+import no.kasseth.ttlauncher.core.model.isHttps
 import no.kasseth.ttlauncher.core.model.PodcastEpisode
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.episodeMediaId
@@ -49,6 +57,7 @@ class RadioService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekBackIncrementMs(SkipBackMs)
             .setSeekForwardIncrementMs(SkipForwardMs)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(stationDataSource(this, launcher.streamResolver)))
             .build()
         exoPlayer.addListener(RepeatStationsOnly(exoPlayer))
         exoPlayer.addListener(SpeechForEpisodes(exoPlayer))
@@ -61,10 +70,12 @@ class RadioService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         session = MediaSession.Builder(this, LiveRadioPlayer(exoPlayer))
-            .setCallback(CatalogOnly)
+            .setCallback(CatalogOnly { launcher.stations.lists.value.all })
             .setSessionActivity(openLauncher)
             .build()
     }
+
+    private val launcher: LauncherApplication get() = application as LauncherApplication
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
@@ -85,7 +96,8 @@ class RadioService : MediaSessionService() {
  */
 fun RadioStation.toMediaItem(): MediaItem = MediaItem.Builder()
     .setMediaId(id)
-    .setUri(streamUrl)
+    // Read again when played, so an address that expires is fresh each time; see [stationDataSource].
+    .setUri(if (resolveOnPlay) "$streamUrl#$ResolveOnPlay" else streamUrl)
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setStation(name)
@@ -96,6 +108,24 @@ fun RadioStation.toMediaItem(): MediaItem = MediaItem.Builder()
             .build(),
     )
     .build()
+
+/** Marks a station address that is read again, with [StreamResolver], each time it is played. */
+private const val ResolveOnPlay = "ttl-resolve"
+
+/**
+ * Where the player reads streams: as usual, except addresses marked [ResolveOnPlay], which are first followed
+ * to the stream itself, HTTPS only, when the player opens them, also when it connects again after a drop.
+ */
+fun stationDataSource(context: Context, resolver: StreamResolver): DataSource.Factory =
+    ResolvingDataSource.Factory(DefaultDataSource.Factory(context)) { spec ->
+        val uri = spec.uri
+        if (uri.fragment != ResolveOnPlay) return@Factory spec
+        when (val resolved = resolver.resolve(uri.buildUpon().fragment(null).build().toString())) {
+            is Resolved.Stream -> spec.withUri(resolved.url.toUri())
+            // The player shows a connection error and tries again, as for any stream that does not answer.
+            is Resolved.Refused -> throw IOException("Stream not reached: ${resolved.problem}")
+        }
+    }
 
 /** How far the steering wheel's and the screen's skip buttons move in an episode. */
 const val SkipBackMs = 15_000L
@@ -126,10 +156,10 @@ private val MediaItem?.isEpisode: Boolean
     get() = this?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE
 
 /**
- * Other apps can only start the built-in stations, chosen by id, and NRK podcast episodes from NRK's own
- * file server. Any other address is ignored.
+ * Other apps can only start the car's stations ([stations]: the built-in ones and those Rune added), chosen
+ * by id, and only over HTTPS, and NRK podcast episodes from NRK's own file server. Any other address is ignored.
  */
-private object CatalogOnly : MediaSession.Callback {
+private class CatalogOnly(private val stations: () -> List<RadioStation>) : MediaSession.Callback {
     override fun onAddMediaItems(
         mediaSession: MediaSession,
         controller: MediaSession.ControllerInfo,
@@ -138,7 +168,7 @@ private object CatalogOnly : MediaSession.Callback {
         Futures.immediateFuture(mediaItems.mapNotNull(::allowed).toMutableList())
 
     private fun allowed(item: MediaItem): MediaItem? {
-        StationCatalog.find(item.mediaId)?.let { return it.toMediaItem() }
+        stations().find { it.id == item.mediaId }?.let { return if (isHttps(it.streamUrl)) it.toMediaItem() else null }
         if (parseEpisodeMediaId(item.mediaId) == null || !item.isEpisode) return null
         val url = (item.requestMetadata.mediaUri ?: item.localConfiguration?.uri)?.toString() ?: return null
         return if (isNrkAudio(url)) item.buildUpon().setUri(url).build() else null

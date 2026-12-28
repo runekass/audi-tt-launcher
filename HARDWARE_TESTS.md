@@ -425,3 +425,17 @@ road (diamond) for these checks.
 | Without coverage the internet sign is crossed out, and comes back by itself | |
 | With a route running, the arrival time and distance match Google's own | |
 | Nothing in the row touches the tabs, also with "12:45 PM" and "1,234 km" | |
+
+## 21. Adding and removing stations
+
+| Check | Result |
+|---|---|
+| Settings → Hide a station: it leaves the wall, the search and the favourites bar; Put back brings it back | |
+| Hiding the station playing: it plays on until another is chosen | |
+| Add a station asks "I am parked" first; the search finds Norwegian stations over the car's data SIM | |
+| Test stops the radio and plays the station; Save, Back and Home all start the radio again | |
+| A saved station plays from the wall, the search and the steering wheel, also after ignition off and on | |
+| An added station's logo shows, or its name when it has none | |
+| Delete asks once; the station leaves every profile's favourites | |
+| Without coverage, the search says the directory could not be reached; the radio's stations still show | |
+| The keyboard leaves room for the search field and at least one result | |

@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
                     profileViewModel.profiles,
                     profileViewModel.activeId,
                     NrkProgrammeGuide(),
+                    launcher.stations.lists,
                 )
             }
         }

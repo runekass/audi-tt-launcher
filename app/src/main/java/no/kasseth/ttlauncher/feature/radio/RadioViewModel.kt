@@ -27,6 +27,8 @@ import no.kasseth.ttlauncher.core.model.NowPlaying
 import no.kasseth.ttlauncher.core.model.PlayingEpisode
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
+import no.kasseth.ttlauncher.core.model.StationLists
+import no.kasseth.ttlauncher.core.model.wallStations
 import no.kasseth.ttlauncher.core.model.moved
 import no.kasseth.ttlauncher.core.model.parseStreamTitle
 import no.kasseth.ttlauncher.core.model.playerQueue
@@ -68,15 +70,27 @@ class RadioViewModel(
     profiles: StateFlow<List<Profile>?>,
     private val activeId: StateFlow<String?>,
     private val guide: ProgrammeGuide,
-    private val stations: List<RadioStation> = StationCatalog.stations,
+    /** The car's stations; the app's own until the saved ones are read. */
+    stationLists: Flow<StationLists> = flowOf(StationLists(StationCatalog.stations, StationCatalog.stations)),
 ) : ViewModel() {
+
+    private val lists: StateFlow<StationLists> = stationLists
+        .stateIn(viewModelScope, SharingStarted.Eagerly, StationLists(StationCatalog.stations, StationCatalog.stations))
+
+    /** The visible stations: on the wall, in the favourites and in Next and Previous. */
+    private val stations: List<RadioStation> get() = lists.value.visible
+
+    /**
+     * The station last shown as playing, so one that is hidden or deleted while it plays goes on showing
+     * until another is chosen.
+     */
+    private var lastShown: RadioStation? = null
 
     private val activeProfile = combine(profiles, activeId) { all, id -> all?.find { it.id == id } }
 
-    private val guideNow: Flow<NowPlaying?> = controls.state
-        .map { radio ->
-            stations.find { it.id == radio.stationId }?.nrkChannel?.takeIf { radio.status == RadioStatus.PLAYING }
-        }
+    private val guideNow: Flow<NowPlaying?> = combine(controls.state, lists) { radio, all ->
+        all.all.find { it.id == radio.stationId }?.nrkChannel?.takeIf { radio.status == RadioStatus.PLAYING }
+    }
         .distinctUntilChanged()
         .flatMapLatest { channel ->
             if (channel == null) {
@@ -92,12 +106,17 @@ class RadioViewModel(
             }
         }
 
-    val uiState: StateFlow<RadioUiState> = combine(controls.state, activeProfile, guideNow) { radio, profile, fromGuide ->
-        val station = stations.find { it.id == radio.stationId } ?: stations.find { it.id == profile?.lastStationId }
+    val uiState: StateFlow<RadioUiState> = combine(controls.state, activeProfile, guideNow, lists) { radio, profile, fromGuide, all ->
+        val inPlayer = radio.stationId?.let { id -> all.all.find { it.id == id } ?: lastShown?.takeIf { it.id == id } }
+        // A hidden last station is not started again: the first favourite or station is, as for none.
+        val station = inPlayer ?: all.visible.find { it.id == profile?.lastStationId }
+        lastShown = station
         val playing = radio.status == RadioStatus.PLAYING && radio.episode == null
+        val visibleIds = all.visible.map { it.id }.toSet()
         RadioUiState(
-            stations = stations,
-            favorites = profile?.radioFavorites.orEmpty(),
+            stations = wallStations(all, inPlayer.takeIf { radio.episode == null }),
+            // A hidden or deleted station's favourite is kept, but not shown.
+            favorites = profile?.radioFavorites.orEmpty().filter { it in visibleIds },
             favoritesOnly = profile?.radioFavoritesOnly ?: false,
             station = station,
             status = radio.status,
@@ -106,7 +125,7 @@ class RadioViewModel(
             positionMs = radio.positionMs,
             durationMs = radio.durationMs,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, RadioUiState(stations = stations))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, RadioUiState(stations = StationCatalog.stations))
 
     private val _saveFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val saveFailures: SharedFlow<Unit> = _saveFailures.asSharedFlow()
@@ -130,8 +149,9 @@ class RadioViewModel(
         }
     }
 
+    // The wall's stations: a hidden one still playing keeps its place in them, so Next goes to its neighbour.
     private fun queueFor(station: RadioStation, state: RadioUiState) =
-        playerQueue(radioQueue(stations, state.favorites, state.favoritesOnly), station)
+        playerQueue(radioQueue(state.stations, state.favorites, state.favoritesOnly), station)
 
     fun play(station: RadioStation) {
         controls.play(station, queueFor(station, uiState.value))
@@ -180,7 +200,7 @@ class RadioViewModel(
             firstChoice(state)?.let(::play)
             return
         }
-        stepIn(radioQueue(stations, state.favorites, state.favoritesOnly), current.id, offset)?.let(::play)
+        stepIn(radioQueue(state.stations, state.favorites, state.favoritesOnly), current.id, offset)?.let(::play)
     }
 
     private fun firstChoice(state: RadioUiState): RadioStation? =
