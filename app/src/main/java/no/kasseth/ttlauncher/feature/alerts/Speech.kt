@@ -67,6 +67,10 @@ private fun spokenName(type: AlertType, language: SpeechLanguage): String = when
         AlertType.PEDESTRIAN_CROSSING -> "Gangfelt"
         AlertType.SERVICE -> "Service"
         AlertType.TOLL -> "Bomstasjon"
+        AlertType.STOP -> "Stopp"
+        AlertType.GIVE_WAY -> "Vikeplikt"
+        AlertType.PRIORITY_END -> "Forkjørsveg slutter"
+        AlertType.PRIORITY_ROAD -> "Forkjørsveg"
         AlertType.OVER_LIMIT -> "Over fartsgrensen"
     }
     SpeechLanguage.ENGLISH -> when (type) {
@@ -87,6 +91,10 @@ private fun spokenName(type: AlertType, language: SpeechLanguage): String = when
         AlertType.PEDESTRIAN_CROSSING -> "Pedestrian crossing"
         AlertType.SERVICE -> "Service due"
         AlertType.TOLL -> "Toll station"
+        AlertType.STOP -> "Stop"
+        AlertType.GIVE_WAY -> "Give way"
+        AlertType.PRIORITY_END -> "End of priority road"
+        AlertType.PRIORITY_ROAD -> "Priority road"
         AlertType.OVER_LIMIT -> "Over the speed limit"
     }
 }

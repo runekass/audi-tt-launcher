@@ -1123,3 +1123,35 @@ Road messages on the route:
   station without one (`tileLogoSources`, tested). They are made one after another, so on a poor signal each
   wait for the site would have left the wall blank. The home widget still tries the site first. And the
   station nearest the large tile is read once a step, not every frame, so a slide only draws.
+
+## 2026-12-27: priority road and the duty to give way
+
+- **Why:** Rune's plan (TASKS, approved 2026-12-27 with four additions). From NVDB only: type 596
+  Forkjørsveg, and type 96 sign plates 202 give way, 204 stop and 208 end of priority road.
+- **Fetching:** same tiles, cache and matching as the other road objects; one request per kind, as NVDB's
+  firewall rejects "OR" (`egenskap=5530=<sign>`). 596 and the plates come with `inkludergeometri=ingen`:
+  where they lie on the link sequences is enough, and a 596 stretch cannot be cut to a tile (2 KB a tile
+  instead of 130). The tile file format is now O4 (a plate's side), so old tiles are fetched again.
+- **Plates facing along the road** hold for that way only, and only with a junction of at least three
+  car-road arms within 60 m past them, going on over nodes where the road only goes on. Arms are the links
+  leaving the node; the two carriageways of a divided road leaving it the same way are one. A plate with
+  no known way holds for nobody, not both ways.
+- **Plates facing out (rule 3):** sideposisjon H/V is taken against the link sequence's own direction
+  (2,033 of 2,035 checked). The plate goes to the side road only when exactly one car road comes within
+  20 m on its side, private and forest roads too, not counting the plate's own road going on; it must
+  meet the plate's road within 30 m. It then holds only for a car driving towards that junction on it.
+  If that road is itself a 596 stretch there, the data disagree and nothing is shown. One candidate is not
+  proof: Rune checks three places (HARDWARE_TESTS 19). An end plate facing out is left out.
+- **Shown** through the alert centre, never spoken: give way an icon from 150 m (or 6 s), stop with a
+  chime, end of priority road from 50 m until passed. Each has its setting in Settings > Alerts.
+- **The diamond** sits on the line under the speed sign, before the car's speed (32 dp), while the car is surely on a 596 stretch, not in a
+  roundabout, and no give way or stop is shown on its road. A diamond already shown stays through an
+  unsure match on a priority road for up to 5 s: without that it went off and on 32 times in Rune's two
+  trips, each from a second or two of an unsure match at a junction. It never comes on while unsure.
+- **The diamond is off by default.** 29 of Indre Fosen's 173 sign 206 plates do not stand on a 596
+  stretch, so the data miss some priority roads; Rune decides whether to turn it on after seeing it.
+- **Review of #21 (2026-12-27):** Rune approved the 5 s hold and counting the roads that leave a node. The
+  diamond moved from the sign's lower left corner into the column under the sign: in the corner it covered
+  the start of a note such as "School zone may apply". There it takes its room from the sign, which
+  shrinks a little, and no note, speed or limit can lie under it (checked at 1024x600 with 110, a note and
+  over the limit).

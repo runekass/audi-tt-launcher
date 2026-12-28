@@ -42,10 +42,13 @@ class SpeechTest {
             assert(it.defaultLevel < AlertLevel.SPEECH) { "${it.name} speaks by default" }
         }
         // A pedestrian crossing may chime, but only where the road alerts ask for it (fast roads or too fast).
-        AlertType.entries.filter { it.priority == AlertPriority.LOW && it != AlertType.PEDESTRIAN_CROSSING }.forEach {
+        val special = setOf(AlertType.PEDESTRIAN_CROSSING, AlertType.PRIORITY_ROAD)
+        AlertType.entries.filter { it.priority == AlertPriority.LOW && it !in special }.forEach {
             assertEquals(AlertLevel.ICON, it.defaultLevel)
         }
         assertEquals(AlertLevel.CHIME, AlertType.PEDESTRIAN_CROSSING.defaultLevel)
+        // The priority road diamond stays off until Rune has seen it in the car.
+        assertEquals(AlertLevel.OFF, AlertType.PRIORITY_ROAD.defaultLevel)
     }
 
     @Test
