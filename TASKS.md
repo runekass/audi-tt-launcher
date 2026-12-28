@@ -223,10 +223,10 @@ One pull request per step, each planned and approved on its own.
   resuming, 1, 2, 5 and 40 stations. Checked on the emulator: database 10 to 11 kept every row
 - [ ] Migration test for database version 11 written but not run (instrumented tests erase the emulator's data);
   the upgrade was checked by hand on the emulator instead (every table's rows the same before and after)
-- [ ] With fewer stations than the wall's tiles, the ring repeats them (one station fills the wall with copies).
-  Rune to decide whether each should show once
-- [ ] "In the app" goes by stream address: the same station in another format (Radio Rock's MP3 stream,
-  NRK Jazz's MP3 stream) is not marked. Rune to decide whether names should count too
+- [x] With fewer stations than the wall's tiles, the ring repeats them: kept so (Rune, 2026-12-28)
+- [x] The same name in another format is marked "Similar: <name>" and can still be chosen; "In the app" stays
+  by stream (Rune, 2026-12-28). Choosing Norway or All countries after a search searches again, and a new
+  search cancels the one before it. Seen on the emulator (2026-12-28)
 - [ ] Later: auto-resume after ignition on, a source for Radio Norge and Radio Rock
 
 ## Proposed: speed limits and traffic (agreed with Rune 2026-12-22, not scheduled)
