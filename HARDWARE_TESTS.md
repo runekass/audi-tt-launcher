@@ -452,3 +452,13 @@ road (diamond) for these checks.
 | Rename (asks "I am parked" first) changes the label; a second place typed the same gets a number | |
 | Without coverage: the search says it could not be reached; Go on a recent Google place says it cannot be found right now, or that no route was found, and guesses nothing | |
 | After the free calls are used up, or if Google refuses, the note shows and the address lookup answers, without the logo | |
+
+## 23. The place search's look
+
+| Check | Result |
+|---|---|
+| The field, the list and the logo strip look like the picture, readable in daylight and at night | |
+| A tap anywhere on a row starts the route; the clear button empties the field at the first tap | |
+| With the keyboard open, at least one row and the logo strip show above it | |
+| Without coverage, the address lookup's answer or "could not be reached" shows without the Google Maps logo | |
+| The Navigation screen's rows and Rename have the same look; Rename's Save, Cancel and Done work | |

@@ -110,6 +110,24 @@ class PlaceSearchTest {
     }
 
     @Test
+    fun `the logo shows only with Google's answers or before the first search`() = runBlocking {
+        val google = FakeGoogle(null, null)
+        val search = search(google)
+        assertTrue("before the first search", showsGoogleLogo(search.usesGoogle, null))
+        // Google could not be reached: that search's answers are the address lookup's, without the logo.
+        val offline = search.find("moa")
+        assertTrue(search.usesGoogle)
+        assertFalse(showsGoogleLogo(search.usesGoogle, offline))
+        google.suggest = HttpAnswer(200, suggestions)
+        assertTrue(showsGoogleLogo(search.usesGoogle, search.find("moa")))
+        // Refused: the lookup for the rest of the screen, and no logo even before a new search.
+        google.suggest = HttpAnswer(403, "{}")
+        val refused = search.find("moa s")
+        assertFalse(showsGoogleLogo(search.usesGoogle, refused))
+        assertFalse(showsGoogleLogo(search.usesGoogle, null))
+    }
+
+    @Test
     fun `when this month's calls are used up, the address lookup is used and nothing is sent`() = runBlocking {
         callsAllowed = false
         val google = FakeGoogle(HttpAnswer(200, suggestions), null)

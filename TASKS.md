@@ -568,7 +568,10 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   Google places are kept by label, place ID and a position for at most 30 days (EEA terms); Google's text
   only in the suggestion list. Routes start by place ID (works with SDK 8.2.0 on the emulator), else by the
   position. Recent places can be renamed while parked. See DECISIONS 2026-12-28
-- [ ] A setting to turn Google's place search off (in the first list, not in the approved plan; ask Rune)
+- [x] The place search's look after Rune's keyboard-target picture (built 2026-12-28 on
+  `feature/place-search-look`, not yet in the car): glass field and list, 73 dp rows that start the route
+  on a tap, the Google Maps logo in a strip at the bottom of the list only with Google's answers, HomeCorner
+  and StatusRow on top; the same look on the Navigation screen and for Rename. See DECISIONS 2026-12-28
 - [ ] Our own on-screen keyboard, inside the launcher only (Rune, 2026-12-28), after the Google place search;
   its own step and pull request, plan to be proposed. For the launcher's own text fields (places, stations,
   podcasts, names), drawn in the theme's look and colours, with a design picture from Rune first. Not an

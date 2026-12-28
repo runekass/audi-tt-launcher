@@ -76,9 +76,8 @@ import no.kasseth.ttlauncher.feature.maps.LocalMapControls
 import no.kasseth.ttlauncher.feature.maps.MapButtonsState
 import no.kasseth.ttlauncher.feature.maps.MapControls
 import no.kasseth.ttlauncher.feature.maps.NavigationScreen
-import no.kasseth.ttlauncher.feature.home.NameEditor
-import no.kasseth.ttlauncher.feature.maps.MaxPlaceLabelLength
 import no.kasseth.ttlauncher.feature.maps.Place
+import no.kasseth.ttlauncher.feature.maps.PlaceNameScreen
 import no.kasseth.ttlauncher.feature.maps.PlaceSearchScreen
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
@@ -405,15 +404,13 @@ fun LauncherApp(
                         renamingPlace = null
                         destination = Destination.NAVIGATION
                     }
-                    BackHandler(onBack = done)
                     if (place == null) {
                         LaunchedEffect(Unit) { done() }
                     } else {
-                        Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-                            NameEditor(
+                        Column {
+                            PlaceNameScreen(
                                 name = place.name,
-                                label = stringResource(R.string.navigation_rename_label),
-                                maxLength = MaxPlaceLabelLength,
+                                onHome = goHome,
                                 onSave = { name ->
                                     scope.launch {
                                         try {
