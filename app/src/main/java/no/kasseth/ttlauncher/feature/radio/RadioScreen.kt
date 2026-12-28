@@ -379,7 +379,7 @@ private fun StepButton(@DrawableRes icon: Int, description: String, onClick: () 
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = description, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(painterResource(icon), contentDescription = description, Modifier.size(28.dp), tint = colors.stepIcon)
     }
 }
 

@@ -108,6 +108,8 @@ class MediaColors(
     val barEnd: Color,
     val barMiddle: Color,
     val barArrow: Color,
+    /** The icons on the round previous and next station buttons. */
+    val stepIcon: Color,
 )
 
 @Composable
@@ -126,9 +128,10 @@ fun mediaColors(): MediaColors {
             tileTop = tintOf(Color(0xFF1B3040), accent, base),
             tileBottom = tintOf(Color(0xFF203849), accent, base),
             tileGlow = tintOf(Color(0xFF54CDEE), accent, base),
-            barEnd = tintOf(Color(0xFF161E49), accent, base),
-            barMiddle = tintOf(Color(0xFF183249), accent, base),
-            barArrow = tintOf(Color(0xFF161E49), accent, base),
+            barEnd = tintOf(Color(0xFF161E2B), accent, base),
+            barMiddle = tintOf(Color(0xFF46515D), accent, base),
+            barArrow = tintOf(Color(0xFF161E2B), accent, base),
+            stepIcon = tintOf(Color(0xFF81919F), accent, base),
         )
     }
 }

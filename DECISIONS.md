@@ -1145,12 +1145,12 @@ Road messages on the route:
 - **No sign on the large tile:** the menu's middle button shows play or stop; a tap on the tile still starts
   and stops.
 - **Previous and next station:** round 64 dp buttons over the wall's ends (x 48 and 976, y 269), dark glass
-  with a thin edge and Lucide's filled skip icons. They step through every station on the wall, wrapping,
+  with a thin edge and Lucide's filled skip icons in #81919F. They step through every station on the wall, wrapping,
   with the same `stepIn` as the steering wheel, and the wall slides along. Podcasts has no wall to step
   through and the right one would lie on the episode list, so they are left out there; the card keeps
   ⏪15 and 30⏩.
 - **Favourites bar:** 48 dp drawn (y 437-485) inside a 64 dp touch area, the ‹ › buttons likewise. Bar
-  #161E49 at both ends and #183249 in the middle, an even gradient; ‹ › #161E49. The favourite playing (and
+  #161E2B at both ends and #46515D in the middle, an even gradient; ‹ › #161E2B (Rune's correction, 2026-12-28, from #161E49 and #183249). The favourite playing (and
   the show chosen on Podcasts) gets the chosen dock button's light from the same code (`DockLight`,
   `chosenGlass`, `chosenGlow`), the name white and semibold; its glow follows the bar's round corners at the
   ends. When nothing in the dock is chosen, no divider is lit any more (before, the first one was).
