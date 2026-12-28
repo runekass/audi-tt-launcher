@@ -55,19 +55,34 @@ class RoadObjectRepository(
     }
 
     private suspend fun download(tile: Tile): List<RoadObject>? {
+        val distancePosts = downloadDistancePosts(tile) ?: return null
         val all = mutableListOf<RoadObject>()
         for (kind in RoadObjectKind.entries) {
-            all += downloadKind(kind, tile) ?: return null
+            all += downloadKind(kind, tile, distancePosts) ?: return null
         }
         return all
     }
 
-    private suspend fun downloadKind(kind: RoadObjectKind, tile: Tile): List<RoadObject>? {
+    /** The sign posts in [tile] with a distance plate (802). A plate and its post's other plates share a point. */
+    private suspend fun downloadDistancePosts(tile: Tile): Set<Long>? {
+        val found = mutableSetOf<Long>()
+        var start: String? = null
+        repeat(MaxObjectPages) {
+            val page = fetch(distancePlatesUrl(tile, start))?.let(::parseDistancePlatePage) ?: return null
+            found += page.posts
+            start = page.next ?: return found
+        }
+        return null
+    }
+
+    private suspend fun downloadKind(kind: RoadObjectKind, tile: Tile, distancePosts: Set<Long>): List<RoadObject>? {
         val found = mutableListOf<RoadObject>()
         var start: String? = null
         repeat(MaxObjectPages) {
             val page = fetch(roadObjectsUrl(kind, tile, start))?.let { parseRoadObjectPage(kind, it) } ?: return null
-            found += page.objects
+            found += page.objects.map { obj ->
+                if (page.posts[obj.id].orEmpty().any { it in distancePosts }) obj.copy(advance = true) else obj
+            }
             start = page.next ?: return found.distinct()
         }
         return null

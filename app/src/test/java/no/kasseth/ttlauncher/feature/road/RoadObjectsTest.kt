@@ -222,7 +222,8 @@ class RoadObjectsTest {
     fun platesAreAskedForByTheirSignNumberAndPriorityRoadsWithoutGeometry() {
         val giveWay = roadObjectsUrl(RoadObjectKind.GIVE_WAY, Tile(2991, 271))
         assertTrue(giveWay, giveWay.contains("/vegobjekter/96?") && giveWay.contains("&egenskap=5530%3D7642&"))
-        assertTrue(giveWay, giveWay.contains("&inkludergeometri=ingen"))
+        assertTrue(giveWay, giveWay.contains("&inkludergeometri=ingen") && giveWay.contains("inkluder=egenskaper,lokasjon,relasjoner&"))
+        assertTrue(!roadObjectsUrl(RoadObjectKind.STOP, Tile(2991, 271)).contains("relasjoner"))
         assertTrue(roadObjectsUrl(RoadObjectKind.STOP, Tile(2991, 271)).contains("egenskap=5530%3D7643"))
         assertTrue(roadObjectsUrl(RoadObjectKind.PRIORITY_END, Tile(2991, 271)).contains("egenskap=5530%3D7645"))
         val priority = roadObjectsUrl(RoadObjectKind.PRIORITY_ROAD, Tile(2991, 271))
@@ -235,6 +236,7 @@ class RoadObjectsTest {
         val objects = listOf(
             RoadObject(5, RoadObjectKind.GIVE_WAY, 10, 0.3, 0.3, Travel.BOTH, side = PlateSide.RIGHT),
             RoadObject(6, RoadObjectKind.STOP, 10, 0.4, 0.4, Travel.AGAINST),
+            RoadObject(8, RoadObjectKind.GIVE_WAY, 10, 0.6, 0.6, Travel.WITH, advance = true),
             RoadObject(7, RoadObjectKind.PRIORITY_ROAD, 10, 0.0, 1.0),
             RoadObject(1, RoadObjectKind.SPEED_CAMERA, 625292, 0.24, 0.24, Travel.WITH),
             RoadObject(2, RoadObjectKind.WILDLIFE, 443558, 0.08, 0.73),
@@ -250,5 +252,33 @@ class RoadObjectsTest {
         assertNull(decodeObjectTile(listOf("R1;123")))
         // A tile in the format before the plates' side is fetched again.
         assertNull(decodeObjectTile(listOf("O3;123", "1\tSPEED_CAMERA\t625292\t0.24\t0.24\tW\t-\t-\t-\t-")))
+        // And one from before the advance signs, so its give-way plates are fetched with their posts.
+        assertNull(decodeObjectTile(listOf("O4;123", "1\tSPEED_CAMERA\t625292\t0.24\t0.24\tW\t-\t-\t-\t-\t-")))
+    }
+
+    private fun withPost(obj: String, vararg posts: Long) =
+        obj.dropLast(1) + ""","relasjoner":{"foreldre":[{"listeid":220004,"id":200004,"type":{"id":95,"navn":"Skiltpunkt"},"vegobjekter":[${posts.joinToString(",")}]}]}}"""
+
+    @Test
+    fun aGiveWayPageTellsEachPlatesSignPost() {
+        val one = withPost(obj(1, prop(1894, "Trafikk i metreringsretning"), plateAt(10, 0.3, "H"), "MOT"), 85699277)
+        val none = obj(2, prop(1894, "Trafikk mot metreringsretning"), plateAt(10, 0.4, "V"), "MOT")
+        val parsed = parseRoadObjectPage(RoadObjectKind.GIVE_WAY, page("$one,$none", 2))!!
+        assertEquals(mapOf(1L to setOf(85699277L)), parsed.posts)
+        assertTrue(parsed.objects.none { it.advance })
+    }
+
+    @Test
+    fun distancePlatesGiveTheirSignPostsOnly() {
+        // As NVDB sends an 802 asked for with inkluder=relasjoner only (Indre Fosen, 2026-12-28).
+        val plate = """{"id":85699278,"relasjoner":{"foreldre":[{"listeid":220004,"id":200004,"type":{"id":95,"navn":"Skiltpunkt"},"vegobjekter":[85699277]}]}}"""
+        val bare = """{"id":85699279}"""
+        val parsed = parseDistancePlatePage(page("$plate,$bare", 2, pageSize = 2))!!
+        assertEquals(setOf(85699277L), parsed.posts)
+        assertEquals("abc", parsed.next)
+        assertNull(parseDistancePlatePage("not json"))
+        val url = distancePlatesUrl(Tile(2991, 271))
+        assertTrue(url, url.contains("/vegobjekter/96?") && url.contains("inkluder=relasjoner&inkludergeometri=ingen"))
+        assertTrue(url, url.contains("&egenskap=5530%3D7781&"))
     }
 }

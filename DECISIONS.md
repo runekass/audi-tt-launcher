@@ -1131,7 +1131,8 @@ Road messages on the route:
 - **Fetching:** same tiles, cache and matching as the other road objects; one request per kind, as NVDB's
   firewall rejects "OR" (`egenskap=5530=<sign>`). 596 and the plates come with `inkludergeometri=ingen`:
   where they lie on the link sequences is enough, and a 596 stretch cannot be cut to a tile (2 KB a tile
-  instead of 130). The tile file format is now O4 (a plate's side), so old tiles are fetched again.
+  instead of 130). The tile file format is now O4 (a plate's side), so old tiles are fetched again (O5 since
+  the advance signs, 2026-12-28).
 - **Plates facing along the road** hold for that way only, and only with a junction of at least three
   car-road arms within 60 m past them, going on over nodes where the road only goes on. Arms are the links
   leaving the node; the two carriageways of a divided road leaving it the same way are one. A plate with
@@ -1155,3 +1156,20 @@ Road messages on the route:
   the start of a note such as "School zone may apply". There it takes its room from the sign, which
   shrinks a little, and no note, speed or limit can lie under it (checked at 1024x600 with 110, a note and
   over the limit).
+
+## 2026-12-28: advance give-way signs
+
+- **Why:** Rune (2026-12-28). In Indre Fosen 13 give-way plates facing along have a distance plate (802)
+  on their sign post; they stand 100-250 m before their road's end and are advance signs. Shown at their
+  own place, 3 gave an early second alert at a minor junction just past them.
+- **Fetching:** the give-way plates come with their relations (`inkluder=...,relasjoner`), which name their
+  sign post (type 95), and each tile has one more request: its 802 plates with only their relations, 0.3 KB
+  compressed (measured on 20 tiles, 2026-12-28). A give-way plate on a post with an 802 is marked an
+  advance sign when the tile is fetched; the tile file is O5. The 802's text is not used: it varies ("105",
+  "150 m", "200m"). Only give way: Indre Fosen has no stop plate, and no plate facing out has an 802.
+- **The rule:** an advance plate is never shown where it stands. Its road is followed the way the plate
+  holds, by its road number or a sequence already walked, to the first junction of at least three arms
+  where it does not go on, within 300 m. If a give-way or stop plate is already placed on the way there for
+  the same way, the advance one is left out; if none is, it is shown at that junction like any give way.
+  Nothing when the end is not clear: the road splits, stops, goes on past 300 m, has no road number, or
+  meets only roads without one there. Two advance plates for the same end show it once.

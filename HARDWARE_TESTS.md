@@ -401,9 +401,10 @@ road (diamond) for these checks.
 
 | Check | Result |
 |---|---|
-| Fv 720, S4D1 m 4408: the plate facing out (side V, one municipal road within 20 m) shows give way on that side road, driving towards Fv 720 only | |
-| Fv 720, S2D1 m 8481: the plate facing out (side V, no car road within 20 m in NVDB) shows nothing; is there a road there? | |
-| Fv 715, S9D1 m 2798: the plate facing out (side H, two private roads within 20 m) shows nothing; which road is the sign for? | |
+| Fv 720, S4D1 m 4408: the plate facing out (side V, one municipal road within 20 m) shows give way on that side road, driving towards Fv 720 only | Not confirmed. Street View (Rune, 2026-12-28): from Fv 720 he saw no give-way sign for the side road, only a sign about who goes first on the bridge (Hjørundkølen bru, KV1516 m 24-55). NVDB has plate 85712704 (202, facing out) there. He will look from the side road. |
+| Fv 720, S2D1 m 8481: the plate facing out (side V, no car road within 20 m in NVDB) shows nothing; is there a road there? | Street View (Rune, 2026-12-28): there are signs, but the app shows nothing. Which road they are for is not known yet. |
+| Fv 715, S9D1 m 2798: the plate facing out (side H, two private roads within 20 m) shows nothing; which road is the sign for? | Street View (Rune, 2026-12-28): there are signs, but the app shows nothing. Which road they are for is not known yet. |
+| Advance give way (202 with a distance plate, 802): nothing shows where it stands; give way shows at its road's end, once, about 150 m before | |
 | Give way appears about 150 m before, with its distance, never spoken, and goes when passed | |
 | Nothing shows on the priority road itself, or driving out of the side road away from the junction | |
 | The diamond shows on a priority road with a 206 sign, and is gone in roundabouts and when give way shows | |
