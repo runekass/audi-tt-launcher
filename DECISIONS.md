@@ -1268,6 +1268,17 @@ Road messages on the route:
   the field and the list have room (the keyboard's back closes it). This also helps the station and podcast
   searches.
 
+## 2026-12-28: similar stations and the directory search
+
+- **The wall with few stations:** the ring keeps repeating them, also with one station (Rune).
+- **Similar:** a station found whose name matches one in the app (built-in, hidden or added), but whose stream
+  does not, is marked "Similar: <name>" and can still be chosen; "In the app" still goes by stream and
+  cannot be chosen (Rune). Names are compared without letter case, spaces and dashes, and without endings in
+  brackets such as "(NO)" or "(AAC HQ)" (`nameKey`). "P4 – Lyden av Norge" is therefore not similar to "P4".
+- **Norway or All countries** after a search searches again with the words last searched.
+- **A new search cancels the one before it** (`DirectorySearch`), and an answer is only shown if no newer
+  search has started, also if its fetch could not be stopped in time.
+
 ## 2026-12-28: Google place search
 
 - **Why:** Android's address lookup often misses places by name. Plan approved by Rune 2026-12-28: plain

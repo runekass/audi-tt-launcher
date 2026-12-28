@@ -344,6 +344,7 @@
     <string name="station_directory_broken">The station directory gave an answer the app could not read.</string>
     <string name="station_directory_none">No encrypted station called “%1$s”.</string>
     <string name="station_in_app">In the app</string>
+    <string name="station_similar">Similar: %1$s</string>
     <string name="station_name">Name</string>
     <string name="station_test">Test</string>
     <string name="station_test_again">Test again</string>

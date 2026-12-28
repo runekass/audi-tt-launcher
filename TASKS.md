@@ -223,10 +223,10 @@ One pull request per step, each planned and approved on its own.
   resuming, 1, 2, 5 and 40 stations. Checked on the emulator: database 10 to 11 kept every row
 - [ ] Migration test for database version 11 written but not run (instrumented tests erase the emulator's data);
   the upgrade was checked by hand on the emulator instead (every table's rows the same before and after)
-- [ ] With fewer stations than the wall's tiles, the ring repeats them (one station fills the wall with copies).
-  Rune to decide whether each should show once
-- [ ] "In the app" goes by stream address: the same station in another format (Radio Rock's MP3 stream,
-  NRK Jazz's MP3 stream) is not marked. Rune to decide whether names should count too
+- [x] With fewer stations than the wall's tiles, the ring repeats them: kept so (Rune, 2026-12-28)
+- [x] The same name in another format is marked "Similar: <name>" and can still be chosen; "In the app" stays
+  by stream (Rune, 2026-12-28). Choosing Norway or All countries after a search searches again, and a new
+  search cancels the one before it. Seen on the emulator (2026-12-28)
 - [ ] Later: auto-resume after ignition on, a source for Radio Norge and Radio Rock
 
 ## Proposed: speed limits and traffic (agreed with Rune 2026-12-22, not scheduled)
@@ -569,6 +569,15 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
   only in the suggestion list. Routes start by place ID (works with SDK 8.2.0 on the emulator), else by the
   position. Recent places can be renamed while parked. See DECISIONS 2026-12-28
 - [ ] A setting to turn Google's place search off (in the first list, not in the approved plan; ask Rune)
+- [ ] Our own on-screen keyboard, inside the launcher only (Rune, 2026-12-28), after the Google place search;
+  its own step and pull request, plan to be proposed. For the launcher's own text fields (places, stations,
+  podcasts, names), drawn in the theme's look and colours, with a design picture from Rune first. Not an
+  Android keyboard for other apps
+  - Large keys with Æ, Ø and Å, digits and the signs an address or a name needs; lower than the system
+    keyboard, so more of the results show; Search or Done as the field needs
+  - The system keyboard must not open as well, and stays available if ours fails (a setting)
+  - One shared text field for the eight places that have one today; typing only while parked, as now
+  - No swipe typing or autocorrect. What is typed is never logged or saved by the keyboard
 
 ### Phase 4: Traffic, slippery roads and the ferry
 In this order, each planned and approved on its own (Rune, 2026-12-26).
