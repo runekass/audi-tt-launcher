@@ -380,7 +380,7 @@ crossing first (Flakk-Rørvik is Fv 715).
 
 | Check | Result |
 |---|---|
-| A short tap on the large station starts the radio, another stops it; the small sign shows play or stop | |
+| A short tap on the large station starts the radio, another stops it; the menu's middle button shows which | |
 | A long press on the large station adds it to the favourites, another removes it; a tap never does | |
 | A tap on another station plays it, and the row slides to it; a swipe moves through the stations | |
 | The wall slides smoothly on the XTRONS, with its mirror, in every theme, and the tiles stay on one curve | |
@@ -388,7 +388,7 @@ crossing first (Flakk-Rørvik is Fv 715).
 | The card's text is readable at a glance in sunlight: name, programme and song | |
 | Favourites: five a page, ‹ › turn the page, and the page with the station playing is shown | |
 | Podcasts: ⏪15 ▶/❚❚ 30⏩ in the card are easy to hit while parked; the progress moves | |
-| Settings top right, and Search for podcasts, open and Back returns | |
+| Settings and Search in the media menu open, and Back returns | |
 | Steering wheel Next and Previous still change station, and the carousel follows | |
 | The dock's thin icons and names are easy to read in sunlight, and the chosen one stands out | |
 | With a route running, the dock's light sits on Navigation, and its close icon is clear | |
@@ -411,3 +411,17 @@ road (diamond) for these checks.
 | The diamond does not flicker at junctions on the priority road | |
 | Where the real 206 or 208 signs are and the diamond is not (or the other way round): note the road and metre | |
 | Stop (204) chimes once; end of priority road (208) shows as it is passed (none in Indre Fosen) | |
+
+## 20. The media menu, edge buttons and status row
+
+| Check | Result |
+|---|---|
+| The menu's Station, Stop/Play and Settings are easy to hit while driving; Stop/Play is lit while playing | |
+| The round previous/next buttons step through every station, and the wall slides along | |
+| The station list can be scrolled and tapped while driving; typing asks for "I am parked" | |
+| The favourite playing stands out in sunlight; the bar's 48 dp is still easy to hit | |
+| The Home corner and Back always lead out; with a route running, Home's dock still ends it | |
+| The bars match Android's own status bar on the XTRONS's data SIM | |
+| Without coverage the internet sign is crossed out, and comes back by itself | |
+| With a route running, the arrival time and distance match Google's own | |
+| Nothing in the row touches the tabs, also with "12:45 PM" and "1,234 km" | |

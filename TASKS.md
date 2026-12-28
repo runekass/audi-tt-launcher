@@ -156,6 +156,15 @@ One pull request per step, each planned and approved on its own.
   (2026-12-27): logos drawn once on their plates and smoothly scaled, so they are no longer jagged; a weaker
   close glow round the large tile; the Media icon's glow follows its lines; the dock's top line falls off
   along a bell curve; the mirror under the large tile at a third (HARDWARE_TESTS 18)
+- [x] The media screen's own menu (built 2026-12-28 on the emulator, not yet in the car; replaces the dock
+  there): Station, Stop/Play and Settings on the radio, Search, Pause/Play and Settings on Podcasts, three
+  180 dp buttons in the dock's look; Settings and Search left the top right; no sign on the large tile.
+  Round previous/next buttons over the wall's ends on the radio. The favourites bar 48 dp drawn in a 64 dp
+  touch area, with a gradient, and the favourite playing lit like the chosen dock button. Station search of
+  the app's stations: the list usable while driving, typing only when parked. A status row along the top:
+  arrival while guiding, the internet sign and the clock, shared for the map screen later. One shared online
+  source for the map, the speed sign and the row. Tests: station matching, stepping, the internet sign
+- [ ] System messages: decide with Rune what to show (the Messages corner is dimmed and not tappable until then)
 - [x] Star on the radio widget: filled steps through favourites only, outlined through every station; saved
   per profile; steering wheel follows. Checked on the emulator with the widget and media keys (2026-12-22)
 - [ ] Migration test for database version 8 written but not run (instrumented tests erase the emulator's data)
@@ -175,6 +184,8 @@ One pull request per step, each planned and approved on its own.
 - [ ] On the XTRONS: playback, steering wheel buttons, calls and navigation prompts (HARDWARE_TESTS.md section 7)
 - [ ] Audio sources: DAB, Bluetooth, Spotify, as tabs beside Internet radio and Podcasts. Through their apps'
   media sessions: show what is playing and offer Previous and Next, or open the app
+  - [ ] DAB signal in the status row: check on the XTRONS whether its DAB app shares station and signal with
+    other apps. Show it only if real values can be read
 - [x] NRK podcasts as a source tab beside Internet radio (agreed with Rune 2026-12-22). Checked on the
   emulator (2026-12-22): episodes listed, played, skipped with the media Next key, paused, resumed where they
   stopped after the app was stopped, shows followed, and the radio's Play taking over

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wi-Fi in the status row: Lucide icon "wifi" (lucide-static 1.96.0), ISC licence, Copyright (c) 2026 Lucide Icons and
+     Contributors; the full notice is in licenses/lucide-LICENSE.txt. Drawn with a 2 dp line and round ends. Tinted by the code that shows it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M12,20h0.01" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M2,8.82a15,15 0 0,1 20,0" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M5,12.859a10,10 0 0,1 14,0" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M8.5,16.429a5,5 0 0,1 7,0" />
+</vector>

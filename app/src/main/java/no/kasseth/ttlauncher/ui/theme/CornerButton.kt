@@ -135,6 +135,6 @@ fun HomeCorner(onClick: () -> Unit, modifier: Modifier = Modifier) = CornerButto
 /** Messages, in the top right corner. Until what it opens is decided, [onClick] is null and it is dimmed. */
 @Composable
 fun MessagesCorner(onClick: (() -> Unit)?, modifier: Modifier = Modifier) = CornerButton(
-    CornerSide.END, R.drawable.ic_corner_messages, 28.dp, 28.dp,
+    CornerSide.END, R.drawable.ic_corner_messages, 28.dp, 27.dp,
     androidx.compose.ui.res.stringResource(R.string.corner_messages), onClick, modifier,
 )

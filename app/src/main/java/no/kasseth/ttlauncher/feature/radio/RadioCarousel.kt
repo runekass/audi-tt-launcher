@@ -104,6 +104,10 @@ class MediaColors(
     val tileTop: Color,
     val tileBottom: Color,
     val tileGlow: Color,
+    /** The favourites bar: darker at both ends than in the middle, and its ‹ › buttons. */
+    val barEnd: Color,
+    val barMiddle: Color,
+    val barArrow: Color,
 )
 
 @Composable
@@ -122,6 +126,9 @@ fun mediaColors(): MediaColors {
             tileTop = tintOf(Color(0xFF1B3040), accent, base),
             tileBottom = tintOf(Color(0xFF203849), accent, base),
             tileGlow = tintOf(Color(0xFF54CDEE), accent, base),
+            barEnd = tintOf(Color(0xFF161E49), accent, base),
+            barMiddle = tintOf(Color(0xFF183249), accent, base),
+            barArrow = tintOf(Color(0xFF161E49), accent, base),
         )
     }
 }
@@ -162,14 +169,13 @@ fun MediaBackground(modifier: Modifier = Modifier) {
  * the ring. The row slides along the curve when the station changes, and can be swiped. Laid out in the
  * screen's coordinates: this fills the screen from its top left, and other parts lie over it.
  *
- * A tap on the large tile calls [onTapCurrent] (the radio's play and stop: [playing] shows which), a long
+ * A tap on the large tile calls [onTapCurrent] (the radio's play and stop: [tapLabel] says which), a long
  * press on it [onLongPress] (a favourite, described to TalkBack by [longPressLabel]); a tap on another plays it.
  */
 @Composable
 fun RadioCarousel(
     stations: List<RadioStation>,
     current: RadioStation?,
-    playing: Boolean,
     onPlay: (RadioStation) -> Unit,
     onTapCurrent: () -> Unit,
     onLongPress: (RadioStation) -> Unit,
@@ -265,7 +271,6 @@ fun RadioCarousel(
             base = base,
             rest = rest,
             shown = shown,
-            playing = playing,
             colors = colors,
             onClick = onTapCurrent,
             clickLabel = tapLabel,
@@ -357,8 +362,8 @@ private fun EdgeFades(screen: Color, sx: Float) {
 }
 
 /**
- * The current station, large and lit, with a small sign for what a tap does: play when stopped, stop when
- * playing. While the row slides, the logo goes over to the next one's. [onLongClick] adds or removes the
+ * The current station, large and lit; a tap plays or stops it. While the row slides, the logo goes over to
+ * the next one's. [onLongClick] adds or removes the
  * favourite; the labels tell TalkBack what a tap and a long press do.
  */
 @Composable
@@ -368,7 +373,6 @@ private fun LargeTile(
     base: Int,
     rest: Int,
     shown: State<Float>,
-    playing: Boolean,
     colors: MediaColors,
     onClick: () -> Unit,
     clickLabel: String,
@@ -379,7 +383,6 @@ private fun LargeTile(
     val count = stations.size
     val shape = RoundedCornerShape(LargeRadius.dp)
     val station = stations[Math.floorMod(rest, count)]
-    val edge = colors.tileEdge
     Box(
         modifier
             .largeTileLight(colors)
@@ -412,19 +415,7 @@ private fun LargeTile(
                 }
             }
         }
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp)
-                .background(colors.screen.copy(alpha = 0.85f), CircleShape)
-                .border(1.dp, edge, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(if (playing) R.drawable.ic_radio_stop else R.drawable.ic_radio_play),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = colors.lit,
-            )
-        }
+        // No play or stop sign: the media menu's middle button shows it, and a tap here still starts and stops.
     }
 }
 

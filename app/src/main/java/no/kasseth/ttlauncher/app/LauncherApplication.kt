@@ -17,6 +17,7 @@ import coil3.SingletonImageLoader
 import coil3.svg.SvgDecoder
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.data.AllMigrations
+import no.kasseth.ttlauncher.core.net.NetworkStatus
 import no.kasseth.ttlauncher.core.data.DataStoreSettingsRepository
 import no.kasseth.ttlauncher.core.data.LauncherDatabase
 import no.kasseth.ttlauncher.core.data.PageRepository
@@ -89,6 +90,9 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
 
     val navigationSettings: NavigationSettings by lazy { NavigationSettings(settingsStore) }
 
+    /** The app's one watch on the network and the mobile signal, listened to only while something uses it. */
+    val network: NetworkStatus by lazy { NetworkStatus(this, scope) }
+
     /** Lives as long as the app, so guidance goes on while other screens are shown. */
     val guidance: Guidance by lazy {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -115,7 +119,7 @@ class LauncherApplication : Application(), SingletonImageLoader.Factory {
 
     /** The speed limit and over-limit warning, also while another app is in front. */
     val speedSign: SpeedSignModel by lazy {
-        SpeedSignModel(this, road, settingsRepository, alerts, temporaryLimit = { traffic.temporaryLimit.value })
+        SpeedSignModel(this, road, settingsRepository, alerts, network, temporaryLimit = { traffic.temporaryLimit.value })
     }
 
     /** Statens vegvesen's road messages on the road ahead, through the alert centre, and temporary limits for the sign. */

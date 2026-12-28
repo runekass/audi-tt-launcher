@@ -1,12 +1,14 @@
 package no.kasseth.ttlauncher.feature.radio
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -65,7 +67,10 @@ import no.kasseth.ttlauncher.feature.podcast.PodcastSettings
 import no.kasseth.ttlauncher.feature.podcast.SeasonPicker
 import no.kasseth.ttlauncher.feature.podcast.ShowSearch
 import no.kasseth.ttlauncher.ui.theme.Bar
-import no.kasseth.ttlauncher.ui.theme.CornerGeometry
+import no.kasseth.ttlauncher.core.model.stepIn
+import no.kasseth.ttlauncher.feature.home.MenuButton
+import no.kasseth.ttlauncher.feature.home.MenuDock
+import no.kasseth.ttlauncher.ui.status.StatusRow
 import no.kasseth.ttlauncher.ui.theme.HomeCorner
 import no.kasseth.ttlauncher.ui.theme.MessagesCorner
 import no.kasseth.ttlauncher.ui.theme.BarDivider
@@ -109,10 +114,9 @@ fun RadioScreen(
     onSetFavorite: (RadioStation, Boolean) -> Unit,
     onMoveFavorite: (RadioStation, Int) -> Unit,
     onClose: () -> Unit,
-    /** The launcher's dock, along the bottom, below the radio's own bars. */
-    dock: @Composable () -> Unit = {},
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showStations by rememberSaveable { mutableStateOf(false) }
     // Opens on what is loaded in the player.
     var source by rememberSaveable { mutableStateOf(if (radio.state.episode != null) Source.PODCASTS else Source.RADIO) }
     var panel by rememberSaveable { mutableStateOf(PodcastPanel.EPISODES) }
@@ -129,6 +133,7 @@ fun RadioScreen(
     }
     BackHandler {
         when {
+            showStations -> showStations = false
             showSettings -> showSettings = false
             panel != PodcastPanel.EPISODES -> closePanel()
             else -> onClose()
@@ -162,10 +167,11 @@ fun RadioScreen(
 
     val flatDock = LocalSkin.current.dock.color != null
     val inPanel = source == Source.PODCASTS && panel != PodcastPanel.EPISODES
+    val onStage = !showSettings && !inPanel && !showStations
     Box(Modifier.fillMaxSize()) {
         MediaBackground()
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = if (flatDock) 0.dp else 8.dp)) {
-            if (!showSettings && !inPanel) {
+            if (onStage) {
                 // The stage, laid out in the screen's own coordinates after Rune's target picture.
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (source == Source.PODCASTS) {
@@ -178,25 +184,13 @@ fun RadioScreen(
                         MediaTab(stringResource(R.string.radio_title), source == Source.RADIO) { source = Source.RADIO }
                         MediaTab(stringResource(R.string.podcast_title), source == Source.PODCASTS) { source = Source.PODCASTS }
                     }
-                    Row(
-                        // Left of the Messages corner.
-                        Modifier.align(Alignment.TopEnd).offset(y = (TabsMiddle - TopButton.value / 2).dp)
-                            .padding(end = CornerGeometry.Width.dp + Gap),
-                        horizontalArrangement = Arrangement.spacedBy(Gap),
-                    ) {
-                        if (source == Source.PODCASTS) {
-                            RoundButton(
-                                R.drawable.ic_search,
-                                stringResource(R.string.podcast_find),
-                                TopButton,
-                                enabled = podcast.state.show != null,
-                            ) { panel = PodcastPanel.FIND }
-                        }
-                        RoundButton(
-                            R.drawable.ic_dock_settings,
-                            stringResource(if (source == Source.PODCASTS) R.string.podcast_settings else R.string.radio_settings),
-                            TopButton,
-                        ) { showSettings = true }
+                    // Only on the radio: Podcasts has nothing to step to here, and its card has ⏪15 and 30⏩.
+                    if (source == Source.RADIO && state.stations.size > 1) {
+                        StepButtons(
+                            onPrevious = { stepIn(state.stations, state.station?.id.orEmpty(), -1)?.let(onPlay) },
+                            onNext = { stepIn(state.stations, state.station?.id.orEmpty(), 1)?.let(onPlay) },
+                            modifier = Modifier.matchParentSize(),
+                        )
                     }
                     Box(
                         Modifier.offset(y = BarTop.dp).fillMaxWidth().height((BarBottom - BarTop).dp).padding(horizontal = 16.dp),
@@ -212,13 +206,25 @@ fun RadioScreen(
                 ) {
                     Box(Modifier.fillMaxWidth().height(TopRowHeight)) {
                         val title = when {
+                            showStations -> stringResource(R.string.station_search_title)
                             !showSettings -> podcast.state.show?.title.orEmpty()
                             source == Source.PODCASTS -> stringResource(R.string.podcast_settings)
                             else -> stringResource(R.string.radio_settings)
                         }
                         TabTitle(title, Modifier.align(Alignment.Center))
                     }
-                    if (showSettings && source == Source.PODCASTS) {
+                    if (showStations) {
+                        StationSearch(
+                            state.stations,
+                            state.station,
+                            onPlay = { station ->
+                                onPlay(station)
+                                showStations = false
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        BackBar(stringResource(R.string.radio_back)) { showStations = false }
+                    } else if (showSettings && source == Source.PODCASTS) {
                         Box(Modifier.weight(1f)) {
                             PodcastSettings(
                                 podcast,
@@ -261,8 +267,28 @@ fun RadioScreen(
                     }
                 }
             }
-            dock()
+            MediaMenu(
+                source = source,
+                radio = radio,
+                podcast = podcast,
+                onPlayOrStopStation = onPlayOrStopStation,
+                onStations = {
+                    showSettings = false
+                    showStations = true
+                },
+                onFind = {
+                    showSettings = false
+                    panel = PodcastPanel.FIND
+                },
+                onSettings = {
+                    showStations = false
+                    if (panel != PodcastPanel.EPISODES) closePanel()
+                    showSettings = true
+                },
+            )
         }
+        // Arrival, internet and clock along the top, between the corners; not over a settings panel's title.
+        if (onStage) StatusRow(Modifier.align(Alignment.TopStart).safeDrawingPadding())
         // Flush with the screen's top corners, over everything.
         HomeCorner(onClose, Modifier.align(Alignment.TopStart))
         // What Messages opens is not decided yet.
@@ -270,8 +296,92 @@ fun RadioScreen(
     }
 }
 
-/** Search and Settings at the top right: as large as every button used while driving. */
-private val TopButton = 64.dp
+/** The media menu's three buttons, in the middle of the dock's band. */
+private val MenuButtonWidth = 180.dp
+
+/**
+ * The media screen's own menu in place of the launcher's dock, in its look. Radio: Station, Stop or Play
+ * (lit while playing) and Settings. Podcasts: its Search, Pause or Play and Settings. Home is the corner
+ * at the top left.
+ */
+@Composable
+private fun MediaMenu(
+    source: Source,
+    radio: RadioHandle,
+    podcast: PodcastHandle,
+    onPlayOrStopStation: () -> Unit,
+    onStations: () -> Unit,
+    onFind: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val playing: Boolean
+    val buttons = if (source == Source.RADIO) {
+        playing = radio.state.stationStatus != RadioStatus.STOPPED
+        listOf(
+            MenuButton(R.drawable.ic_dock_search, R.drawable.ic_search, stringResource(R.string.media_station), false, onStations),
+            MenuButton(
+                if (playing) R.drawable.ic_dock_stop else R.drawable.ic_dock_play,
+                if (playing) R.drawable.ic_radio_stop else R.drawable.ic_radio_play,
+                stringResource(if (playing) R.string.radio_stop else R.string.radio_play),
+                playing,
+                onPlayOrStopStation,
+            ),
+            MenuButton(R.drawable.ic_dock_settings, R.drawable.ic_settings, stringResource(R.string.dock_settings), false, onSettings),
+        )
+    } else {
+        val state = podcast.state
+        playing = state.playing != null && state.status != RadioStatus.STOPPED
+        listOf(
+            MenuButton(
+                R.drawable.ic_dock_search,
+                R.drawable.ic_search,
+                stringResource(R.string.media_search),
+                false,
+                // It searches the show listed; without one, dimmed.
+                onFind.takeIf { state.show != null },
+            ),
+            MenuButton(
+                if (playing) R.drawable.ic_dock_pause else R.drawable.ic_dock_play,
+                if (playing) R.drawable.ic_pause else R.drawable.ic_radio_play,
+                stringResource(if (playing) R.string.podcast_pause else R.string.radio_play),
+                playing,
+                podcast.onPlayOrPause.takeIf { state.playing != null },
+            ),
+            MenuButton(R.drawable.ic_dock_settings, R.drawable.ic_settings, stringResource(R.string.dock_settings), false, onSettings),
+        )
+    }
+    MenuDock(buttons, chosen = if (playing) 1 else null, buttonWidth = MenuButtonWidth)
+}
+
+/**
+ * Previous and next station, round and over the wall's ends: dark glass with a thin edge. Laid out in the
+ * screen's coordinates, like the wall.
+ */
+@Composable
+private fun StepButtons(onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        val sx = maxWidth.value / FrameWidth
+        val half = StepSize / 2
+        StepButton(R.drawable.ic_media_previous, stringResource(R.string.media_previous_station), onPrevious,
+            Modifier.offset((StepLeftX * sx - half).dp, (StepY - half).dp))
+        StepButton(R.drawable.ic_media_next, stringResource(R.string.media_next_station), onNext,
+            Modifier.offset((StepRightX * sx - half).dp, (StepY - half).dp))
+    }
+}
+
+@Composable
+private fun StepButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit, modifier: Modifier) {
+    val colors = mediaColors()
+    Box(
+        modifier.size(StepSize.dp).clip(CircleShape)
+            .background(colors.card, CircleShape)
+            .border(1.dp, colors.edge, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = description, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+    }
+}
 
 /** The tabs' touch area starts here, so their text is centred at [TabsMiddle] and their line at [TabsLine]. */
 private val TabsTop = (TabsMiddle - TabPadding - TabText / 2).dp
@@ -371,7 +481,6 @@ private fun NowOn(
         // The carousel always runs through every station; the favourites have their own bar below.
         stations = state.stations,
         current = station,
-        playing = playing,
         onPlay = onPlay,
         onTapCurrent = onPlayOrStop,
         onLongPress = onToggleFavorite,

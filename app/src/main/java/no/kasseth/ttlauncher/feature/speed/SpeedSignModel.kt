@@ -2,10 +2,8 @@ package no.kasseth.ttlauncher.feature.speed
 
 import android.content.Context
 import android.location.Location
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.os.SystemClock
+import no.kasseth.ttlauncher.core.net.NetworkStatus
 import androidx.annotation.StringRes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +78,7 @@ class SpeedSignModel(
     private val road: RoadTracker,
     private val settingsRepository: SettingsRepository,
     private val alerts: AlertCentre,
+    private val network: NetworkStatus,
     private val temporaryLimit: () -> TemporaryLimit? = { null },
 ) {
     private val app = context.applicationContext
@@ -239,36 +238,17 @@ class SpeedSignModel(
         return Fix(location.latitude, location.longitude, location.accuracy, bearing)
     }
 
+    /** From the app's one watch on the network, for as long as the app runs. */
     private fun watchNetwork() {
-        val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
-        online = manager.getNetworkCapabilities(manager.activeNetwork)?.reachesInternet() == true
-        try {
-            manager.registerDefaultNetworkCallback(
-                object : ConnectivityManager.NetworkCallback() {
-                    override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                        scope.launch {
-                            val was = online
-                            online = capabilities.reachesInternet()
-                            // Back online: the limits are tried again at once rather than after the retry wait.
-                            if (online && !was) tiles = null
-                            update(newLocation = false)
-                        }
-                    }
-
-                    override fun onLost(network: Network) {
-                        scope.launch {
-                            online = false
-                            update(newLocation = false)
-                        }
-                    }
-                },
-            )
-        } catch (_: Exception) {
-            // Without the callback the limits are still retried every 30 s.
+        online = network.state.value.online
+        scope.launch {
+            network.state.collect { state ->
+                val was = online
+                online = state.online
+                // Back online: the limits are tried again at once rather than after the retry wait.
+                if (online && !was) tiles = null
+                update(newLocation = false)
+            }
         }
     }
 }
-
-private fun NetworkCapabilities.reachesInternet() =
-    hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)

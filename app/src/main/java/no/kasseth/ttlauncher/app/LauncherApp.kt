@@ -46,7 +46,6 @@ import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.apps.find
 import no.kasseth.ttlauncher.feature.editor.EditorScreen
 import no.kasseth.ttlauncher.feature.home.ConfirmPanel
-import no.kasseth.ttlauncher.feature.home.Dock
 import no.kasseth.ttlauncher.feature.home.DockActions
 import no.kasseth.ttlauncher.feature.home.DockItem
 import no.kasseth.ttlauncher.feature.home.HomeScreen
@@ -520,8 +519,9 @@ fun LauncherApp(
                     onPlayOrStopStation = radioViewModel::playOrStopStation,
                     onSetFavorite = radioViewModel::setFavorite,
                     onMoveFavorite = radioViewModel::moveFavorite,
+                    // The media screen has its own menu; Home (the corner and Back) leads out, and a running
+                    // route is reached and ended from Home's dock.
                     onClose = goHome,
-                    dock = { Dock(dock, shown = DockItem.MEDIA) },
                 )
                 pages == null -> Unit
                 // Also for the profile page while no profile is loaded.
