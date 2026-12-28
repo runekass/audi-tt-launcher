@@ -24,6 +24,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -166,6 +167,7 @@ fun PlaceSearchScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     // One lookup at a time: a newer one, typed or asked for, replaces the one still running.
     var lookup by remember { mutableStateOf<Job?>(null) }
     val lookUp = { text: String, wait: Long ->
@@ -210,8 +212,9 @@ fun PlaceSearchScreen(
     val run = KeyboardActionHandler {
         val text = field.text.toString().trim()
         if (text.isNotEmpty()) {
-            // Out of the way, so every result shows.
+            // Either keyboard out of the way, so every result shows.
             keyboard?.hide()
+            focusManager.clearFocus()
             lookUp(text, 0L)
         }
     }

@@ -1365,21 +1365,28 @@ Road messages on the route:
   to #424A55 at the sides, shift, 123 and backspace #29323D; a pressed key #378BAA with a glow and no bubble;
   Search (with the magnifier), Done or Next in the chosen dock button's glass with a lit outline. Capitals on
   the keys as in the picture; shift is lit while on. Every colour turned to the theme's accent with `tintOf`.
-  Rows 1 and 2 both start 28 dp in, with 78 dp keys as Rune gave them; the picture's second row is shifted
-  in with narrower keys.
+  The second row is set in as in the picture (Rune, in the review of #29): 11 keys 74 wide from x 66 to 996,
+  about 11.6 apart; A and Æ still reach the screen's edges for touch.
+- **Outlines,** measured in the picture: a 1.5 dp edge on all four sides about 24 levels lighter than the
+  key (#5A6A76 on #42525E, #3E4C56 on #29343E), drawn as white at 12 %, with a thin dark ring just outside
+  (black at 30 %, 1 dp).
 - **Keys:** QWERTYUIOPÅ / ASDFGHJKLØÆ / shift Z-M backspace / 123 , Space . action. 123 gives
   1-0 and -, then / & ( ) ' : # + @ ° ", and ! ? ; % * = _ in the third row (no shift there). A key types when
   it is touched; each key's touch area takes half of every gap and those at the edges reach the edges, so a
   tap anywhere on the keyboard hits a key. Several fingers may be down at once.
 - **Typing:** at the cursor or over the selection; backspace removes the selection or the character before
-  the cursor. A held backspace waits 450 ms, then deletes every 90 ms, after ten every 45 ms. Shift is worked
-  out after every change: a capital at the start for names (Sentences), at each word for addresses and
-  station names (Words), none for searches; a tap on shift turns it on or off for the next letter. No swipe or
-  autocorrect; what is typed is not logged or saved by the keyboard.
+  the cursor. A held backspace waits 450 ms, then deletes every 90 ms, after ten every 45 ms. Shift: a capital at
+  the start for names (Sentences), at each word for addresses and station names (Words), none for searches;
+  a tap on shift turns it on or off for the next letter. It is worked out inside each key press from the text
+  the press leaves (`pressTyping`, `pressBackspace`), so two fast letters cannot both become capitals; a
+  watch on the field only catches changes made otherwise (the cursor moved, the clear button, a paste) and
+  skips the states our own keys made. No swipe or autocorrect; what is typed is not logged or saved.
 - **Android's keyboard kept closed:** each field is wrapped in Compose's `InterceptPlatformTextInput` with an
   interceptor that never starts the input method (`awaitCancellation`, as Compose's own sample does), so the
   text field's session runs without the system keyboard. Ours shows while one of our fields has focus and goes
   when focus leaves; Back closes it first. It sits under the screen, which gets the room above it.
+  `keyboardOpen()` is true while either keyboard is open: the media screen then leaves out its Back bar and
+  menu, and the place screens the space under the list.
 - **Setting:** Settings has Launcher's keyboard / Android's keyboard (`own_keyboard` in the settings
   DataStore, ours by default). With Android's, nothing is intercepted. Without the keyboard's host (for
   example in a preview) the fields use Android's keyboard.
@@ -1390,4 +1397,5 @@ Road messages on the route:
 - **Fields:** all eight on `TextFieldState`: the place search and Rename (`PlaceField`), the destination's name
   and address, the podcast search, the station search, the directory search and the found station's name, and
   the page and profile names (`NameEditor`), through `LauncherTextField` or `KeyboardField`. Search and Done in
-  the station and podcast searches close either keyboard, so the results show.
+  the place, station, directory and podcast searches close either keyboard (by clearing the focus), so the
+  results show; a tap in the field opens it again.

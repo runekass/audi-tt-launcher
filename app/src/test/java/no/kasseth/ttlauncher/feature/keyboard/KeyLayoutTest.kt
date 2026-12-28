@@ -36,18 +36,23 @@ class KeyLayoutTest {
     }
 
     @Test
-    fun `the keys are 78 by 45 with 11 between, and every row is centred`() {
+    fun `the keys are 78 by 45 with 11 between, the second row set in as in the picture`() {
         for (keys in listOf(letters, symbols)) {
-            for (row in 0..3) {
+            for (row in listOf(0, 2, 3)) {
                 val inRow = keys.filter { it.row == row }.sortedBy { it.left }
                 inRow.zipWithNext().forEach { (a, b) -> assertEquals(KeyGap, b.left - a.right, 0.01f) }
-                // The rows of letters, and the bottom row, end 28 from both sides.
-                if (keys === letters || row != 2) {
-                    assertEquals(28f, inRow.first().left, 0.01f)
-                    assertEquals(KeyboardFrame - 28f, inRow.last().right, 0.01f)
-                }
+                // These rows end 28 from both sides (the signs' third row has no shift at its start).
+                if (keys === letters || row != 2) assertEquals(28f, inRow.first().left, 0.01f)
+                assertEquals(KeyboardFrame - 28f, inRow.last().right, 0.01f)
             }
-            keys.filter { it.kind == KeyKind.CHAR && it.row < 3 }.forEach { assertEquals(KeyWidth, it.width, 0.01f) }
+            keys.filter { it.kind == KeyKind.CHAR && (it.row == 0 || it.row == 2) }.forEach { assertEquals(KeyWidth, it.width, 0.01f) }
+            // The second row: 11 keys 74 wide from x 66 to 996, about 11.6 apart.
+            val second = keys.filter { it.row == 1 }.sortedBy { it.left }
+            assertEquals(11, second.size)
+            assertEquals(66f, second.first().left, 0.01f)
+            assertEquals(996f, second.last().right, 0.01f)
+            second.forEach { assertEquals(74f, it.width, 0.01f) }
+            second.zipWithNext().forEach { (a, b) -> assertEquals(11.6f, b.left - a.right, 0.01f) }
         }
         assertEquals(404f - 371f - KeyHeight / 2, letters.first().top, 0.01f)
     }
@@ -73,6 +78,10 @@ class KeyLayoutTest {
     fun `the keys at the edges reach the edges`() {
         assertEquals('q', keyAt(letters, 0f, 0f)?.char)
         assertEquals('å', keyAt(letters, KeyboardFrame, 0f)?.char)
+        // The second row is set in, but A still reaches the left edge and Æ the right.
+        assertEquals('a', keyAt(letters, 0f, RowCentres[1])?.char)
+        assertEquals('a', keyAt(letters, 60f, RowCentres[1])?.char)
+        assertEquals('æ', keyAt(letters, KeyboardFrame, RowCentres[1])?.char)
         assertEquals(KeyKind.LAYER, keyAt(letters, 0f, KeyboardHeight)?.kind)
         assertEquals(KeyKind.ACTION, keyAt(letters, KeyboardFrame, KeyboardHeight)?.kind)
         assertNull(keyAt(letters, -1f, 10f))

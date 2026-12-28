@@ -34,6 +34,11 @@ const val WideKeyWidth = 2 * KeyWidth + KeyGap
 private const val SpaceWidth = 5 * KeyWidth + 4 * KeyGap
 val RowCentres = listOf(33f, 88f, 142f, 197f)
 
+/** The second row is set in as in the picture: 11 keys 74 wide from x 66 to 996, about 11.6 apart. */
+const val SecondRowStart = 66f
+const val SecondRowKeyWidth = 74f
+const val SecondRowGap = (KeyboardFrame - Margin - SecondRowStart - 11 * SecondRowKeyWidth) / 10
+
 private const val LetterRow1 = "qwertyuiopå"
 private const val LetterRow2 = "asdfghjkløæ"
 private const val LetterRow3 = "zxcvbnm"
@@ -44,7 +49,7 @@ private const val SymbolRow3 = "!?;%*=_"
 /** The keys, letters or (with [symbols]) digits and signs; the bottom row is the same in both. */
 fun keyboardKeys(symbols: Boolean): List<Key> = buildList {
     addAll(charRow(0, if (symbols) SymbolRow1 else LetterRow1, Margin))
-    addAll(charRow(1, if (symbols) SymbolRow2 else LetterRow2, Margin))
+    addAll(charRow(1, if (symbols) SymbolRow2 else LetterRow2, SecondRowStart, SecondRowKeyWidth, SecondRowGap))
     // Shift only means something for letters; its place stays empty among the signs.
     if (!symbols) add(Key(KeyKind.SHIFT, 2, Margin, WideKeyWidth))
     addAll(charRow(2, if (symbols) SymbolRow3 else LetterRow3, Margin + WideKeyWidth + KeyGap))
@@ -61,8 +66,8 @@ fun keyboardKeys(symbols: Boolean): List<Key> = buildList {
     next(KeyKind.ACTION, WideKeyWidth)
 }
 
-private fun charRow(row: Int, chars: String, start: Float) =
-    chars.mapIndexed { i, c -> Key(KeyKind.CHAR, row, start + i * (KeyWidth + KeyGap), KeyWidth, c) }
+private fun charRow(row: Int, chars: String, start: Float, width: Float = KeyWidth, gap: Float = KeyGap) =
+    chars.mapIndexed { i, c -> Key(KeyKind.CHAR, row, start + i * (width + gap), width, c) }
 
 /**
  * Each key's touch area takes half of every gap round it, and those at the ends of a row, and in the top

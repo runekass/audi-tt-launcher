@@ -80,7 +80,10 @@ private class KeyboardLook(private val accent: Color) {
     val special = tint(0xFF29323D)
     val pressed = tint(0xFF378BAA)
     val glow = tint(0xFF46C8F0)
-    val edge = Color.White.copy(alpha = 0.07f)
+    // Measured in the picture: a 1.5 dp edge about 24 levels lighter than the key (#5A6A76 on #42525E,
+    // #3E4C56 on #29343E), and a thin dark ring just outside it.
+    val edge = Color.White.copy(alpha = 0.12f)
+    val ring = Color.Black.copy(alpha = 0.3f)
     val light = DockLight(accent)
 }
 
@@ -126,20 +129,37 @@ fun LauncherKeyboard(target: KeyboardTarget, modifier: Modifier = Modifier) {
     // Read by the touch handling, which keeps running when 123 changes the keys under a finger.
     val currentKeys by rememberUpdatedState(keys)
 
-    // Shift is worked out again after every change and cursor move: a capital first where the field wants
-    // one, and small letters again after one letter.
+    // The text and cursor our own last key press left. Shift is worked out in the press itself; this
+    // only catches changes made otherwise (a tap that moves the cursor, the clear button, a paste), and so
+    // never undoes a shift tapped just after a letter.
+    val ownEdit = remember { mutableStateOf<Pair<String, TextRange>?>(null) }
     LaunchedEffect(target) {
-        snapshotFlow { target.state.text.toString() to target.state.selection }.collect { (text, selection) ->
+        snapshotFlow { target.state.text.toString() to target.state.selection }.collect { now ->
+            if (now == ownEdit.value) return@collect
+            val (text, selection) = now
             shifted = capitalNext(target.capitals, text.substring(0, selection.min.coerceAtMost(text.length)))
         }
     }
 
+    fun apply(field: KeyboardTarget, result: KeyResult) {
+        val change = result.change ?: return
+        field.state.apply(change)
+        ownEdit.value = field.state.text.toString() to field.state.selection
+        shifted = result.shiftedAfter
+    }
+
     fun press(key: Key) {
         val field = current
+        val state = field.state
+        val start = state.selection.start
+        val end = state.selection.end
         when (key.kind) {
-            KeyKind.CHAR -> field.state.type(letterFor(key.char, shifted && !symbols).toString(), field.maxLength)
-            KeyKind.SPACE -> field.state.type(" ", field.maxLength)
-            KeyKind.BACKSPACE -> field.state.backspace()
+            KeyKind.CHAR -> apply(
+                field,
+                pressTyping(state.text, start, end, key.char, shifted && !symbols, field.capitals, field.maxLength),
+            )
+            KeyKind.SPACE -> apply(field, pressTyping(state.text, start, end, ' ', false, field.capitals, field.maxLength))
+            KeyKind.BACKSPACE -> apply(field, pressBackspace(state.text, start, end, shifted, field.capitals))
             KeyKind.SHIFT -> shifted = !shifted
             KeyKind.LAYER -> symbols = !symbols
             KeyKind.ACTION -> field.onAction()
@@ -182,7 +202,7 @@ fun LauncherKeyboard(target: KeyboardTarget, modifier: Modifier = Modifier) {
                                             var repeat = 0
                                             while (isActive) {
                                                 delay(backspaceDelay(repeat++).milliseconds)
-                                                current.state.backspace()
+                                                press(key)
                                             }
                                         }
                                     }
@@ -323,6 +343,16 @@ private fun DrawScope.keyFace(key: Key, fill: Color, look: KeyboardLook, pressed
             )
         }
     }
+    if (!pressed) {
+        val ring = 1.dp.toPx()
+        drawRoundRect(
+            look.ring,
+            topLeft = Offset(-ring / 2, -ring / 2),
+            size = Size(size.width + ring, size.height + ring),
+            cornerRadius = CornerRadius(radius + ring / 2),
+            style = Stroke(ring),
+        )
+    }
     if (key.kind == KeyKind.ACTION && !pressed) {
         val shape = Path().apply {
             addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius)))
@@ -331,7 +361,7 @@ private fun DrawScope.keyFace(key: Key, fill: Color, look: KeyboardLook, pressed
     } else {
         drawRoundRect(fill, cornerRadius = CornerRadius(radius))
     }
-    val line = if (key.kind == KeyKind.ACTION || pressed) 1.5.dp.toPx() else 1.dp.toPx()
+    val line = 1.5.dp.toPx()
     drawRoundRect(
         if (key.kind == KeyKind.ACTION || pressed) look.light.chosenLine else look.edge,
         topLeft = Offset(line / 2, line / 2),
@@ -378,17 +408,6 @@ private fun DrawScope.backspaceMark(color: Color) {
     val arm = h * 0.18f
     drawLine(color, Offset(cx - arm, cy - arm), Offset(cx + arm, cy + arm), stroke, StrokeCap.Round)
     drawLine(color, Offset(cx - arm, cy + arm), Offset(cx + arm, cy - arm), stroke, StrokeCap.Round)
-}
-
-/** Types [typed] at the cursor or over the selection, unless the field would be longer than [maxLength]. */
-private fun TextFieldState.type(typed: String, maxLength: Int) {
-    val change = typedChange(text, selection.start, selection.end, typed, maxLength) ?: return
-    apply(change)
-}
-
-private fun TextFieldState.backspace() {
-    val change = backspaceChange(text, selection.start, selection.end) ?: return
-    apply(change)
 }
 
 private fun TextFieldState.apply(change: TextChange) {

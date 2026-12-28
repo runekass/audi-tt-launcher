@@ -60,6 +60,38 @@ fun capitalNext(capitals: Capitals, before: CharSequence): Boolean = when (capit
 /** [key] as typed, a capital while [shifted]. */
 fun letterFor(key: Char, shifted: Boolean): Char = if (shifted) key.uppercaseChar() else key
 
+/** What a key press does to the field, and whether shift is on after it. */
+data class KeyResult(val change: TextChange?, val shiftedAfter: Boolean)
+
+/**
+ * A key that types [typed] (a letter is made a capital while [shifted]) into [text] with the selection
+ * [selectionStart] to [selectionEnd]. Shift is worked out from the text the press leaves, at once, so two
+ * fast letters cannot both become capitals while the field catches up. A press that changes nothing (the
+ * field is full) leaves shift as it was.
+ */
+fun pressTyping(
+    text: CharSequence,
+    selectionStart: Int,
+    selectionEnd: Int,
+    typed: Char,
+    shifted: Boolean,
+    capitals: Capitals,
+    maxLength: Int,
+): KeyResult {
+    val change = typedChange(text, selectionStart, selectionEnd, letterFor(typed, shifted).toString(), maxLength)
+        ?: return KeyResult(null, shifted)
+    return KeyResult(change, shiftAfter(text, change, capitals))
+}
+
+/** Backspace, and whether shift is on after it (a capital again once a name is emptied). */
+fun pressBackspace(text: CharSequence, selectionStart: Int, selectionEnd: Int, shifted: Boolean, capitals: Capitals): KeyResult {
+    val change = backspaceChange(text, selectionStart, selectionEnd) ?: return KeyResult(null, shifted)
+    return KeyResult(change, shiftAfter(text, change, capitals))
+}
+
+private fun shiftAfter(text: CharSequence, change: TextChange, capitals: Capitals): Boolean =
+    capitalNext(capitals, change.applyTo(text).substring(0, change.cursor))
+
 /** How long a held backspace waits before deleting again for the [repeat]th time (0 is the first), in ms. */
 fun backspaceDelay(repeat: Int): Long = when {
     repeat <= 0 -> FirstRepeatDelay

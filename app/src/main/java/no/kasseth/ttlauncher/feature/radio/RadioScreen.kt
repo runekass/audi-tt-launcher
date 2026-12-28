@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -74,6 +71,7 @@ import no.kasseth.ttlauncher.feature.podcast.ShowSearch
 import no.kasseth.ttlauncher.ui.theme.Bar
 import no.kasseth.ttlauncher.core.model.stepIn
 import no.kasseth.ttlauncher.feature.home.MenuButton
+import no.kasseth.ttlauncher.feature.keyboard.keyboardOpen
 import no.kasseth.ttlauncher.feature.home.MenuDock
 import no.kasseth.ttlauncher.ui.status.StatusRow
 import no.kasseth.ttlauncher.ui.theme.HomeCorner
@@ -180,8 +178,7 @@ fun RadioScreen(
     val inPanel = source == Source.PODCASTS && panel != PodcastPanel.EPISODES
     val onStage = !showSettings && !inPanel && !showStations
     // The keyboard takes the lower half of the screen: a panel with a text field then gets all that is left.
-    @OptIn(ExperimentalLayoutApi::class)
-    val keyboardOpen = WindowInsets.isImeVisible
+    val keyboardOpen = keyboardOpen()
     Box(Modifier.fillMaxSize()) {
         MediaBackground()
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = if (flatDock) 0.dp else 8.dp)) {
@@ -478,10 +475,9 @@ private fun MediaTab(title: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 /** The bar under a settings panel that goes back; left out while the keyboard is open, to give the list room. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BackBar(label: String, onBack: () -> Unit) {
-    if (WindowInsets.isImeVisible) return
+    if (keyboardOpen()) return
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         Bar(height = PagedBarHeight) {
             BarSegment(onClick = onBack, modifier = Modifier.width(ToolWidth * 2)) {

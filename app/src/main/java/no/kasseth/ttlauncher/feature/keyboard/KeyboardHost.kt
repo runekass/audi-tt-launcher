@@ -1,5 +1,8 @@
 package no.kasseth.ttlauncher.feature.keyboard
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
@@ -56,9 +59,17 @@ class LauncherKeyboardHost {
 /** Null where no host is provided: the fields then use Android's keyboard. */
 val LocalLauncherKeyboard = staticCompositionLocalOf<LauncherKeyboardHost?> { null }
 
-/** True while our keyboard is shown, so a screen can leave less room under its list. */
+/**
+ * True while a keyboard is open, ours or Android's, so a screen can give its list the room: the media
+ * screen leaves out its Back bar and menu, the place screens the space under the list.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ownKeyboardShown(): Boolean = LocalLauncherKeyboard.current?.target != null
+fun keyboardOpen(): Boolean {
+    val host = LocalLauncherKeyboard.current
+    val ours = host != null && host.ownKeyboard && host.target != null
+    return ours || WindowInsets.isImeVisible
+}
 
 /** Never starts Android's keyboard: the session waits until the field closes it. */
 private val NoSystemKeyboard = PlatformTextInputInterceptor { _, _ -> awaitCancellation() }

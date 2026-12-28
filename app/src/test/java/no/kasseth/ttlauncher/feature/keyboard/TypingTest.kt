@@ -77,6 +77,38 @@ class TypingTest {
     }
 
     @Test
+    fun `two fast letters do not both become capitals`() {
+        // Shift comes from each press itself, not from the field once it has caught up.
+        val first = pressTyping("", 0, 0, 'm', shifted = true, Capitals.FIRST, maxLength = 50)
+        assertEquals("M", first.change?.applyTo(""))
+        assertFalse(first.shiftedAfter)
+        val second = pressTyping("M", 1, 1, 'o', first.shiftedAfter, Capitals.FIRST, maxLength = 50)
+        assertEquals("Mo", second.change?.applyTo("M"))
+        assertFalse(second.shiftedAfter)
+    }
+
+    @Test
+    fun `shift tapped in a name gives one capital, then small letters`() {
+        val capital = pressTyping("Rune", 4, 4, 'k', shifted = true, Capitals.FIRST, maxLength = 50)
+        assertEquals("RuneK", capital.change?.applyTo("Rune"))
+        assertFalse(capital.shiftedAfter)
+    }
+
+    @Test
+    fun `a full field leaves shift as it was`() {
+        val full = pressTyping("abc", 3, 3, 'd', shifted = true, Capitals.NONE, maxLength = 3)
+        assertNull(full.change)
+        assertTrue(full.shiftedAfter)
+    }
+
+    @Test
+    fun `shift comes back when a name is emptied, and after a space in an address`() {
+        assertTrue(pressBackspace("R", 1, 1, shifted = false, Capitals.FIRST).shiftedAfter)
+        assertTrue(pressTyping("Kong", 4, 4, ' ', shifted = false, Capitals.WORDS, maxLength = 50).shiftedAfter)
+        assertFalse(pressBackspace("Ru", 2, 2, shifted = false, Capitals.FIRST).shiftedAfter)
+    }
+
+    @Test
     fun `an address gets a capital at each word`() {
         assertTrue(capitalNext(Capitals.WORDS, ""))
         assertTrue(capitalNext(Capitals.WORDS, "Kong "))

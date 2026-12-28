@@ -14,11 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.feature.keyboard.KeyboardField
-import no.kasseth.ttlauncher.feature.keyboard.ownKeyboardShown
+import no.kasseth.ttlauncher.feature.keyboard.keyboardOpen
 import no.kasseth.ttlauncher.ui.status.StatusRow
 import no.kasseth.ttlauncher.ui.theme.HomeCorner
 import no.kasseth.ttlauncher.ui.theme.IceBlue
@@ -119,7 +116,6 @@ private val IconCentre = 32.dp
  * [field] at the picture's place and a glass box under it with [list], down to the keyboard. [strip] is
  * at the bottom of the box, always above the keyboard.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlaceScreen(
     onHome: () -> Unit,
@@ -133,7 +129,7 @@ fun PlaceScreen(
         val start = (BoxLeft * sx).dp
         val width = ((BoxRight - BoxLeft) * sx).dp
         // Less room under the box while the keyboard is open, so more of the list shows.
-        val bottom = if (WindowInsets.isImeVisible || ownKeyboardShown()) 8.dp else 16.dp
+        val bottom = if (keyboardOpen()) 8.dp else 16.dp
         Column(Modifier.fillMaxSize().imePadding().padding(bottom = bottom)) {
             if (field != null) {
                 Box(Modifier.padding(start = start, top = FieldTop.dp).width(width).height(FieldHeight.dp)) { field() }
