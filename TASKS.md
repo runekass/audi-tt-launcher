@@ -523,6 +523,17 @@ NVDB API Les v4 (already used for the speed limits). Each type's entry in the da
     Of the 17 kept, 5 also have 802: 3 are shown at their own place because a municipal or private road
     joins 23-51 m on, while the road end 108-243 m on has its own plate (an early second alert); 2 reach a
     split. A rule is proposed to Rune; not built
+  - Rune's Street View check (2026-12-28): give way stays unconfirmed. At Fv 720 S4D1 m 4408 he saw no
+    give-way sign for the side road, only one about who goes first on the bridge; at Fv 720 S2D1 m 8481 and
+    Fv 715 S9D1 m 2798 there are signs the app does not show, for a road not known yet (HARDWARE_TESTS 19)
+- [x] Advance give-way signs (built 2026-12-28 on `fix/advance-signs`, not yet in the car): a give-way
+  plate facing along with a distance plate (802) on its post is for its road's end, not for a side road
+  before it. The end's own plate there: the advance one is left out; no plate there and the end clear
+  within 300 m: shown at the end; otherwise nothing. The 802 plates' posts cost one more request a tile,
+  0.3 KB compressed (at most 0.7 on 20 tiles), and the give-way plates' posts 0.1 KB more (at most 0.2).
+  Tile format O5. On real tiles: Indre Fosen's 13 advance plates now give 1 give way more (941388951, at its
+  road's end) and 5 fewer (85585765, 87145930 and 942573126 shown early before a minor junction, 85720565
+  and 765107577 that reach a split); on the trips 1 more and 1 fewer
 - [ ] Google place search in Navigation, its own step and pull request (Rune approved Google Places;
   plan to be proposed): Places Autocomplete (New) near the car with a session token, checking first
   whether the Places SDK works with Navigation SDK 8.2.0 or the web service is better, and the APK size;

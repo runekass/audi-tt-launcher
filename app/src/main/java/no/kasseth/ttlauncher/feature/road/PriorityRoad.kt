@@ -18,6 +18,9 @@ import no.kasseth.ttlauncher.feature.speed.Travel
 /** A plate facing along its road counts only with a junction this close past it. */
 const val JunctionWithinMeters = 60.0
 
+/** An advance give-way sign is for its road's end at most this far ahead. */
+const val AdvanceWithinMeters = 300.0
+
 /** A plate facing out is for the one car road this close to it on its side. */
 const val SideRoadMeters = 20.0
 
@@ -46,22 +49,92 @@ val GiveWayKinds = setOf(RoadObjectKind.GIVE_WAY, RoadObjectKind.STOP)
  *   the junction, holding only for a car driving towards it, when exactly one car road comes within
  *   [SideRoadMeters] of it on its side. If that road is itself a priority road there, the data disagree,
  *   and the plate is left out. An end-of-priority plate facing out is left out.
+ * - An advance give-way plate facing along its road (Rune, 2026-12-28) is never shown where it stands: it
+ *   is for its road's end ahead ([advanceEnd]). When that end already has a give-way or stop plate for the
+ *   same road and way, the advance one is left out; when it has none, the advance plate is moved to that
+ *   junction; otherwise it is left out.
  * Every other object is kept as it is. A plate that cannot be placed on [graph] is left out: nothing rather
  * than a sign in the wrong place.
  */
 fun resolvePriorityObjects(objects: List<RoadObject>, graph: RoadGraph): List<RoadObject> {
     val priority = objects.filter { it.kind == RoadObjectKind.PRIORITY_ROAD }.groupBy { it.sequence }
     val links = graph.links.groupBy { it.sequence }
-    return objects.mapNotNull { obj ->
+    fun isAdvance(obj: RoadObject) = obj.kind == RoadObjectKind.GIVE_WAY && obj.advance && obj.side == null
+    val resolved = objects.mapNotNull { obj ->
         when {
             obj.kind !in PlateKinds -> obj
             obj.side != null -> if (obj.kind in GiveWayKinds) sideRoadPlate(obj, graph, links, priority) else null
             obj.travel == Travel.BOTH -> null
             obj.kind == RoadObjectKind.PRIORITY_END -> obj
+            isAdvance(obj) -> null
             junctionPast(obj, graph, links) -> obj
             else -> null
         }
     }
+    val placed = resolved.filter { it.kind in GiveWayKinds }.toMutableList()
+    val moved = objects.filter { isAdvance(it) && it.travel != Travel.BOTH }.distinctBy { it.id }.mapNotNull { plate ->
+        val end = advanceEnd(plate, graph, links) ?: return@mapNotNull null
+        if (end.path.any { step -> placed.any { step.holds(it) } }) return@mapNotNull null
+        plate.copy(sequence = end.sequence, from = end.position, to = end.position, travel = end.travel)
+            .also { placed += it }
+    }
+    return resolved + moved
+}
+
+/** A piece of road walked one way: [sequence] from relative position [low] to [high], driven [travel]. */
+private class Step(val sequence: Long, val low: Double, val high: Double, val travel: Travel) {
+    /** Whether [plate] stands on this piece holding the way it is driven. */
+    fun holds(plate: RoadObject) = plate.sequence == sequence && plate.travel == travel &&
+        plate.from >= low - PositionSlack && plate.from <= high + PositionSlack
+}
+
+/** Where an advance plate's road ends: the junction at [position] on [sequence], reached driving [travel]. */
+private class RoadEnd(val sequence: Long, val position: Double, val travel: Travel, val path: List<Step>)
+
+/**
+ * The end of an advance plate's road: following it the way the plate holds, up to [AdvanceWithinMeters], the
+ * first junction of at least three arms where the road does not go on. The road is followed by its number,
+ * so it must be a public road with one; an arm is the same road when it has that number or a sequence
+ * already walked. Null when the end is not clear: the road splits, stops, goes on past the distance, or
+ * meets only private roads or roads without a number there.
+ */
+private fun advanceEnd(plate: RoadObject, graph: RoadGraph, links: Map<Long, List<RoadLink>>): RoadEnd? {
+    val (start, offset) = linkAt(links, plate.sequence, plate.from) ?: return null
+    val road = start.road?.takeIf { start.public } ?: return null
+    val walked = mutableSetOf(start.sequence)
+    fun own(link: RoadLink) = link.sequence in walked || (link.public && link.road == road)
+    var link = start
+    var forward = plate.travel == Travel.WITH
+    var covered = if (forward) link.length - offset else offset
+    val path = mutableListOf(
+        if (forward) Step(link.sequence, plate.from, link.to, Travel.WITH) else Step(link.sequence, link.from, plate.from, Travel.AGAINST),
+    )
+    val seen = mutableSetOf(link.id)
+    while (covered <= AdvanceWithinMeters) {
+        val node = link.exitNode(forward)
+        val next = graph.at(node, except = link).filter { it.kind != LinkKind.OTHER }
+        val ownNext = next.filter(::own)
+        val chosen = if (armsAt(graph, node) >= 3) {
+            when (ownNext.size) {
+                0 -> {
+                    if (next.none { it.public && it.road != null && it.road != road }) return null
+                    val travel = if (forward) Travel.WITH else Travel.AGAINST
+                    return RoadEnd(link.sequence, if (forward) link.to else link.from, travel, path)
+                }
+                1 -> ownNext.single()
+                else -> return null
+            }
+        } else {
+            next.singleOrNull() ?: return null
+        }
+        if (!seen.add(chosen.id)) return null
+        forward = chosen.startNode == node
+        link = chosen
+        walked += link.sequence
+        covered += link.length
+        path += Step(link.sequence, link.from, link.to, if (forward) Travel.WITH else Travel.AGAINST)
+    }
+    return null
 }
 
 /** The link of [sequence] at relative position [position], with the offset along it. */

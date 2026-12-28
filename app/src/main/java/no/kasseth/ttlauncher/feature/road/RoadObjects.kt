@@ -78,6 +78,9 @@ enum class PlateSide { RIGHT, LEFT }
  * A sign plate facing the traffic one way has that way as its [travel]. One facing out from the road
  * ("Parallelt fra veg") has a [side] instead and holds for no traffic on its own road: it is for a side
  * road, which [resolvePriorityObjects] finds.
+ *
+ * A give-way plate is [advance] when its sign post also has a distance plate (sign 802): it is for the end
+ * of its road ahead, not for the place it stands.
  */
 data class RoadObject(
     val id: Long,
@@ -91,6 +94,7 @@ data class RoadObject(
     val pieceMeters: Double? = null,
     val cameras: List<Long> = emptyList(),
     val side: PlateSide? = null,
+    val advance: Boolean = false,
 )
 
 // Property ids from the data catalogue.
@@ -103,6 +107,12 @@ private const val TollStatus = 13465
 private const val AverageDirection = 9519
 private const val AverageNumber = 12510
 private const val SignNumber = 5530
+
+/** Sign 802, Avstand: the value of [SignNumber] for a distance plate. */
+private const val DistancePlate = 7781
+
+/** Object type of a sign post (Skiltpunkt), the parent of its plates. */
+private const val SignPostType = 95
 
 /** Ansiktsside, rettet mot: which way a sign plate faces. */
 private const val PlateFacing = 1894
@@ -125,6 +135,8 @@ fun roadObjectsUrl(kind: RoadObjectKind, tile: Tile, start: String? = null): Str
     append("?kartutsnitt=").append(tile.bbox())
     append("&srid=4326&inkluder=egenskaper,lokasjon")
     if (kind == RoadObjectKind.AVERAGE_SPEED) append(",vegsegmenter,relasjoner")
+    // A give-way plate's sign post, to tell an advance sign by the distance plate on the same post.
+    if (kind == RoadObjectKind.GIVE_WAY) append(",relasjoner")
     // A priority road comes whole wherever it touches the tile, 130 KB a tile with its line; without it, 2 KB.
     // Where it lies on the road links is kept, and the tile's own road network shows where that is.
     if (kind == RoadObjectKind.PRIORITY_ROAD || kind.plate != null) append("&inkludergeometri=ingen")
@@ -133,21 +145,68 @@ fun roadObjectsUrl(kind: RoadObjectKind, tile: Tile, start: String? = null): Str
     if (start != null) append("&start=").append(java.net.URLEncoder.encode(start, "UTF-8"))
 }
 
-/** [next] is the start token of the next page, or null on the last page. */
-data class RoadObjectPage(val objects: List<RoadObject>, val next: String?)
+/**
+ * [next] is the start token of the next page, or null on the last page. [posts] are the sign posts of each
+ * give-way plate, by the plate's id.
+ */
+data class RoadObjectPage(val objects: List<RoadObject>, val next: String?, val posts: Map<Long, Set<Long>> = emptyMap())
 
 private val json = Json { ignoreUnknownKeys = true }
+
+/**
+ * One page of a tile's distance plates (sign 802), only their sign posts: 0.3 KB a tile compressed (at most
+ * 0.7 KB on 20 tiles with give-way plates, 2026-12-28).
+ */
+fun distancePlatesUrl(tile: Tile, start: String? = null): String = buildString {
+    append(NvdbBase).append("/vegobjekter/api/v4/vegobjekter/96")
+    append("?kartutsnitt=").append(tile.bbox())
+    append("&srid=4326&inkluder=relasjoner&inkludergeometri=ingen")
+    append("&egenskap=").append(java.net.URLEncoder.encode("$SignNumber=$DistancePlate", "UTF-8"))
+    append("&trafikantgruppe=K&antall=").append(NvdbPageSize)
+    if (start != null) append("&start=").append(java.net.URLEncoder.encode(start, "UTF-8"))
+}
+
+/** [posts] are the sign posts the page's distance plates stand on. */
+data class SignPostPage(val posts: Set<Long>, val next: String?)
+
+/** Null when the answer is not what NVDB sends. */
+fun parseDistancePlatePage(text: String): SignPostPage? = try {
+    val root = json.parseToJsonElement(text).jsonObject
+    val objects = root["objekter"]?.jsonArray ?: JsonArray(emptyList())
+    val posts = objects.flatMap { (it as? JsonObject)?.let(::signPosts).orEmpty() }.toSet()
+    SignPostPage(posts, nextStart(root, objects.size))
+} catch (_: Exception) {
+    null
+}
+
+/** The sign posts (type 95) an object is a child of. */
+private fun signPosts(obj: JsonObject): Set<Long> {
+    val parents = ((obj["relasjoner"] as? JsonObject)?.get("foreldre") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+    return parents
+        .filter { ((it["type"] as? JsonObject)?.get("id"))?.jsonPrimitive?.intOrNull == SignPostType }
+        .flatMap { (it["vegobjekter"] as? JsonArray)?.mapNotNull { id -> id.jsonPrimitive.longOrNull }.orEmpty() }
+        .toSet()
+}
+
+private fun nextStart(root: JsonObject, count: Int): String? {
+    val meta = root["metadata"]?.jsonObject
+    val returned = meta?.get("returnert")?.jsonPrimitive?.intOrNull ?: count
+    val pageSize = meta?.get("sidestørrelse")?.jsonPrimitive?.intOrNull ?: NvdbPageSize
+    val next = meta?.get("neste")?.jsonObject?.get("start")?.jsonPrimitive?.content
+    return if (returned > 0 && returned >= pageSize) next else null
+}
 
 /** Null when the answer is not what NVDB sends. An object placed on several sequences gives one each. */
 fun parseRoadObjectPage(kind: RoadObjectKind, text: String): RoadObjectPage? = try {
     val root = json.parseToJsonElement(text).jsonObject
     val objects = root["objekter"]?.jsonArray ?: JsonArray(emptyList())
     val parsed = objects.flatMap { element -> (element as? JsonObject)?.let { parseObject(kind, it) }.orEmpty() }
-    val meta = root["metadata"]?.jsonObject
-    val returned = meta?.get("returnert")?.jsonPrimitive?.intOrNull ?: objects.size
-    val pageSize = meta?.get("sidestørrelse")?.jsonPrimitive?.intOrNull ?: NvdbPageSize
-    val next = meta?.get("neste")?.jsonObject?.get("start")?.jsonPrimitive?.content
-    RoadObjectPage(parsed, if (returned > 0 && returned >= pageSize) next else null)
+    val posts = if (kind != RoadObjectKind.GIVE_WAY) emptyMap() else objects.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        val id = obj["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null
+        signPosts(obj).takeIf { it.isNotEmpty() }?.let { id to it }
+    }.toMap()
+    RoadObjectPage(parsed, nextStart(root, objects.size), posts)
 } catch (_: Exception) {
     null
 }
@@ -329,12 +388,12 @@ private fun sequenceRunsMetering(location: JsonObject?): Boolean? {
 }
 
 /** The tile file's format, so a change can be recognised and the tile fetched again. */
-private const val ObjectTileFormat = "O4"
+private const val ObjectTileFormat = "O5"
 
 /**
- * First line `O4;fetch time`, then one object a line, split by tabs: id, kind, sequence, from, to, travel,
- * length, start and piece metres (`-` when none), the linked cameras (`-`, or ids split by commas) and a
- * plate's side (`-`, `R` or `L`).
+ * First line `O5;fetch time`, then one object a line, split by tabs: id, kind, sequence, from, to, travel,
+ * length, start and piece metres (`-` when none), the linked cameras (`-`, or ids split by commas), a
+ * plate's side (`-`, `R` or `L`) and whether it is an advance sign (`A`, or `-`).
  */
 internal fun encodeObjectTile(fetchedAt: Long, objects: List<RoadObject>): String = buildString {
     append(ObjectTileFormat).append(';').append(fetchedAt).append('\n')
@@ -345,6 +404,7 @@ internal fun encodeObjectTile(fetchedAt: Long, objects: List<RoadObject>): Strin
             it.startMeters?.toString() ?: "-", it.pieceMeters?.toString() ?: "-",
             it.cameras.ifEmpty { null }?.joinToString(",") ?: "-",
             it.side?.name?.first()?.toString() ?: "-",
+            if (it.advance) "A" else "-",
         ).joinTo(this, "\t")
         append('\n')
     }
@@ -357,7 +417,7 @@ internal fun decodeObjectTile(lines: List<String>): Pair<Long, List<RoadObject>>
     val time = fetchedAt.toLongOrNull() ?: return null
     val objects = lines.drop(1).filter { it.isNotBlank() }.map { row ->
         val f = row.split('\t')
-        if (f.size != 11) return null
+        if (f.size != 12) return null
         val (length, start, piece) = f.subList(6, 9).map { if (it == "-") null else it.toDoubleOrNull() ?: return null }
         RoadObject(
             id = f[0].toLongOrNull() ?: return null,
@@ -371,6 +431,11 @@ internal fun decodeObjectTile(lines: List<String>): Pair<Long, List<RoadObject>>
             pieceMeters = piece,
             cameras = if (f[9] == "-") emptyList() else f[9].split(',').map { it.toLongOrNull() ?: return null },
             side = if (f[10] == "-") null else PlateSide.entries.find { it.name.first().toString() == f[10] } ?: return null,
+            advance = when (f[11]) {
+                "A" -> true
+                "-" -> false
+                else -> return null
+            },
         )
     }
     return time to objects
