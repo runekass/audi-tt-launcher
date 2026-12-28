@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -38,7 +39,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.StationLists
@@ -137,12 +137,6 @@ fun ConfirmDeleteStation(station: RadioStation, onDelete: () -> Unit, onCancel: 
 /** What the add screen shows: first the parked question, then the search, then one station found. */
 private enum class AddStep { ASK, SEARCH, CHOSEN }
 
-/** How the directory search is going. */
-private sealed interface SearchState {
-    data object Idle : SearchState
-    data object Searching : SearchState
-    data class Done(val answer: DirectoryAnswer, val query: String) : SearchState
-}
 
 /**
  * Adding a station from Radio Browser, only while parked: a search of Norway's stations, or of every
@@ -158,19 +152,14 @@ fun AddStation(
     modifier: Modifier = Modifier,
 ) {
     var step by rememberSaveable { mutableStateOf(AddStep.ASK) }
-    var search by remember { mutableStateOf<SearchState>(SearchState.Idle) }
-    var chosen by remember { mutableStateOf<DirectoryStation?>(null) }
-    var norwayOnly by rememberSaveable { mutableStateOf(true) }
-    val lists by editor.lists.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val directory = remember(editor) { DirectorySearch(editor::search, scope) }
+    val search by directory.state.collectAsStateWithLifecycle()
+    val norwayOnly by directory.norwayOnly.collectAsStateWithLifecycle()
+    var chosen by remember { mutableStateOf<DirectoryStation?>(null) }
+    val lists by editor.lists.collectAsStateWithLifecycle()
     // Leaving the screen ends a test and brings back what was playing.
     DisposableEffect(tester) { onDispose { tester.finish() } }
-
-    fun runSearch(query: String) {
-        if (query.isBlank()) return
-        search = SearchState.Searching
-        scope.launch { search = SearchState.Done(editor.search(query, norwayOnly), query.trim()) }
-    }
 
     when (step) {
         AddStep.ASK -> ConfirmPanel(
@@ -181,10 +170,10 @@ fun AddStation(
             modifier = modifier,
         )
         AddStep.SEARCH -> Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            DirectoryField(onSearch = ::runSearch)
+            DirectoryField(onSearch = directory::search)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LauncherButton(stringResource(R.string.station_search_norway), { norwayOnly = true }, chosen = norwayOnly)
-                LauncherButton(stringResource(R.string.station_search_world), { norwayOnly = false }, chosen = !norwayOnly)
+                LauncherButton(stringResource(R.string.station_search_norway), { directory.setNorwayOnly(true) }, chosen = norwayOnly)
+                LauncherButton(stringResource(R.string.station_search_world), { directory.setNorwayOnly(false) }, chosen = !norwayOnly)
             }
             when (val s = search) {
                 SearchState.Idle -> Notice(stringResource(R.string.station_directory_note))
@@ -197,7 +186,7 @@ fun AddStation(
                     } else {
                         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                             items(answer.stations, key = { it.uuid }) { found ->
-                                FoundRow(found, alreadyInApp(found, lists)) {
+                                FoundRow(found, alreadyInApp(found, lists), similarInApp(found, lists)) {
                                     chosen = found
                                     step = AddStep.CHOSEN
                                 }
@@ -264,9 +253,12 @@ private fun DirectoryField(onSearch: (String) -> Unit) {
     }
 }
 
-/** A station found: logo, name, codec and bitrate; one the app has is marked and cannot be chosen. */
+/**
+ * A station found: logo, name, codec and bitrate. One the app has is marked and cannot be chosen; one with
+ * the name of a station in the app, in another format, is marked Similar and can be chosen.
+ */
 @Composable
-private fun FoundRow(found: DirectoryStation, inApp: RadioStation?, onChoose: () -> Unit) {
+private fun FoundRow(found: DirectoryStation, inApp: RadioStation?, similar: RadioStation?, onChoose: () -> Unit) {
     val preview = remember(found) { RadioStation(addedStationId(found), found.name, found.url, logoUrl = found.favicon) }
     ListRow(
         Modifier.fillMaxWidth().clickable(enabled = inApp == null, role = Role.Button, onClick = onChoose),
@@ -292,6 +284,15 @@ private fun FoundRow(found: DirectoryStation, inApp: RadioStation?, onChoose: ()
                     stringResource(R.string.station_in_app),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            } else if (similar != null) {
+                Text(
+                    stringResource(R.string.station_similar, similar.name),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 260.dp),
                 )
             }
         }
