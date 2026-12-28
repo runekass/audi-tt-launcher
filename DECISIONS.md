@@ -1412,3 +1412,54 @@ Road messages on the route:
   the page and profile names (`NameEditor`), through `LauncherTextField` or `KeyboardField`. Search and Done in
   the place, station, directory and podcast searches close either keyboard (by clearing the focus), so the
   results show; a tap in the field opens it again.
+
+## 2026-12-28: the map start page (step 2 of the new look)
+
+From Rune's plan and map-turn-target.jpg (map-target.jpg was not on the Mac, so the one picture gave both
+the layout and the positions, in dp on 1024 x 600).
+- **The places changed from TASKS (Rune's plan is right):** the arrival is in a card at the top left
+  (x 19-285, y 83-151), and the next turn is in the top bar. The turn window (step 3) takes the radio card's
+  place at the right.
+- **Pages:** the map page is always the first, and it is not saved. The saved pages follow unchanged, with the
+  same status bar, grid and database. The page count in their status bar counts the map page ("2 of 3").
+  Home, the Home button and the Home corner always lead to the map page. Cancelling the "I am parked" question
+  after a long press stays on the page. Settings > Edit this page is dimmed on the map page, as it cannot be
+  edited.
+- **The dock:** Navigation is now **Map**, lit on the map page. From other screens it leads to the map page; on
+  it, it opens the Navigation screen, where End route is at the top while a route runs. The dock's old End route
+  button, with its "End the route to ...?" question, is gone: nothing else used it. Ending is now one tap on
+  the Navigation screen's End route, without a question.
+- **Top bar:** the Home corner, then the driver's name in a tab of the same slant (it opens the profile page),
+  the next turn while guiding (Google's short road name, else the full one, left out when Google gives none;
+  the distance; Google's arrow), then the internet and the clock. The turn shows only while Google reports
+  being on the route (`NavState.ENROUTE`), not while it finds a new one. The status row does not repeat the
+  arrival here. No Messages corner yet.
+- **Arrival card:** the flag, the arrival time and the distance left; LIVE TRAFFIC under them only while
+  online, as the start page's map then shows traffic (`setTrafficEnabled(online)`); no battery.
+- **Speed card:** the same `SpeedSignModel` as the speed widget, so the same limit, warnings and chime. A limit
+  that is not live is faded and the bolt says so; the speed turns red only over a live limit. The priority road
+  diamond and a variable limit's note show as on the widget. The speed stays white, not the picture's coloured
+  number, as the car's speed never follows the colour. Mute is not on the card; when the chime is off, a small
+  amber speaker says so. The next limit and the signs come as alerts, as before.
+- **Radio card:** the logo, the station and what is on, and Previous, Play/Stop and Next as plain icons with
+  64 dp touch areas. A tap elsewhere opens Media.
+- **Map:** without a route, Maps Compose's camera at zoom 17, tilted 45°, heading up. The heading is the GPS
+  bearing from 3 m/s and with 30° accuracy or better; otherwise the last heading stays (`cameraHeading`), so the
+  map does not spin when slow or still. While guiding, `followMyLocation(CameraPerspective.TILTED)` and
+  `setForceNightMode(FORCE_NIGHT)`. The padding is 300 dp left and right, so the car is in the middle between
+  the cards and Google's logo and copyright line, inside it, are clear of them. The top padding is 278 dp, so
+  the camera's centre is at the cards' middle height. The SDK's compass is off there, as on the live map.
+  Google draws the route; no own style or map ID.
+- **Map buttons:** a tap on the map shows them above the radio card, without the full-screen button. The notes
+  about the position and the traffic are at the bottom between the cards, above Google's logo.
+- **Alerts:** at the top between the cards (x 300-724, from y 66), never over the speed or the limit.
+- **One map:** only the page shown has a Google map (`mayShowMap`); the others show the map's name. Seen on the
+  emulator: one `NavigationView` before, halfway through and after a swipe from the map page to a page with a
+  map widget. The price: the map is made anew after each swipe and takes a few seconds to follow the car again.
+  On the emulator while guiding on the map page: 279 MB PSS (281 MB with the widget page's map), and 0.33 %
+  janky frames over 20 s (50th/90th percentile 16/20 ms). Not measured on the XTRONS.
+- **Themes:** in Elegance the cards are dark blue glass measured in the picture: the fill stays blue in every
+  colour, and the edge follows it, as the tiles do. The name tab follows the colour, as the Home corner beside
+  it. The other themes use their own tiles, with a thin edge in the accent where the tile has none.
+- **Missing things:** without Play services or a key the page has the map's message and the cards still work.
+  Without the internet, the crossed sign and "No traffic: offline"; without a position, its note.

@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -192,6 +193,92 @@ private fun RadioWidgetContent(radio: RadioHandle?, state: RadioUiState, padding
                 }
             }
         }
+    }
+}
+
+/** The radio card's buttons: 64 dp to touch, as everything used while driving. */
+private val CardButton = 64.dp
+private val CardLogo = 50.dp
+
+/**
+ * The start page's radio card: the logo, the station and what is on, and Previous, Play or Stop and Next.
+ * A tap elsewhere on the card opens Media, through [RadioHandle.onOpen].
+ */
+@Composable
+fun RadioCardContent(modifier: Modifier = Modifier) {
+    val radio = LocalRadio.current
+    val state = radio?.state ?: RadioUiState()
+    Column(
+        modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(CardLogo),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.station != null || state.episode != null) Picture(state, Modifier.size(CardLogo))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                StationName(state, maxFontSize = 22.sp)
+                val line = statusText(state.status) ?: state.episode?.title ?: state.nowPlaying?.oneLine
+                if (line != null) {
+                    Text(
+                        line,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        if (radio != null) {
+            val playing = state.status != RadioStatus.STOPPED
+            val episode = state.episode != null
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                CardButton(
+                    if (episode) R.drawable.ic_skip_back else R.drawable.ic_radio_previous,
+                    stringResource(if (episode) R.string.podcast_skip_back else R.string.radio_previous),
+                    radio.onPrevious,
+                )
+                CardButton(
+                    when {
+                        !playing -> R.drawable.ic_radio_play
+                        episode -> R.drawable.ic_pause
+                        else -> R.drawable.ic_radio_stop
+                    },
+                    stringResource(
+                        when {
+                            !playing -> R.string.radio_play
+                            episode -> R.string.podcast_pause
+                            else -> R.string.radio_stop
+                        },
+                    ),
+                    radio.onPlayOrStop,
+                )
+                CardButton(
+                    if (episode) R.drawable.ic_skip_forward else R.drawable.ic_radio_next,
+                    stringResource(if (episode) R.string.podcast_skip_forward else R.string.radio_next),
+                    radio.onNext,
+                )
+            }
+        }
+    }
+}
+
+/** A plain icon in the accent with a 64 dp touch area, so the card stays quiet over the map. */
+@Composable
+private fun CardButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(CardButton).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = description,
+            modifier = Modifier.size(34.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 

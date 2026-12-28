@@ -480,3 +480,22 @@ road (diamond) for these checks.
 | The place search's field has the Google Maps logo at its start while Google answers, and the magnifier without coverage | |
 | The place screens look the same with the head unit's system bars hidden, and keep clear of them if they show | |
 | The pages, favourites and profiles are the same after the update as before | |
+
+## 25. The map start page
+
+| Check | Result |
+|---|---|
+| The launcher opens on the map page; the saved pages are one swipe away and look as before | |
+| Home, from any screen, leads to the map page; the dock's Map leads to it, and on it opens the Navigation screen | |
+| Without a route the map is tilted and turns with the car; at a red light or parked it keeps its heading | |
+| While guiding the map follows the car tilted and dark, the car between the cards | |
+| The top bar shows the next road, the distance and the arrow while guiding; no road name where Google gives none | |
+| The arrival card shows the time and distance left, and LIVE TRAFFIC only while online | |
+| The speed card shows the speed and limit as the speed widget; an old limit is faded with a yellow bolt; over the limit the speed and sign turn red and the chime comes | |
+| The radio card's Previous, Play/Stop and Next are easy to hit; a tap elsewhere on it opens Media | |
+| An alert stands at the top between the cards and never covers the speed or the limit | |
+| Google's logo and copyright line are always visible; the position and traffic notes are never behind a card | |
+| A tap on the map shows its buttons above the radio card | |
+| Swiping between the map page and a page with a map widget is smooth enough, and the map comes back within a few seconds | |
+| The map page works and says what is missing without GPS, without the internet, and without Play services | |
+| The pages, favourites and profiles are the same after the update as before | |

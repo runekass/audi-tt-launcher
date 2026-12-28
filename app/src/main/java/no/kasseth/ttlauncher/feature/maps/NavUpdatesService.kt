@@ -10,15 +10,21 @@ import android.os.Message
 import android.os.Messenger
 import com.google.android.libraries.mapsplatform.turnbyturn.TurnByTurnManager
 import com.google.android.libraries.mapsplatform.turnbyturn.model.NavInfo
+import com.google.android.libraries.mapsplatform.turnbyturn.model.NavState
 import no.kasseth.ttlauncher.app.LauncherApplication
 
-/** The next turn and what is left of the route, as the Navigation SDK last reported them. */
+/**
+ * The next turn and what is left of the route, as the Navigation SDK last reported them. [road] is the road
+ * turned onto, when Google names it; [enRoute] is false while Google finds a new route or has stopped.
+ */
 data class NextTurn(
     val instruction: String?,
     val metersToTurn: Int?,
     val arrow: Bitmap?,
     val secondsLeft: Int?,
     val metersLeft: Int?,
+    val road: String? = null,
+    val enRoute: Boolean = true,
 )
 
 /**
@@ -49,5 +55,8 @@ private fun NavInfo.toNextTurn(): NextTurn {
         arrow = step?.maneuverBitmap,
         secondsLeft = timeToFinalDestinationSeconds,
         metersLeft = distanceToFinalDestinationMeters,
+        // The short name ("E6") fits the top bar better than the full one.
+        road = (step?.simpleRoadName ?: step?.fullRoadName)?.takeIf { it.isNotBlank() },
+        enRoute = navState == NavState.ENROUTE,
     )
 }

@@ -62,7 +62,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.gms.common.ConnectionResult
+import com.google.android.libraries.navigation.ForceNightMode
 import com.google.android.libraries.navigation.NavigationView
+import com.google.android.gms.maps.GoogleMap
+import androidx.compose.foundation.layout.PaddingValues
 import no.kasseth.ttlauncher.app.LauncherApplication
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -123,6 +126,16 @@ private const val MapButtonsMillis = 8_000L
 
 val LocalMapControls = compositionLocalOf<MapControls?> { null }
 
+/**
+ * Whether this place may have a Google map: only one is alive at a time, so a page that is not the one shown
+ * has only the map's name, even while a swipe shows it.
+ */
+val LocalMapAllowed = compositionLocalOf { true }
+
+/** The start page's map follows the car this close, tilted. */
+private const val StartZoom = 17f
+private const val StartTilt = 45f
+
 private val MapButtonSize = 64.dp
 
 /** The kinds of map close by themselves after this, so the choice never stays over the map. */
@@ -177,11 +190,19 @@ fun hasLocationPermission(context: Context) =
  * A map that follows the car, following Google's safety requirements for use while driving: it cannot be
  * touched, shows traffic only while online (never stale traffic as if live), and says when the position
  * may be wrong. Taps go to the widget around it, which shows the map's buttons ([MapButtonsState]).
+ *
+ * On the [startPage] it fills the screen between the top bar and the dock under the cards: tilted, heading
+ * up, dark, with its padding ([StartPagePadding]) keeping the car between the cards and Google's logo clear
+ * of them. The next turn and the arrival are then in the top bar and the arrival card, not on the map.
  */
 @Composable
-fun MapWidget() {
+fun MapWidget(startPage: Boolean = false) {
     val context = LocalContext.current
     val preview = LocalInspectionMode.current
+    if (!LocalMapAllowed.current) {
+        MapMessage(stringResource(R.string.widget_map))
+        return
+    }
     val availability = remember { if (preview) null else mapAvailability(context) }
     when (availability) {
         MapAvailability.READY -> {
@@ -201,7 +222,11 @@ fun MapWidget() {
                     }
                 }
             }
-            if (guidance != null && state != GuidanceState.Idle) GuidanceMap(guidance, state, look) else LiveMap(look)
+            if (guidance != null && state != GuidanceState.Idle) {
+                GuidanceMap(guidance, state, look, startPage)
+            } else {
+                LiveMap(look, startPage)
+            }
         }
         MapAvailability.NO_PLAY_SERVICES -> MapMessage(stringResource(R.string.map_no_play_services))
         MapAvailability.NO_KEY -> MapMessage(stringResource(R.string.map_no_key))
@@ -213,7 +238,7 @@ fun MapWidget() {
 private class MapLook(val layer: MapLayer, val onLayer: (MapLayer) -> Unit)
 
 @Composable
-private fun LiveMap(look: MapLook) {
+private fun LiveMap(look: MapLook, startPage: Boolean) {
     val context = LocalContext.current
     val permitted = remember { hasLocationPermission(context) }
     // The road tracker's position, which keeps the best of the providers: listening to each provider here
@@ -229,16 +254,34 @@ private fun LiveMap(look: MapLook) {
         }
     }
     val camera = rememberCameraPositionState { position = Overview }
+    // The start page's heading, kept while the car is slow or still so the map does not spin.
+    var heading by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(location?.latitude, location?.longitude) {
         if (location == null) return@LaunchedEffect
         val here = LatLng(location.latitude, location.longitude)
-        if (camera.position.zoom < FollowZoom - 1) {
+        if (startPage) {
+            heading = cameraHeading(
+                heading,
+                location.bearing.takeIf { location.hasBearing() },
+                location.speed.takeIf { location.hasSpeed() },
+                location.bearingAccuracyDegrees.takeIf { location.hasBearingAccuracy() },
+            )
+        }
+        fun at(zoom: Float) = if (startPage) {
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder().target(here).zoom(zoom).tilt(StartTilt).bearing(heading ?: 0f).build(),
+            )
+        } else {
+            CameraUpdateFactory.newLatLngZoom(here, zoom)
+        }
+        val follow = if (startPage) StartZoom else FollowZoom
+        if (camera.position.zoom < follow - 1) {
             // The first fix: straight to the car, not a long flight from the overview. A move asked for
             // before the map is ready is kept and made once it is, even offline.
-            camera.move(CameraUpdateFactory.newLatLngZoom(here, FollowZoom))
+            camera.move(at(follow))
             return@LaunchedEffect
         }
-        val update = CameraUpdateFactory.newLatLngZoom(here, camera.position.zoom)
+        val update = at(camera.position.zoom)
         try {
             camera.animate(update, 800)
         } catch (e: CancellationException) {
@@ -254,6 +297,7 @@ private fun LiveMap(look: MapLook) {
         GoogleMap(
             modifier = Modifier.matchParentSize(),
             cameraPositionState = camera,
+            contentPadding = if (startPage) StartPagePadding.toPaddingValues() else PaddingValues(),
             properties = MapProperties(
                 isMyLocationEnabled = permitted,
                 isTrafficEnabled = online,
@@ -281,17 +325,34 @@ private fun LiveMap(look: MapLook) {
             PositionStatus.GOOD -> null
         }
         val notes = listOfNotNull(status, if (online) null else stringResource(R.string.map_traffic_offline))
-        if (notes.isNotEmpty()) {
-            Column(
-                Modifier.align(Alignment.BottomStart).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                notes.forEach { MapNote(it) }
-            }
-        }
-        MapButtons(guidance = null, look)
+        MapNotes(notes, startPage)
+        MapButtons(guidance = null, look, startPage = startPage)
     }
 }
+
+/**
+ * What the map is missing, such as the position or the traffic. On the start page at the bottom between the
+ * cards, above Google's logo, so no card hides them.
+ */
+@Composable
+private fun BoxScope.MapNotes(notes: List<String>, startPage: Boolean) {
+    if (notes.isEmpty()) return
+    val place = if (startPage) {
+        Modifier.align(Alignment.BottomCenter)
+            .padding(start = StartPagePadding.start.dp, end = StartPagePadding.end.dp, bottom = 36.dp)
+    } else {
+        Modifier.align(Alignment.BottomStart).padding(12.dp)
+    }
+    Column(
+        place,
+        horizontalAlignment = if (startPage) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        notes.forEach { MapNote(it) }
+    }
+}
+
+private fun MapPadding.toPaddingValues() = PaddingValues(start = start.dp, top = top.dp, end = end.dp, bottom = bottom.dp)
 
 /**
  * Round buttons at the bottom right, shown after a tap on the map ([MapButtonsState]), clear of Google's logo, its copyright line and its compass: the kind
@@ -299,7 +360,7 @@ private fun LiveMap(look: MapLook) {
  * Big enough to hit while driving. The kinds of map open beside the layers button, one tap each.
  */
 @Composable
-private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boolean = false) {
+private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boolean = false, startPage: Boolean = false) {
     val controls = LocalMapControls.current
     val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }
@@ -322,11 +383,18 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
     if (controls == null || !shown) return
     // A tap on a button keeps them shown for the full time again.
     val touched = { controls.buttons.show() }
+    // On the start page they stand above the radio card, at its right edge.
+    val end = if (startPage) (MapPageLayout.Width - MapPageLayout.Radio.right).dp else 12.dp
+    val bottom = if (startPage) {
+        (MapPageLayout.MapBottom - MapPageLayout.Radio.top + MapPageLayout.ButtonsAboveRadio).dp
+    } else {
+        40.dp
+    }
     if (choosing) {
         Row(
             Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 12.dp + MapButtonSize + 12.dp, bottom = 40.dp)
+                .padding(end = end + MapButtonSize + 12.dp, bottom = bottom)
                 .background(Color.Black.copy(alpha = 0.85f), MaterialTheme.shapes.medium)
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -341,7 +409,7 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
         }
     }
     Column(
-        Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 40.dp),
+        Modifier.align(Alignment.BottomEnd).padding(end = end, bottom = bottom),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (guiding) {
@@ -362,12 +430,15 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
                 scope.launch { guidance.setVoice(!voice) }
             }
         }
-        MapButton(
-            if (controls.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-            stringResource(if (controls.fullscreen) R.string.map_fullscreen_exit else R.string.map_fullscreen),
-        ) {
-            touched()
-            controls.onToggleFullscreen()
+        // The start page's map fills the screen already.
+        if (!startPage) {
+            MapButton(
+                if (controls.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                stringResource(if (controls.fullscreen) R.string.map_fullscreen_exit else R.string.map_fullscreen),
+            ) {
+                touched()
+                controls.onToggleFullscreen()
+            }
         }
         MapButton(R.drawable.ic_layers, stringResource(R.string.map_layers), highlighted = choosing) {
             touched()
@@ -422,12 +493,16 @@ private fun MapButton(@DrawableRes icon: Int, description: String, highlighted: 
  * cannot be touched, except for its own round buttons.
  */
 @Composable
-private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook) {
+private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook, startPage: Boolean) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val online = rememberOnline()
     val view = remember {
         NavigationView(context).apply {
             onCreate(null)
+            // Dark, as the rest of the start page, whatever the time of day.
+            if (startPage) setForceNightMode(ForceNightMode.FORCE_NIGHT)
             // The launcher has its own speed sign and warning; the rest would ask for taps while driving.
             setSpeedometerEnabled(false)
             setSpeedLimitIconEnabled(false)
@@ -442,6 +517,29 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook)
     val next by guidance.nextTurn.collectAsStateWithLifecycle()
     LaunchedEffect(view, look.layer) {
         view.getMapAsync { map -> map.mapType = look.layer.googleType }
+    }
+    if (startPage) {
+        LaunchedEffect(view) {
+            view.getMapAsync { map ->
+                val p = StartPagePadding
+                fun px(dp: Float) = (dp * density).toInt()
+                map.setPadding(px(p.start), px(p.top), px(p.end), px(p.bottom))
+                // Heading up, as the live map; the compass would stand between the cards.
+                map.uiSettings.isCompassEnabled = false
+                // Guidance needs the position, but it may have been taken back since: then the SDK's own camera.
+                if (hasLocationPermission(context)) {
+                    try {
+                        map.followMyLocation(GoogleMap.CameraPerspective.TILTED)
+                    } catch (_: SecurityException) {
+                        // Taken back just now; the map stays as the SDK has it.
+                    }
+                }
+            }
+        }
+        // Traffic only while it is live, which the arrival card's LIVE TRAFFIC then says.
+        LaunchedEffect(view, online) {
+            view.getMapAsync { map -> map.isTrafficEnabled = online }
+        }
     }
     DisposableEffect(lifecycle, view) {
         val observer = LifecycleEventObserver { _, event ->
@@ -470,13 +568,16 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook)
         if (state is GuidanceState.Routing) {
             MapNote(stringResource(R.string.navigation_routing, state.name), Modifier.align(Alignment.Center))
         }
-        next?.let { turn ->
-            TurnBanner(turn, Modifier.align(Alignment.TopStart).padding(12.dp).fillMaxWidth(0.62f))
-            // Above Google's logo and copyright line, which must stay visible.
-            Arrival(turn, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 40.dp))
+        // On the start page the next turn is in the top bar and the arrival in its own card.
+        if (!startPage) {
+            next?.let { turn ->
+                TurnBanner(turn, Modifier.align(Alignment.TopStart).padding(12.dp).fillMaxWidth(0.62f))
+                // Above Google's logo and copyright line, which must stay visible.
+                Arrival(turn, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 40.dp))
+            }
         }
-        // The route is ended from the dock's Navigation button, which reads End route meanwhile.
-        MapButtons(guidance, look, guiding = state is GuidanceState.Guiding)
+        // The route is ended on the Navigation screen, which the dock's Map button opens from the start page.
+        MapButtons(guidance, look, guiding = state is GuidanceState.Guiding, startPage = startPage)
     }
 }
 

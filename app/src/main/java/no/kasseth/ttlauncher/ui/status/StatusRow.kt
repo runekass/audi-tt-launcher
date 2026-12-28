@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -67,16 +70,24 @@ private class StatusColors(private val accent: Color) {
  * The row along the top of a screen, after Rune's picture of his Mercedes and the media-screen target: the
  * arrival while a route runs at the left, the internet and the clock at the right, all centred at y 28,
  * without a background and not tappable. Shared, so the map screen can have it too.
+ *
+ * The map start page has the arrival in a card of its own, so it turns [showArrival] off, and puts the next
+ * turn in [middle], just left of the internet sign. [leftReserve] is kept clear for what stands at the left.
  */
 @Composable
-fun StatusRow(modifier: Modifier = Modifier) {
+fun StatusRow(
+    modifier: Modifier = Modifier,
+    showArrival: Boolean = true,
+    leftReserve: Dp = 0.dp,
+    middle: (@Composable RowScope.() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val app = remember { context.applicationContext as? LauncherApplication }
     val accent = MaterialTheme.colorScheme.primary
     val colors = remember(accent) { StatusColors(accent) }
     BoxWithConstraints(modifier.fillMaxWidth().height((StatusRowMiddle * 2).dp)) {
         val sx = maxWidth.value / Frame
-        if (app != null) {
+        if (app != null && showArrival) {
             val guiding by app.guidance.state.collectAsStateWithLifecycle()
             val turn by app.guidance.nextTurn.collectAsStateWithLifecycle()
             // Only while a route runs; without a value, nothing.
@@ -85,11 +96,13 @@ fun StatusRow(modifier: Modifier = Modifier) {
                 ArrivalPart(arrival.time, arrival.distance, colors, Modifier.align(Alignment.CenterStart).offset(x = (ArrivalLeft * sx).dp))
             }
         }
+        val end = (maxWidth.value - ClockRight * sx).coerceAtLeast(0f).dp
         Row(
-            Modifier.align(Alignment.CenterEnd).padding(end = (maxWidth.value - ClockRight * sx).coerceAtLeast(0f).dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = end).widthIn(max = (maxWidth - end - leftReserve).coerceAtLeast(0.dp)),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            middle?.invoke(this)
             if (app != null) {
                 val network by app.network.state.collectAsStateWithLifecycle()
                 // The mobile signal is listened to only while the bars could show.
