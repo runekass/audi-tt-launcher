@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A small chequered flag for the arrival in the status row: a pole and a flag of 4 x 3 squares. Drawn for the
+     launcher. Tinted by the code that shows it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2,1h1.6v18h-1.6z" />
+    <!-- The flag's outline, light, and every other square filled. -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1"
+        android:pathData="M4.1,2.5h13.4v9h-13.4z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.1,2.5h3.35v3h-3.35z M10.8,2.5h3.35v3h-3.35z M7.45,5.5h3.35v3h-3.35z M14.15,5.5h3.35v3h-3.35z M4.1,8.5h3.35v3h-3.35z M10.8,8.5h3.35v3h-3.35z" />
+</vector>

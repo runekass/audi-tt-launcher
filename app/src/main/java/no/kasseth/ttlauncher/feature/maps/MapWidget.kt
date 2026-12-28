@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
-import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.SystemClock
@@ -520,10 +519,9 @@ private fun TurnBanner(turn: NextTurn, modifier: Modifier) {
 /** When the car will arrive, and how far it is. */
 @Composable
 private fun Arrival(turn: NextTurn, modifier: Modifier) {
-    val seconds = turn.secondsLeft ?: return
-    val at = formatTime(ZonedDateTime.now().plusSeconds(seconds.toLong()))
-    val text = turn.metersLeft?.let { stringResource(R.string.navigation_arrival_distance, at, formatDistance(it)) }
-        ?: stringResource(R.string.navigation_arrival, at)
+    val arrival = arrivalText(turn) ?: return
+    val text = arrival.distance?.let { stringResource(R.string.navigation_arrival_distance, arrival.time, it) }
+        ?: stringResource(R.string.navigation_arrival, arrival.time)
     MapNote(text, modifier)
 }
 
@@ -546,30 +544,10 @@ private fun MapNote(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun rememberOnline(): Boolean {
     val context = LocalContext.current
-    val manager = remember { context.getSystemService(ConnectivityManager::class.java) }
-    var online by remember { mutableStateOf(isOnline(manager)) }
-    DisposableEffect(manager) {
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                online = capabilities.reachesInternet()
-            }
-
-            override fun onLost(network: Network) {
-                online = false
-            }
-        }
-        manager.registerDefaultNetworkCallback(callback)
-        onDispose { manager.unregisterNetworkCallback(callback) }
-    }
-    return online
+    // The app's one watch on the network, listened to only while something shows it.
+    val network = remember { (context.applicationContext as? LauncherApplication)?.network } ?: return false
+    return network.state.collectAsStateWithLifecycle().value.online
 }
-
-private fun isOnline(manager: ConnectivityManager) =
-    manager.getNetworkCapabilities(manager.activeNetwork)?.reachesInternet() == true
-
-private fun NetworkCapabilities.reachesInternet() =
-    hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 
 internal fun Location.elapsedRealtimeMillis() = elapsedRealtimeNanos / 1_000_000
 

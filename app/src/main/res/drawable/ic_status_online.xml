@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Online, signal not known, in the status row: Lucide icon "globe" (lucide-static 1.96.0), ISC licence, Copyright (c) 2026 Lucide Icons and
+     Contributors; the full notice is in licenses/lucide-LICENSE.txt. Drawn with a 2 dp line and round ends. Tinted by the code that shows it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M2,12a10,10 0 1,0 20,0a10,10 0 1,0 -20,0" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M12,2a14.5,14.5 0 0,0 0,20 14.5,14.5 0 0,0 0,-20" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M2,12h20" />
+</vector>

@@ -58,9 +58,18 @@ const val CardBottom = 352f
 const val TabsMiddle = 67f
 const val TabsLine = 90f
 
-/** The bar of favourites or shows, with its ‹ › buttons. */
-const val BarTop = 430f
-const val BarBottom = 494f
+/**
+ * The touch area of the bar of favourites or shows, with its ‹ › buttons: 64 dp, round the bar's 48 dp
+ * from y 437 to 485 in Rune's target.
+ */
+const val BarTop = 429f
+const val BarBottom = 493f
+
+/** The previous and next buttons over the wall: centred at these x and this y, this wide. */
+const val StepLeftX = 48f
+const val StepRightX = 976f
+const val StepY = 269f
+const val StepSize = 64f
 
 /** The reflection starts this far under the wall's lower edge and has faded out this far below it. */
 const val ReflectionGap = 3f

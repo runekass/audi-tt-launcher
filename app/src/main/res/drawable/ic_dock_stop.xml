@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The media menu's Stop: Lucide icon "square" (lucide-static 1.96.0), ISC licence, Copyright (c) 2026 Lucide Icons and
+     Contributors; the full notice is in licenses/lucide-LICENSE.txt. Drawn at 32 dp with a 2 dp line (1.5 in the 24 grid) and round ends. Tinted by the code that shows it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-14a2,2 0 0,1 2,-2z" />
+</vector>

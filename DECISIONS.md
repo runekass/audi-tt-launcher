@@ -1091,7 +1091,8 @@ Road messages on the route:
 - **Colours:** the target's ice blue (nearly black #03060F, glow #113A54, the card's glass) is turned to the
   chosen colour with the themes' own tint, so every theme has the same shape in its own colour.
 - **No Home button and no edge arrows** on the media screen for now (Rune): the dock goes home. Settings is
-  at the top right; Search sits beside it for podcasts. Both are 64 dp.
+  at the top right; Search sits beside it for podcasts. Both are 64 dp. *Replaced on 2026-12-28 (Rune): see
+  "the media screen's own menu" below.*
 - **Favourites** in a thinly outlined 64 dp bar, five a page with ‹ ›, opening on the page of the station
   playing (paging in `BarPages.kt`, tested). The Play/Settings bar under it was removed so the dock fits.
 - **Podcasts** use the same background, card and bar: the episode's picture where the large station
@@ -1123,6 +1124,55 @@ Road messages on the route:
   station without one (`tileLogoSources`, tested). They are made one after another, so on a poor signal each
   wait for the site would have left the wall blank. The home widget still tries the site first. And the
   station nearest the large tile is read once a step, not every frame, so a slide only draws.
+- **Home and Messages corners (Rune, 2026-12-28):** not today's HomeButton, but a shape of its own after the
+  new target and Rune's HomeScreen picture, flush with the screen's top corners (`CornerButton`,
+  `CornerGeometry`, shared so the Home screen can have it later; the Home screen is not changed yet). Line
+  1.2 dp along the outline only, a fill darker at the top, the filled icon with a 4 dp glow made once from
+  its shape (`rememberIconGlow`, now shared with the dock). Its colours are ice blue's turned to the theme's
+  accent, as the dock's are. Messages, until what it opens is decided, has its icon dimmed and no glow. On
+  the media screen Settings and Search moved left of the Messages corner, which takes their old place.
+
+## 2026-12-28: the media screen's own menu, edge buttons and status row
+
+- **Why:** Rune wanted the media screen changed first, after media-screen-target.png (2 px to 1 dp) and his
+  Mercedes photo for the status row. This **replaces** his earlier choices of no edge arrows and the shared
+  dock on the media screen.
+- **Own menu instead of the dock**, in the dock's look (`MenuDock`, shared with `Dock`): three 180 dp buttons
+  in the middle. Radio: Station, Stop/Play (lit while playing), Settings. Podcasts: its Search (dimmed
+  until a show is listed), Pause/Play (lit while playing, dimmed with no episode), Settings. Settings left
+  the top right. Other screens keep the launcher's dock. The way out is the Home corner and Back; a running
+  route is reached and ended from Home's dock, as before.
+- **No sign on the large tile:** the menu's middle button shows play or stop; a tap on the tile still starts
+  and stops.
+- **Previous and next station:** round 64 dp buttons over the wall's ends (x 48 and 976, y 269), dark glass
+  with a thin edge and Lucide's filled skip icons in #81919F. They step through every station on the wall, wrapping,
+  with the same `stepIn` as the steering wheel, and the wall slides along. Podcasts has no wall to step
+  through and the right one would lie on the episode list, so they are left out there; the card keeps
+  ⏪15 and 30⏩.
+- **Favourites bar:** 48 dp drawn (y 437-485) inside a 64 dp touch area, the ‹ › buttons likewise. Bar
+  #161E2B at both ends and #46515D in the middle, an even gradient; ‹ › #161E2B (Rune's correction, 2026-12-28, from #161E49 and #183249). The favourite playing (and
+  the show chosen on Podcasts) gets the chosen dock button's light from the same code (`DockLight`,
+  `chosenGlass`, `chosenGlow`), the name white and semibold; its glow follows the bar's round corners at the
+  ends. When nothing in the dock is chosen, no divider is lit any more (before, the first one was).
+- **Station search:** Station opens a search of the app's own stations only: every station at once in large
+  rows with logo and name, usable while driving; a tap plays and closes. Typing only after "I am parked", as
+  in Navigation. Matching in plain Kotlin (`stationsMatching`, tested): every word in any order and case;
+  spaces and dashes do not count.
+- **Status row** (`StatusRow`, shared so the map screen can have it later): centred at y 28, 20 sp, no
+  background, not tappable. Arrival from x 124 (a small flag, the time semibold white, a thin divider, the
+  distance in #DCEBF3), from the same code as the map's Arrival (`arrivalText`), only while guiding; no
+  distance, no divider. The clock ends at x 900 with `formatTime`. The internet sign left of it: Wi-Fi on
+  Wi-Fi; 4 bars on mobile data, unlit ones #3D5567; crossed out when the internet is not reached (validated),
+  however strong the signal; a plain online sign when the strength cannot be read, never guessed bars
+  (`internetIcon`, tested). All colours are ice blue's turned to the theme's accent. Alert banners are only
+  on the Home screen, which does not have the row yet; check them when it does.
+- **One online source:** `NetworkStatus` (core/net) replaces the separate network callbacks in the map and
+  the speed sign. Its state is shared while someone collects it and stops listening when nothing does; the
+  mobile signal is listened to only while the status row shows and the car is not on Wi-Fi.
+- **No new permission:** Android's documentation and the API 37 source show that `getSignalStrength()` and
+  `TelephonyCallback.SignalStrengthsListener` need no permission (only the telephony feature, checked
+  first); the network callback needs `ACCESS_NETWORK_STATE`, which the app already has.
+- **DAB signal:** not built. Only if the XTRONS's DAB app shares its station and signal (see TASKS).
 
 ## 2026-12-27: priority road and the duty to give way
 
