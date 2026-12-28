@@ -1223,3 +1223,47 @@ Road messages on the route:
   the same way, the advance one is left out; if none is, it is shown at that junction like any give way.
   Nothing when the end is not clear: the road splits, stops, goes on past 300 m, has no road number, or
   meets only roads without one there. Two advance plates for the same end show it once.
+
+## 2026-12-28: adding and removing stations
+
+- **Why:** Rune wants to choose the stations on the wall himself. Plan approved 2026-12-28, with nine
+  additions (below).
+- **Where:** the radio's Settings, under the favourites. One list of stations for every profile; favourites
+  and the last station stay per profile. Built-in stations are hidden, never deleted, and can be put back.
+  Added stations are deleted, after one question, only here.
+- **Directory:** Radio Browser (api.radio-browser.info, public domain data, no key). The server list comes
+  from `all.api.radio-browser.info/json/servers`, then the servers are tried in random order. The search sends
+  the name, `countrycode=NO` (unless All countries), `hidebroken`, `is_https=true`, `order=clickcount`,
+  `reverse` and `limit=60`, with the generic User-Agent `TTLauncher/<version>`. A click
+  (`/json/url/<uuid>`) is sent only for a Test play, not for everyday listening (Rune). HLS is left out
+  (Rune). No new dependency: the app's own `fetchText` and kotlinx.serialization.
+- **HTTPS only:** the app has no cleartext setting, so Android blocks http, and it stays that way. The search
+  asks for HTTPS; `playable` checks `url` and `url_resolved`; Test follows every redirect by hand and refuses
+  an http hop or a playlist with only http entries. Counted on 2026-12-28 from the directory's answer: 194
+  Norwegian stations not marked broken, 169 with HTTPS, 166 usable (HTTPS, not HLS, MP3 or AAC). Out because
+  of http: an http copy of NRK Jazz (the app has its own), Norsk Country Radio, Radio-Topp 40, Radio Nordkapp,
+  Radio Vinyl Oslo, Metal Express Radio, Radio Nova, FM101, Radio Modum, Radio Hallingdal, Radio Haugaland,
+  Radio Randsfjord, Bygderadio Vest, Nea Radio, historyradio.org, North & Beyond. Out because of HLS: NRK P1+,
+  NRK P3 Norway, Tune Tribe Radio.
+- **Addresses that expire:** if `url_resolved` holds a token, session or signature (query names such as
+  token, session, sid, sig, expires, auth, hdnts, key-pair-id, listenerid), the station's own `url` is saved
+  and resolved each time it is played (`#ttl-resolve` on the media item, read by a `ResolvingDataSource`),
+  also on reconnect. None of the 166 usable Norwegian stations had one on 2026-12-28; only cache-busters.
+  Playlists (.pls, .m3u) are also resolved when played.
+- **Test:** its own ExoPlayer, so the radio's queue, favourites and last station are untouched. It stops what
+  plays (radio or podcast) and starts it again after Save, Back, a failure, or the screen closing. Save is
+  only offered once the stream plays.
+- **Duplicates:** a station found is marked "In the app" when its `url` or `url_resolved` has the same host and
+  path as a station the app has (scheme, port, query, case and a trailing slash do not count), or the same
+  directory id. Its name can be edited before saving.
+- **Hiding or deleting the station playing:** it plays on, and stays on the wall in its own place (or last,
+  if deleted), until another is chosen. Next and Previous then step from its place. The last visible station
+  has no remove button. A hidden station's favourite is kept but not shown, so it comes back with Put back;
+  deleting removes it from every profile's favourites and last station, in one transaction.
+- **Without the directory:** "could not be reached" or "gave an answer the app could not read"; the app's own
+  stations keep working.
+- **Database 11:** two new tables, `added_stations` and `hidden_stations`; nothing else changes. The migration
+  test is compiled, not run; the upgrade was checked by hand on the emulator (every table's rows the same).
+- **Keyboard:** while the keyboard is open, the media screen's panels leave out the Back bar and the menu, so
+  the field and the list have room (the keyboard's back closes it). This also helps the station and podcast
+  searches.

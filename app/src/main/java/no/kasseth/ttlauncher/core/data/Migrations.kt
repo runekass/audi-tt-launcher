@@ -111,6 +111,20 @@ val Migration9To10 = object : Migration(9, 10) {
     }
 }
 
+/**
+ * Adds the stations Rune saves from the directory and the built-in ones he hides. Only new tables: nothing
+ * saved before is changed, and every built-in station stays visible.
+ */
+val Migration10To11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS added_stations (id TEXT NOT NULL, name TEXT NOT NULL, streamUrl TEXT NOT NULL, " +
+                "logoUrl TEXT, resolveOnPlay INTEGER NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(id))",
+        )
+        db.execSQL("CREATE TABLE IF NOT EXISTS hidden_stations (stationId TEXT NOT NULL, PRIMARY KEY(stationId))")
+    }
+}
+
 val AllMigrations = arrayOf<Migration>(
     Migration1To2,
     Migration2To3,
@@ -121,4 +135,5 @@ val AllMigrations = arrayOf<Migration>(
     Migration7To8,
     Migration8To9,
     Migration9To10,
+    Migration10To11,
 )

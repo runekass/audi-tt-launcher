@@ -25,6 +25,8 @@ import no.kasseth.ttlauncher.core.model.PodcastShow
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.core.model.RadioStation
 import no.kasseth.ttlauncher.core.model.ThemeId
+import kotlinx.coroutines.flow.flowOf
+import no.kasseth.ttlauncher.core.model.StationLists
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -114,7 +116,7 @@ class RadioViewModelTest {
     }
 
     private fun viewModel(repository: ProfileRepository = FakeProfiles(), all: List<RadioStation> = stations) =
-        RadioViewModel(controls, repository, profiles, activeId, guide, all)
+        RadioViewModel(controls, repository, profiles, activeId, guide, flowOf(StationLists(all, all)))
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -281,5 +283,64 @@ class RadioViewModelTest {
         advanceUntilIdle()
         assertEquals(1, failures)
         collecting.cancel()
+    }
+
+    private fun viewModelWith(lists: Flow<StationLists>) =
+        RadioViewModel(controls, FakeProfiles(), profiles, activeId, guide, lists)
+
+    @Test
+    fun aHiddenStationPlaysOnAndStaysOnTheWallUntilAnotherIsChosen() = runTest {
+        profiles.value = listOf(Profile("anna", "Anna", radioFavorites = listOf("b", "c")))
+        val lists = MutableStateFlow(StationLists(stations, stations))
+        val model = viewModelWith(lists)
+        model.play(b)
+        lists.value = StationLists(listOf(a, c), stations)
+        assertEquals(b, model.uiState.value.station)
+        assertEquals(RadioStatus.PLAYING, model.uiState.value.stationStatus)
+        assertEquals(listOf(a, b, c), model.uiState.value.stations)
+        // Its favourite is kept but not shown.
+        assertEquals(listOf("c"), model.uiState.value.favorites)
+        model.next()
+        assertEquals("c", controls.played.last().first)
+        assertEquals(listOf(a, c), model.uiState.value.stations)
+    }
+
+    @Test
+    fun aDeletedStationPlaysOnUntilAnotherIsChosen() = runTest {
+        val added = RadioStation("rb-x", "X", "https://x", added = true)
+        val all = stations + added
+        val lists = MutableStateFlow(StationLists(all, all))
+        val model = viewModelWith(lists)
+        model.play(added)
+        lists.value = StationLists(stations, stations)
+        assertEquals(added, model.uiState.value.station)
+        assertEquals(listOf(a, b, c, added), model.uiState.value.stations)
+        model.next()
+        assertEquals(stations, model.uiState.value.stations)
+    }
+
+    @Test
+    fun aHiddenLastStationIsNotStartedAgain() = runTest {
+        profiles.value = listOf(Profile("anna", "Anna", lastStationId = "b"))
+        val model = viewModelWith(flowOf(StationLists(listOf(a, c), stations)))
+        assertNull(model.uiState.value.station)
+        model.playOrStop()
+        assertEquals("a", controls.played.single().first)
+    }
+
+    @Test
+    fun nextAndPreviousWorkWithOneTwoFiveAndFortyStations() = runTest {
+        for (count in listOf(1, 2, 5, 40)) {
+            val all = (1..count).map { RadioStation("s$it", "Station $it", "https://s$it") }
+            controls.played.clear()
+            val model = viewModelWith(flowOf(StationLists(all, all)))
+            model.play(all.first())
+            model.next()
+            model.previous()
+            model.previous()
+            val expected = listOf(all[0], all[1 % count], all[0], all[Math.floorMod(-1, count)]).map { it.id }
+            assertEquals("with $count stations", expected, controls.played.map { it.first })
+            assertEquals("with $count stations", all, model.uiState.value.stations)
+        }
     }
 }

@@ -5,6 +5,9 @@ package no.kasseth.ttlauncher.core.model
  * [logoUrl] is the broadcaster's current logo, preferred over [logoAsset], the copy bundled with the app
  * (a file name under assets/logos). Without either, the name is shown instead.
  * [nrkChannel] is the channel's name in NRK's programme service, for NRK stations only.
+ * [added] stations were found in the station directory and saved by Rune; the others come with the app.
+ * With [resolveOnPlay], [streamUrl] is a playlist or an address that hands out an expiring one, and is
+ * read again each time the station is played.
  */
 data class RadioStation(
     val id: String,
@@ -13,6 +16,8 @@ data class RadioStation(
     val logoUrl: String? = null,
     val logoAsset: String? = null,
     val nrkChannel: String? = null,
+    val added: Boolean = false,
+    val resolveOnPlay: Boolean = false,
 )
 
 /** [ids] with [id] moved [offset] places, stopping at the ends. Unchanged if [id] is not in it. */

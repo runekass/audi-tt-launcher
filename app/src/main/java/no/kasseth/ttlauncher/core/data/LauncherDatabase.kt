@@ -14,14 +14,17 @@ import androidx.room.RoomDatabase
         EpisodeProgressEntity::class,
         PageEntity::class,
         WidgetEntity::class,
+        AddedStationEntity::class,
+        HiddenStationEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class LauncherDatabase : RoomDatabase() {
     abstract fun pageDao(): PageDao
     abstract fun profileDao(): ProfileDao
     abstract fun podcastDao(): PodcastDao
+    abstract fun stationDao(): StationDao
 
     companion object {
         const val FILE_NAME = "launcher.db"
