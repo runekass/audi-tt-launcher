@@ -36,6 +36,8 @@ fun SettingsScreen(
     onAlerts: () -> Unit,
     onTrips: () -> Unit,
     onTheme: (() -> Unit)?,
+    ownKeyboard: Boolean,
+    onOwnKeyboard: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
@@ -67,6 +69,20 @@ fun SettingsScreen(
             LauncherButton(stringResource(R.string.settings_speed_warning), onSpeedWarning, Modifier.weight(1f))
             LauncherButton(stringResource(R.string.settings_alerts), onAlerts, Modifier.weight(1f))
             LauncherButton(stringResource(R.string.settings_trips), onTrips, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LauncherButton(
+                stringResource(R.string.settings_keyboard_own),
+                { onOwnKeyboard(true) },
+                Modifier.weight(1f),
+                chosen = ownKeyboard,
+            )
+            LauncherButton(
+                stringResource(R.string.settings_keyboard_android),
+                { onOwnKeyboard(false) },
+                Modifier.weight(1f),
+                chosen = !ownKeyboard,
+            )
         }
         LauncherButton(stringResource(R.string.settings_android), onAndroidSettings, Modifier.fillMaxWidth())
         LauncherButton(stringResource(R.string.dock_home_app), onChooseHomeApp, Modifier.fillMaxWidth())

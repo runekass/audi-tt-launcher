@@ -128,6 +128,38 @@ class PlaceSearchTest {
     }
 
     @Test
+    fun `the strip shows the logo only while Google's suggestions are listed`() = runBlocking {
+        val google = FakeGoogle(null, null)
+        val search = search(google)
+        // Before the first search the field's logo is enough.
+        assertFalse("before the first search", showsGoogleLogoInStrip(search.usesGoogle, null, unreachable = false))
+        // Google could not be reached: the address lookup's answers, without the logo.
+        assertFalse(showsGoogleLogoInStrip(search.usesGoogle, search.find("moa"), unreachable = false))
+        google.suggest = HttpAnswer(200, suggestions)
+        val found = search.find("moa")
+        assertTrue(showsGoogleLogoInStrip(search.usesGoogle, found, unreachable = false))
+        // The chosen place could not be reached: its note takes the list's place.
+        assertFalse(showsGoogleLogoInStrip(search.usesGoogle, found, unreachable = true))
+        // Google found nothing: nothing is listed.
+        assertFalse(showsGoogleLogoInStrip(true, PlaceResults.Google(emptyList()), unreachable = false))
+        // Refused: no logo.
+        google.suggest = HttpAnswer(403, "{}")
+        assertFalse(showsGoogleLogoInStrip(search.usesGoogle, search.find("moa s"), unreachable = false))
+    }
+
+    @Test
+    fun `the field shows the logo with Google's answers and before the first search, the magnifier otherwise`() {
+        val listed = PlaceResults.Google(listOf(Suggestion("id", "Moa", null)))
+        assertTrue(showsGoogleLogo(usesGoogle = true, results = null))
+        assertTrue(showsGoogleLogo(usesGoogle = true, results = listed))
+        assertFalse(showsGoogleLogo(usesGoogle = true, results = PlaceResults.Lookup(emptyList())))
+        assertFalse(showsGoogleLogo(usesGoogle = true, results = PlaceResults.Lookup(null)))
+        // Refused or the month's calls used up: Google is no longer used.
+        assertFalse(showsGoogleLogo(usesGoogle = false, results = null))
+        assertFalse(showsGoogleLogo(usesGoogle = false, results = listed))
+    }
+
+    @Test
     fun `when this month's calls are used up, the address lookup is used and nothing is sent`() = runBlocking {
         callsAllowed = false
         val google = FakeGoogle(HttpAnswer(200, suggestions), null)

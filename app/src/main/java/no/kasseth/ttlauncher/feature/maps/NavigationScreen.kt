@@ -24,6 +24,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,8 +43,8 @@ import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 
 /**
  * What the dock's Navigation button opens, in the place search's glass look: the route under way with its
- * End button, searching for a place (typing waits for "I am parked"), the navigation apps, the voice, and
- * the recent places, where a tap on the row starts the route. [route] is the name of the place guided to,
+ * End button, searching for a place (typing waits for "I am parked"), the recent places, where a tap on the
+ * row starts the route, then the navigation apps and the voice. [route] is the name of the place guided to,
  * or null. [budget] is null while loading; it shows in the strip at the bottom.
  */
 @Composable
@@ -94,6 +95,14 @@ fun NavigationScreen(
                         iconTint = look.searchIcon,
                     )
                 }
+                // The recent places right under the search, so they are at hand; then the apps and the voice.
+                item { PlaceNote(stringResource(R.string.navigation_recent), Modifier.padding(top = 8.dp), height = 40.dp) }
+                if (recent.isEmpty()) {
+                    item { PlaceNote(stringResource(R.string.navigation_recent_none)) }
+                }
+                itemsIndexed(recent, key = { _, place -> place.key }) { _, place ->
+                    PlaceRow(place, onGo, onRename)
+                }
                 item {
                     PlaceListRow(
                         stringResource(R.string.navigation_apps),
@@ -113,13 +122,6 @@ fun NavigationScreen(
                         PlaceRowButton(stringResource(R.string.navigation_voice_on), { onVoice(true) }, lit = voice)
                         PlaceRowButton(stringResource(R.string.navigation_voice_off), { onVoice(false) }, lit = !voice)
                     }
-                }
-                item { PlaceNote(stringResource(R.string.navigation_recent), Modifier.padding(top = 8.dp), height = 40.dp) }
-                if (recent.isEmpty()) {
-                    item { PlaceNote(stringResource(R.string.navigation_recent_none)) }
-                }
-                itemsIndexed(recent, key = { _, place -> place.key }) { _, place ->
-                    PlaceRow(place, onGo, onRename)
                 }
                 item { PlaceNote(stringResource(R.string.navigation_explanation), Modifier.padding(vertical = 8.dp)) }
             }
@@ -143,8 +145,9 @@ fun NavigationScreen(
  * The glass field for a place or address, and what Google finds as suggestions under it, or Android's
  * address lookup when Google cannot be used. The results come while typing, once it pauses
  * ([typedSearch]); the keyboard's Search looks up at once and puts the keyboard away. A tap on a row starts
- * the route at once, under the words typed. Google's logo is in the strip at the bottom of the list, with
- * Google's answers or before the first search ([showsGoogleLogo]). Only open while parked. This screen never
+ * the route at once, under the words typed. Google's logo stands at the start of the field while Google is
+ * used ([showsGoogleLogo]), and in the strip at the bottom of the list while Google's suggestions are listed
+ * ([showsGoogleLogoInStrip]). Only open while parked. This screen never
  * shows a map: Google's text may not be shown with one.
  */
 @Composable
@@ -166,6 +169,7 @@ fun PlaceSearchScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     // One lookup at a time: a newer one, typed or asked for, replaces the one still running.
     var lookup by remember { mutableStateOf<Job?>(null) }
     val lookUp = { text: String, wait: Long ->
@@ -210,8 +214,9 @@ fun PlaceSearchScreen(
     val run = KeyboardActionHandler {
         val text = field.text.toString().trim()
         if (text.isNotEmpty()) {
-            // Out of the way, so every result shows.
+            // Either keyboard out of the way, so every result shows.
             keyboard?.hide()
+            focusManager.clearFocus()
             lookUp(text, 0L)
         }
     }
@@ -222,7 +227,9 @@ fun PlaceSearchScreen(
         is PlaceResults.Lookup -> found.places?.size
         null -> null
     }
-    val logo = showsGoogleLogo(search.usesGoogle, found)
+    // In the field while Google is used; in the strip only while its suggestions are listed.
+    val fieldLogo = showsGoogleLogo(search.usesGoogle, found)
+    val stripLogo = showsGoogleLogoInStrip(search.usesGoogle, found, unreachable)
     val reason = when (fallback) {
         PlaceFallback.REFUSED -> R.string.places_fallback_refused
         PlaceFallback.BUDGET -> R.string.places_fallback_budget
@@ -238,6 +245,7 @@ fun PlaceSearchScreen(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Search),
                 onKeyboardAction = run,
                 modifier = Modifier.focusRequester(focus),
+                googleLogo = fieldLogo,
             )
         },
         list = {
@@ -266,7 +274,7 @@ fun PlaceSearchScreen(
             }
         },
         strip = when {
-            logo -> { { StripSpacer(); GoogleMapsLogo() } }
+            stripLogo -> { { StripSpacer(); GoogleMapsLogo() } }
             reason != null -> { { PlaceStripNote(stringResource(reason)) } }
             else -> null
         },

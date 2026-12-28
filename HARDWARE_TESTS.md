@@ -462,3 +462,21 @@ road (diamond) for these checks.
 | With the keyboard open, at least one row and the logo strip show above it | |
 | Without coverage, the address lookup's answer or "could not be reached" shows without the Google Maps logo | |
 | The Navigation screen's rows and Rename have the same look; Rename's Save, Cancel and Done work | |
+
+## 24. The launcher's own keyboard
+
+| Check | Result |
+|---|---|
+| In the place search, the stations, the podcasts and the names, our keyboard opens and Android's (XTRONS's) never does as well | |
+| The keys look like the picture and are easy to hit on the touch screen, also between keys and at the edges | |
+| Typing is quick enough: no letters lost when typing fast, and none typed twice | |
+| A held backspace deletes on after a short wait, then faster | |
+| Names start with a capital and go on in small letters; 123 gives digits and - / & ( ) ' : # + @ ° " | |
+| Back, or Done, closes the keyboard; a second Back leaves the screen | |
+| A long press in the field gives Paste; a paste longer than the field allows is left out | |
+| Settings → Android's keyboard brings back the head unit's own keyboard, and Launcher's keyboard ours | |
+| Search in the place, podcast and directory searches closes the keyboard so the results show; a tap in the field opens it again | |
+| With our keyboard open on the media screen, the Back bar and the menu give the list their room | |
+| The place search's field has the Google Maps logo at its start while Google answers, and the magnifier without coverage | |
+| The place screens look the same with the head unit's system bars hidden, and keep clear of them if they show | |
+| The pages, favourites and profiles are the same after the update as before | |

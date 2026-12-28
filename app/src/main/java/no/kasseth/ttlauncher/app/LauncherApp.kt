@@ -80,6 +80,7 @@ import no.kasseth.ttlauncher.feature.maps.Place
 import no.kasseth.ttlauncher.feature.maps.PlaceNameScreen
 import no.kasseth.ttlauncher.feature.maps.PlaceSearchScreen
 import no.kasseth.ttlauncher.feature.radio.RadioViewModel
+import no.kasseth.ttlauncher.feature.keyboard.WithLauncherKeyboard
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.screenBackground
@@ -131,8 +132,10 @@ fun LauncherApp(
     val activeProfile = profiles.find { it.id == session.activeId }
 
     val theme = activeProfile?.theme ?: ThemeId.NEUTRAL
-    val accents = profileViewModel.settings.collectAsStateWithLifecycle().value.accents
+    val globalSettings by profileViewModel.settings.collectAsStateWithLifecycle()
+    val accents = globalSettings.accents
     LauncherTheme(theme, accents[theme]) {
+        WithLauncherKeyboard(globalSettings.ownKeyboard) {
         Surface(
             modifier = Modifier.fillMaxSize().screenBackground(),
             color = Color.Transparent,
@@ -316,6 +319,8 @@ fun LauncherApp(
                     onAlerts = { destination = Destination.ALERTS },
                     onTrips = { destination = Destination.TRIPS },
                     onTheme = { destination = Destination.THEME }.takeUnless { loadFailed || activeProfile == null },
+                    ownKeyboard = globalSettings.ownKeyboard,
+                    onOwnKeyboard = profileViewModel::setOwnKeyboard,
                     onClose = goHome,
                 )
                 destination == Destination.THEME && activeProfile != null -> {
@@ -653,6 +658,7 @@ fun LauncherApp(
                     onCancel = goHome,
                 )
             }
+        }
         }
     }
 }

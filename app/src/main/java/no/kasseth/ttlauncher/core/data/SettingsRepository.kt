@@ -32,6 +32,7 @@ interface SettingsRepository {
     suspend fun setSpeedWarningDelay(seconds: Int)
     /** [key] is one of the theme's colours; each theme remembers its own. */
     suspend fun setAccent(theme: ThemeId, key: String)
+    suspend fun setOwnKeyboard(on: Boolean)
 }
 
 class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -56,6 +57,7 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                 speedWarningDelaySeconds = saved[SpeedDelay]?.takeIf { it in GlobalSettings.SpeedDelays }
                     ?: defaults.speedWarningDelaySeconds,
                 accents = ThemeId.entries.mapNotNull { theme -> saved[accentKey(theme)]?.let { theme to it } }.toMap(),
+                ownKeyboard = saved[OwnKeyboard] ?: defaults.ownKeyboard,
             )
         }
 
@@ -116,6 +118,10 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         store.edit { it[accentKey(theme)] = key }
     }
 
+    override suspend fun setOwnKeyboard(on: Boolean) {
+        store.edit { it[OwnKeyboard] = on }
+    }
+
     private companion object {
         val Mode = stringPreferencesKey("startup_mode")
         val Timeout = intPreferencesKey("discovery_timeout_seconds")
@@ -127,6 +133,7 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         val MarginMode = stringPreferencesKey("speed_warning_margin_mode")
         val MarginPercent = intPreferencesKey("speed_margin_percent")
         val SpeedDelay = intPreferencesKey("speed_warning_delay_seconds")
+        val OwnKeyboard = booleanPreferencesKey("own_keyboard")
 
         val OldMarginLimits = listOf(30, 50, 60, 80, 90, 110)
 

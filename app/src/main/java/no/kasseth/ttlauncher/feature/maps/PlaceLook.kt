@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
@@ -62,6 +60,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.feature.keyboard.KeyboardField
+import no.kasseth.ttlauncher.feature.keyboard.keyboardOpen
 import no.kasseth.ttlauncher.ui.status.StatusRow
 import no.kasseth.ttlauncher.ui.theme.HomeCorner
 import no.kasseth.ttlauncher.ui.theme.IceBlue
@@ -112,12 +112,15 @@ private val Shape = RoundedCornerShape(Radius)
 private val TextStart = 63.dp
 private val IconCentre = 32.dp
 
+/** The logo in the field: 98 x 18 dp with 10 dp clear on each side, so the text starts 118 dp in. */
+private val LogoTextStart = 10.dp + 18.dp * (98f / 18f) + 10.dp
+private val LogoLift = 2.5.dp
+
 /**
  * A screen of the place search's look: Home in the top corner and the status row as on the media screen,
  * [field] at the picture's place and a glass box under it with [list], down to the keyboard. [strip] is
  * at the bottom of the box, always above the keyboard.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlaceScreen(
     onHome: () -> Unit,
@@ -131,8 +134,9 @@ fun PlaceScreen(
         val start = (BoxLeft * sx).dp
         val width = ((BoxRight - BoxLeft) * sx).dp
         // Less room under the box while the keyboard is open, so more of the list shows.
-        val bottom = if (WindowInsets.isImeVisible) 8.dp else 16.dp
-        Column(Modifier.fillMaxSize().imePadding().padding(bottom = bottom)) {
+        val bottom = if (keyboardOpen()) 8.dp else 16.dp
+        // Clear of the system bars as the media screen is; with them hidden, as on the head unit, nothing moves.
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(bottom = bottom)) {
             if (field != null) {
                 Box(Modifier.padding(start = start, top = FieldTop.dp).width(width).height(FieldHeight.dp)) { field() }
             }
@@ -150,7 +154,7 @@ fun PlaceScreen(
                 }
             }
         }
-        StatusRow(Modifier.align(Alignment.TopStart))
+        StatusRow(Modifier.align(Alignment.TopStart).safeDrawingPadding())
         HomeCorner(onHome, Modifier.align(Alignment.TopStart))
     }
 }
@@ -170,7 +174,9 @@ private fun DrawScope.listGlass(look: PlaceLook) {
 
 /**
  * The glass field: [icon] at the start, the text in 28 sp, and a clear button with a 64 dp touch area at
- * the end while there is text. [placeholder] shows while it is empty; at most [maxLength] characters.
+ * the end while there is text. [placeholder] shows while it is empty; at most [maxLength] characters. With
+ * [googleLogo], Google's official Google Maps logo stands at the start in place of [icon], unchanged and 18 dp
+ * high with its clear space, and the text starts after it.
  */
 @Composable
 fun PlaceField(
@@ -181,11 +187,14 @@ fun PlaceField(
     onKeyboardAction: KeyboardActionHandler,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int = R.drawable.ic_search,
+    googleLogo: Boolean = false,
 ) {
     val look = rememberPlaceLook()
+    val textStart = if (googleLogo) LogoTextStart else TextStart
+    KeyboardField(state, maxLength, keyboardOptions, onKeyboardAction) { keyboard ->
     BasicTextField(
         state = state,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().then(keyboard),
         inputTransformation = InputTransformation.maxLengthReject(maxLength),
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = TextStyle(color = Color.White, fontSize = 28.sp),
@@ -194,13 +203,19 @@ fun PlaceField(
         onKeyboardAction = onKeyboardAction,
         decorator = { inner ->
             Box(Modifier.fillMaxSize().drawBehind { fieldGlass(look) }, contentAlignment = Alignment.CenterStart) {
-                Icon(
-                    painterResource(icon),
-                    contentDescription = null,
-                    tint = look.searchIcon,
-                    modifier = Modifier.offset(x = IconCentre - 16.dp).size(32.dp),
-                )
-                Box(Modifier.padding(start = TextStart, end = 64.dp).fillMaxWidth()) {
+                if (googleLogo) {
+                    // 10 dp clear at its left, right and top and 5 dp under it (in GoogleMapsLogo); moved up
+                    // by half the difference, so the logo itself is in the middle of the field's height.
+                    GoogleMapsLogo(Modifier.offset(y = -LogoLift))
+                } else {
+                    Icon(
+                        painterResource(icon),
+                        contentDescription = null,
+                        tint = look.searchIcon,
+                        modifier = Modifier.offset(x = IconCentre - 16.dp).size(32.dp),
+                    )
+                }
+                Box(Modifier.padding(start = textStart, end = 64.dp).fillMaxWidth()) {
                     if (state.text.isEmpty()) {
                         Text(placeholder, color = look.grey, fontSize = 28.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -212,6 +227,7 @@ fun PlaceField(
             }
         },
     )
+    }
 }
 
 /** The field's glass: a soft glow round it, the fill, and a 1.5 dp edge. */
