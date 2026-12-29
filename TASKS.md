@@ -122,6 +122,13 @@ One pull request per step, each planned and approved on its own.
   messages corner covers the clock at 240; the place search's suggestion list has room for one row at 213
   and almost none at 240 above the keyboard. Solved by drawing every screen at least 1024 x 600 dp
   (2026-12-28, pull request feature/fit-head-unit; seen on the emulator, not yet in the car)
+- [x] Frosted glass, alerts and the Messages corner (built 2026-12-29, pull request feature/frosted-glass,
+  stacked on feature/fit-head-unit; seen on the emulator, not yet in the car): one painted glass, no live blur,
+  for the map cards, the notices and the profile offer, the alerts, the dock, the media menu and the top bar,
+  drawn once per size. The alert banner in the glass on every page: normal alerts in the accent, urgent ones
+  keep amber and red with an edge in their colour, the mute a quiet round glass button. The map page and
+  the widget pages share one top bar with the Messages corner (dimmed). The media card joined to the large
+  tile at 1280 x 720. Tests: text contrast on the glass in every colour, the alert colours, the card's place
 - [ ] 3 The turn window: opens 150 m before a turn (one named constant), on the right, x 739-997, y 83-491,
   in place of the radio card (the arrival card is top left now). The distance, the road name, a progress bar, a large arrow, and the lanes when
   Google gives them. Data from `NavUpdatesService`. Closes after the turn; stays open if the next turn is also

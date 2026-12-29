@@ -1510,3 +1510,32 @@ room is unchanged. Android's text size setting still counts.
   the clock and the new end of Settings' last line. At 213 and 240 they are the same as at 160 apart from
   Google's maps. Not yet seen on the XTRONS.
 
+## 2026-12-29: painted glass, alerts in glass, one top bar
+From Rune's plan after #30 (pull request G) and his glass pictures.
+- **Painted, not blurred.** One glass (`ui/theme/Glass.kt`) for the map cards, the notices, the profile offer,
+  the alert banner, the dock, the media screen's menu and the top bar. Each part makes its brushes once for its
+  size (`drawWithCache`) and only draws them after that. The fill is opaque: at 97 % the map's white labels
+  still showed sharply through it.
+- **The colours.** The cards' fill runs from #192C3C at the top to #131F2E at the bottom, a little darker than
+  before, so that with a streak over it the middle is about Rune's #1B2D3C. A light of 35 % in the top left
+  corner (reaching 60 dp, so every card is lit alike) gives about #234256 there, a weaker one in the bottom
+  right, and two sets of faint (1.5 % and 1 %), wide diagonal streaks. The edge is brightest at the top left.
+  The dock's band runs #142029 to #171F2A with the streaks, the top bar #0E1F2F to #13283C. In other colours
+  the lights and edges follow the accent, the fill stays dark blue. Sport and Neutral keep their tiles.
+- **Contrast.** Tested in every colour: inside the cards' padding text has at least 10:1, secondary text 7:1
+  and the accent 4.5:1, with a streak at its brightest; in the middle half of a card, where the speed, the
+  station and an alert's title are, text reads at least as well as on the old cards. In the lit top left
+  corner, with a streak over it, contrast is up to about 15 % lower than before, still above those limits:
+  the price of the light Rune measured. One constant (`TopLightAlpha`) makes it weaker.
+- **Alerts.** The banner has the glass on every page and on the full-screen map. Normal alerts have the bar,
+  icon and edge in the accent. High and critical keep amber and red in every theme, with an edge in their
+  colour and no light behind the icon. The red is now #FF3B30 (was #D0101E), so it stands out on the glass at
+  least as much as on black (tested). Amber on the glass is about 8:1 where it was about 11:1 on black; the
+  edge and bar in amber make up for it. The mute is a round glass button with the same touch area.
+- **One top bar** (`PageTopBar`) for the map page and the widget pages: Home, the name tab, the next turn (map
+  page) or the page count and notice (widget pages), the muted sign, the internet, the clock, and the
+  Messages corner, dimmed and not tappable until Rune decides what it shows.
+- **The media card** starts at the large tile's right edge on every width (`mediaCardSpan`): at 1280 x 720 the
+  tile keeps its size while the card's left edge was scaled, which left 9 dp between them.
+- **Frame times** on the emulator, 40 s of driving on the map page: 1957 frames, median 16 ms, 99th percentile
+  17 ms, 2.0 % janky, against 2020 frames, 16 ms, 20 ms and 2.1 % before. Not yet measured on the XTRONS.

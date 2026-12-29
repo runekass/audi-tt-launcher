@@ -1,18 +1,9 @@
 package no.kasseth.ttlauncher.feature.home
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layoutId
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import no.kasseth.ttlauncher.feature.maps.TurnArrow
 import no.kasseth.ttlauncher.feature.maps.mapPageGeometry
-import no.kasseth.ttlauncher.feature.maps.topBarTurnPlaces
-import no.kasseth.ttlauncher.ui.status.StatusSigns
-import no.kasseth.ttlauncher.ui.status.statusSignsEnd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,10 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -62,25 +49,20 @@ import no.kasseth.ttlauncher.feature.maps.GuidanceState
 import no.kasseth.ttlauncher.feature.maps.LocalMapControls
 import no.kasseth.ttlauncher.feature.maps.MapPageLayout
 import no.kasseth.ttlauncher.feature.maps.MapWidget
-import no.kasseth.ttlauncher.feature.maps.NextTurn
 import no.kasseth.ttlauncher.feature.maps.arrivalCard
 import no.kasseth.ttlauncher.feature.maps.formatDistance
 import no.kasseth.ttlauncher.feature.maps.rememberOnline
-import no.kasseth.ttlauncher.feature.maps.topBarTurn
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.radio.RadioCardContent
 import no.kasseth.ttlauncher.feature.speed.SpeedCardContent
 import no.kasseth.ttlauncher.feature.widgets.formatTime
-import no.kasseth.ttlauncher.ui.theme.HomeCorner
-import no.kasseth.ttlauncher.ui.theme.LocalSkin
 import no.kasseth.ttlauncher.ui.theme.MapCard
-import no.kasseth.ttlauncher.ui.theme.NameTab
 
 /**
  * The fixed first page, after Rune's map pictures: the map from the top bar to the dock, with the arrival
  * (while guiding) at the top left, the speed and limit at the bottom left, the radio at the bottom right and
- * alerts at the top between them, then the [notice] and the [banner]. The top bar has Home, the driver's name,
- * the next turn while guiding, the muted sign, the internet and the clock. The places are scaled to the room
+ * alerts at the top between them, then the [notice] and the [banner]. The top bar ([PageTopBar]) has Home, the
+ * driver's name, the next turn while guiding, the muted sign, the internet, the clock and the Messages corner. The places are scaled to the room
  * the page has ([mapPageGeometry]); the cards are drawn at that scale, their buttons never under 48 dp.
  */
 @Composable
@@ -96,7 +78,6 @@ fun MapStartPage(
     val app = if (LocalInspectionMode.current) null else remember { context.applicationContext as? LauncherApplication }
     val guiding = app?.guidance?.state?.collectAsStateWithLifecycle()?.value is GuidanceState.Guiding
     val turn = app?.guidance?.nextTurn?.collectAsStateWithLifecycle()?.value
-    val muted = app?.alerts?.muted?.collectAsStateWithLifecycle()?.value == true
     val online = rememberOnline()
     val buttons = LocalMapControls.current?.buttons
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -108,7 +89,7 @@ fun MapStartPage(
         ) {
             MapWidget(page)
         }
-        MapTopBar(profileName, onHome, onProfile, guiding, turn, muted)
+        PageTopBar(profileName, onHome, onProfile, guiding, turn)
         // The start page's map always shows traffic while online, so live traffic is said then.
         arrivalCard(guiding, turn, online, trafficShown = true)?.let { arrival ->
             Scaled(page.arrival, page.scale, fixedHeight = false) {
@@ -166,113 +147,6 @@ private fun MapNotice(text: String, isError: Boolean) {
         )
     }
 }
-
-/**
- * The top bar: Home, the name tab, the next turn while guiding, then the muted sign, the internet and the
- * clock. The turn stands as in the picture ([topBarTurnPlaces]): the road name centred and cut with dots short
- * of the name tab and the distance.
- */
-@Composable
-private fun MapTopBar(
-    profileName: String,
-    onHome: () -> Unit,
-    onProfile: (() -> Unit)?,
-    guiding: Boolean,
-    turn: NextTurn?,
-    muted: Boolean,
-) {
-    val bar = LocalSkin.current.topBar
-    val look = if (bar != null) {
-        Modifier.background(bar.color).drawBehind {
-            val line = 1.dp.toPx()
-            drawRect(bar.line, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
-        }
-    } else {
-        Modifier
-    }
-    val next = topBarTurn(guiding, turn)
-    val distance = next?.let { formatDistance(it.meters) }
-    val description = next?.let { shown -> shown.road?.let { stringResource(R.string.map_next_turn, distance!!, it) } ?: distance }
-    Layout(
-        content = {
-            NameTab(R.drawable.ic_person, profileName, onProfile, Modifier.layoutId(TabId))
-            if (next != null && distance != null) {
-                next.road?.let {
-                    Text(
-                        it,
-                        modifier = Modifier.layoutId(RoadId).clearAndSetSemantics {},
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 20.sp,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    distance,
-                    modifier = Modifier.layoutId(DistanceId).clearAndSetSemantics { contentDescription = description.orEmpty() },
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-                turn?.arrow?.let {
-                    Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.layoutId(ArrowId).size(TurnArrow.dp))
-                }
-            }
-            StatusSigns(Modifier.layoutId(SignsId), muted = muted)
-            HomeCorner(onHome, Modifier.layoutId(CornerId))
-        },
-        modifier = Modifier.fillMaxWidth().height(MapPageLayout.MapTop.dp).then(look),
-    ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        fun find(id: String) = measurables.firstOrNull { it.layoutId == id }
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        // The tab and the corner reach below the bar with their 64 dp touch height.
-        val tall = Constraints(maxWidth = constraints.maxWidth)
-        val tab = find(TabId)!!.measure(tall)
-        val signs = find(SignsId)!!.measure(loose)
-        val corner = find(CornerId)!!.measure(tall)
-        val distancePlaceable = find(DistanceId)?.measure(loose)
-        val arrow = find(ArrowId)?.measure(loose)
-        val signsRight = width - statusSignsEnd(width.toDp().value).dp.roundToPx()
-        val signsLeft = signsRight - signs.width
-        val places = distancePlaceable?.let {
-            topBarTurnPlaces(
-                width = width.toDp().value,
-                // The tab's slant at the height of the text.
-                tabRight = tab.width.toDp().value - TabSlantAtText,
-                signsLeft = signsLeft.toDp().value,
-                distanceWidth = it.width.toDp().value,
-            )
-        }
-        val road = places?.takeIf { it.hasName }?.let { p ->
-            find(RoadId)?.measure(Constraints.fixedWidth((p.nameRight - p.nameLeft).dp.roundToPx()))
-        }
-        layout(width, height) {
-            fun middle(p: androidx.compose.ui.layout.Placeable) = (height - p.height) / 2
-            tab.place(0, 0)
-            if (places != null) {
-                road?.place(places.nameLeft.dp.roundToPx(), middle(road))
-                distancePlaceable.place(places.distanceRight.dp.roundToPx() - distancePlaceable.width, middle(distancePlaceable))
-                arrow?.place(places.arrowLeft.dp.roundToPx(), middle(arrow))
-            }
-            signs.place(signsLeft, middle(signs))
-            corner.place(0, 0)
-        }
-    }
-}
-
-private const val TabId = "tab"
-private const val RoadId = "road"
-private const val DistanceId = "distance"
-private const val ArrowId = "arrow"
-private const val SignsId = "signs"
-private const val CornerId = "corner"
-
-/** How far left of the name tab's top corner its slant is at the height of the text. */
-private const val TabSlantAtText = 18.5f
 
 /** The flag, the time of arrival and the distance left; LIVE TRAFFIC under them only while it is live. */
 @Composable

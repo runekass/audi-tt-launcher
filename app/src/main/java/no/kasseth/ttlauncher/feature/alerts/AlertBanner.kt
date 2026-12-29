@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,14 +39,24 @@ import kotlin.math.roundToInt
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.app.LauncherApplication
 import no.kasseth.ttlauncher.feature.speed.SpeedSign
+import no.kasseth.ttlauncher.ui.theme.GlassLight
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
-import no.kasseth.ttlauncher.ui.theme.NormalAlertWhite
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
+import no.kasseth.ttlauncher.ui.theme.MapCard
 import no.kasseth.ttlauncher.ui.theme.WarningAmber
 
 private val BannerHeight = 88.dp
 private val MuteSize = 64.dp
-private val CriticalRed = Color(0xFFD0101E)
-private val HighAmber = WarningAmber
+
+/**
+ * Urgent alerts keep these in every theme. The red is brighter than the black banner's was, so it stands
+ * out at least as much on the glass, which has no light behind it for these (AlertColoursTest).
+ */
+internal val CriticalRed = Color(0xFFFF3B30)
+internal val HighAmber = WarningAmber
+
+/** The bar along the banner's left side. */
+private val PriorityBar = 10.dp
 
 /**
  * The alerts under way, over the top of the home screen: the most important one large, with its distance
@@ -96,21 +108,33 @@ private fun AlertBannerContent(
     modifier: Modifier,
     muteSize: Dp = MuteSize,
 ) {
+    val colour = main.priority.color()
+    // An urgent alert's edge is in its own colour, so it is seen at a glance, and its glass has no light behind
+    // the icon; the others have the glass's.
+    val urgent = main.priority == AlertPriority.HIGH || main.priority == AlertPriority.CRITICAL
+    MapCard(
+        modifier.fillMaxWidth().height(maxOf(BannerHeight, muteSize + 8.dp)),
+        edge = if (urgent) listOf(colour, colour.copy(alpha = 0.75f), colour.copy(alpha = 0.5f)) else null,
+        tileEdge = if (urgent) colour else null,
+        lit = !urgent,
+    ) {
+        AlertRow(main, small, muted, onMute, muteSize, colour)
+    }
+}
+
+@Composable
+private fun AlertRow(main: Alert, small: List<Alert>, muted: Boolean, onMute: () -> Unit, muteSize: Dp, colour: Color) {
     Row(
-        modifier
-            .fillMaxWidth()
-            .height(maxOf(BannerHeight, muteSize + 8.dp))
-            .clip(MaterialTheme.shapes.medium)
-            .background(Color.Black.copy(alpha = 0.9f)),
+        Modifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(Modifier.width(10.dp).fillMaxHeight().background(main.priority.color()))
+        Box(Modifier.width(PriorityBar).fillMaxHeight().background(colour))
         val limit = main.limitKmh
         if (limit != null) {
             SpeedSign(limit, over = false, Modifier.size(60.dp))
         } else {
-            Icon(painterResource(main.type.icon), contentDescription = null, Modifier.size(56.dp), tint = main.priority.color())
+            Icon(painterResource(main.type.icon), contentDescription = null, Modifier.size(56.dp), tint = colour)
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -138,17 +162,32 @@ private fun AlertBannerContent(
                 tint = alert.priority.color(),
             )
         }
-        Box(
-            Modifier.padding(end = 12.dp).size(muteSize).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onMute),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on),
-                contentDescription = stringResource(if (muted) R.string.alert_unmute else R.string.alert_mute),
-                modifier = Modifier.size(34.dp),
-                tint = if (muted) WarningAmber else Color.White,
-            )
-        }
+        MuteButton(muted, onMute, muteSize, Modifier.padding(end = 12.dp))
+    }
+}
+
+/**
+ * A quiet round glass button: a faint fill and a thin edge, the speaker in the text's colour, or amber while
+ * muted. The whole circle, [size] across, is its touch area.
+ */
+@Composable
+private fun MuteButton(muted: Boolean, onMute: () -> Unit, size: Dp, modifier: Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val glass = LocalSkin.current.topBar != null
+    val edge = if (glass) remember(accent) { GlassLight(accent) }.edgeMiddle else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    Box(
+        modifier.size(size).clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, edge, CircleShape)
+            .clickable(onClick = onMute),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on),
+            contentDescription = stringResource(if (muted) R.string.alert_unmute else R.string.alert_mute),
+            modifier = Modifier.size(34.dp),
+            tint = if (muted) WarningAmber else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -181,7 +220,8 @@ private fun distanceText(meters: Int): String =
 private fun AlertPriority.color(): Color = when (this) {
     AlertPriority.CRITICAL -> CriticalRed
     AlertPriority.HIGH -> HighAmber
-    AlertPriority.NORMAL -> NormalAlertWhite
+    // Road works and the like follow the theme's colour; only urgent alerts have colours of their own.
+    AlertPriority.NORMAL -> MaterialTheme.colorScheme.primary
     AlertPriority.LOW -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 

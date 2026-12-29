@@ -44,8 +44,8 @@ class Skin(
     val tile: Brush = if (tileAcross) Brush.linearGradient(tileColors) else Brush.verticalGradient(tileColors)
 }
 
-/** A bar of [color] across the top, with a thin [line] under it. */
-class TopBarLook(val color: Color, val line: Color, val height: Dp = BarHeight)
+/** A bar across the top from [color] to [bottom], with a thin [line] under it. */
+class TopBarLook(val color: Color, val line: Color, val height: Dp = BarHeight, val bottom: Color = color)
 
 /**
  * The dock. With a [color], it is a flat band across the bottom with a line in the accent on top, the names
@@ -149,7 +149,12 @@ private fun eleganceSkin(accent: Color) = Skin(
     font = FontFamily.Default,
     // Thinner would suit the style, but is hard to read in sunlight.
     clockWeight = FontWeight.Light,
-    topBar = TopBarLook(color = Color(0xFF0F2030), line = tintOf(Color(0xFF6DB8E2), accent, base = IceBlueColor)),
+    // Slightly lighter towards the bottom, as in Rune's glass picture.
+    topBar = TopBarLook(
+        color = Color(0xFF0E1F2F),
+        bottom = Color(0xFF13283C),
+        line = tintOf(Color(0xFF6DB8E2), accent, base = IceBlueColor),
+    ),
     dock = DockLook(height = 82.dp, color = Color(0xFF1C222E)),
     chosen = ChosenLook(
         top = tintOf(Color(0xFF17384B), accent, base = IceBlueColor),

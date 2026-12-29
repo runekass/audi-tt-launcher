@@ -10,5 +10,3 @@ val CarSpeedWhite = Color.White
 /** A warning that is not urgent, and a reminder that the sound is off. */
 val WarningAmber = Color(0xFFFFB300)
 
-/** An alert of normal priority in the banner, which is black in every theme. */
-val NormalAlertWhite = Color.White

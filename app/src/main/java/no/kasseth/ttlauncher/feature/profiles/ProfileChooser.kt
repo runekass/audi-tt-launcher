@@ -1,6 +1,5 @@
 package no.kasseth.ttlauncher.feature.profiles
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +11,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.core.model.Profile
 import no.kasseth.ttlauncher.feature.home.LauncherButton
-import no.kasseth.ttlauncher.ui.theme.LocalSkin
+import no.kasseth.ttlauncher.ui.theme.MapCard
 import no.kasseth.ttlauncher.ui.theme.Tile
 
 /**
@@ -117,12 +115,8 @@ fun ProfileOffer(
 ) {
     val only = offered.singleOrNull()
     val message = if (only != null) stringResource(R.string.offer_one, only.name) else stringResource(R.string.offer_several)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = LocalSkin.current.shape,
-        color = MaterialTheme.colorScheme.background,
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-    ) {
+    // In the glass of the alerts and notices over it; in the other themes, framed in the accent as before.
+    MapCard(Modifier.fillMaxWidth(), tileEdge = MaterialTheme.colorScheme.primary) {
         Row(
             modifier = Modifier.padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
