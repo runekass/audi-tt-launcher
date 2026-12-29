@@ -1610,3 +1610,13 @@ the turn window.
   (13 / 14 / 15), 2.1 %. With a route and the SDK's simulator, blurred 16 / 16 / 17 ms (14 / 14 / 15), 1.6 %;
   painted 16 / 16 / 18 ms (14 / 15 / 16), 1.5 %. The app's memory (PSS) was within the same range with and
   without (241 to 261 MB without a route, 282 to 307 MB with). Not yet measured on the XTRONS.
+- **Over the speed limit** (Rune's review of #34) the speed card is like an urgent alert: the nearly opaque
+  glass without the light, with a red edge, and the speed number in a lighter red. The sign's red (#D0101E)
+  was about 1.85:1 on the blurred glass and 2.8:1 on the painted. Rune asked for about #FF453A; that reaches
+  only 3.9:1 at the glass's lightest point (a streak at its brightest), so it is #FF645A, the nearest red that
+  reaches 4.5:1 (4.66 painted, 4.54 blurred, in every colour, over the dark map and satellite;
+  `SpeedCardLookTest`). The sign itself keeps the real sign red, and the home page's speed widget is unchanged.
+- **The map's own round buttons** (layers, mute, open in Maps) and the layer choices have the cards' painted
+  glass, its dark ring and thin edge in Elegance (dark as before in Neutral and Sport). They are painted, not
+  blurred: they are part of the map that is recorded for the blur, so they cannot show it blurred behind them.
+- **The accent at 3:1** for icons, bars and edges on the map's glass is approved by Rune.

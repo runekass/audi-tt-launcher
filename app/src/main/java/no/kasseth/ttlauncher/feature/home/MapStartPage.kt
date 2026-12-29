@@ -57,7 +57,7 @@ import no.kasseth.ttlauncher.feature.maps.formatDistance
 import no.kasseth.ttlauncher.feature.maps.rememberOnline
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.radio.RadioCardContent
-import no.kasseth.ttlauncher.feature.speed.SpeedCardContent
+import no.kasseth.ttlauncher.feature.speed.SpeedMapCard
 import no.kasseth.ttlauncher.feature.widgets.formatTime
 import androidx.compose.runtime.SideEffect
 import no.kasseth.ttlauncher.feature.maps.MapLayer
@@ -131,7 +131,7 @@ private fun MapCards(
                 ArrivalCardView(arrival.secondsLeft, arrival.metersLeft, arrival.liveTraffic)
             }
         }
-        Scaled(page.speed, page.scale) { MapCard(Modifier.fillMaxSize()) { SpeedCardContent() } }
+        Scaled(page.speed, page.scale) { SpeedMapCard() }
         val radio = LocalRadio.current
         Scaled(page.radio, page.scale, Modifier.then(if (radio != null) Modifier.clickable(onClick = radio.onOpen) else Modifier)) {
             MapCard(Modifier.fillMaxSize()) { RadioCardContent(touch = page.touch().dp) }

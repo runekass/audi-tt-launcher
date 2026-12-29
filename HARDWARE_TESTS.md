@@ -559,3 +559,5 @@ road (diamond) for these checks.
 | The map moves as smoothly with Blurred as with Painted (the numbers in Settings are not needed: by eye) | |
 | The streaks on the dock and the top bar can be seen | |
 | The speed card's note stands under the speed, with room under km/h | |
+| Over the limit the speed card has a red edge and the speed reads well in a lighter red, also in sunlight; the sign keeps its red | |
+| The map's round buttons (layers and the others) and the layer choices look like glass with a thin edge, not flat black | |
