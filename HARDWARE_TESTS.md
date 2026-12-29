@@ -530,3 +530,15 @@ road (diamond) for these checks.
 | The Messages corner at the top right is dimmed, cannot be tapped, and covers nothing | |
 | In another colour (such as coral) the light and the edges follow it | |
 | The map moves as smoothly as before behind the cards | |
+
+## 28. The radio after a lost network
+
+| Check | Result |
+|---|---|
+| Drive through a tunnel or a dead zone of about a minute: the radio comes back by itself and still plays 10 minutes later | |
+| A longer dead zone (5 minutes or more): the same | |
+| Several short drops in a row: the radio comes back after each and keeps playing | |
+| After coming back it plays what is on now, not what was on before the drop | |
+| A podcast episode through a dead zone goes on where it stopped | |
+| Stop during a drop: the radio stays silent and does not start again by itself | |
+| A phone call during the radio: it is silent during the call and comes back after it | |

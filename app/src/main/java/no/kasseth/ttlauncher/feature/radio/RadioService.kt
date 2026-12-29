@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
@@ -252,37 +253,71 @@ private class LiveRadioPlayer(private val exoPlayer: ExoPlayer) : ForwardingPlay
 
 /**
  * Keeps trying while the user wants to listen, with growing pauses, so a tunnel or a dead zone does not
- * end playback. After a call or other long interruption, playback starts again at the live point.
+ * end playback; the rules are in [RetryRules]. It looks at the player itself after each change rather than
+ * waiting for an error, because an error can be gone again before the attempt: Media3's stuck-player check
+ * stops the player with one, and it is cleared a moment later when the playback thread confirms the stop.
+ * Live radio starts again at the live point, an episode where it was. After a call or other long
+ * interruption, live radio also starts again at the live point.
  */
 private class Reconnector(private val player: ExoPlayer, private val handler: Handler) : Player.Listener {
-    private var attempt = 0
+    private val rules = RetryRules()
     private var interruptedAt: Long? = null
-    private val retry = Runnable { if (player.playWhenReady && player.playerError != null) player.prepare() }
+    private val retry = Runnable {
+        val due = rules.whenDue(facts())
+        log(if (due) "Trying again" else "No new attempt needed")
+        if (due) start()
+    }
+
+    /**
+     * Starts the player again. Live radio gets a new source at the live point: the old one may have been given
+     * a duration when a connection ended cleanly, which Media3 keeps for the source's lifetime, and its
+     * stuck-player check stops the player 60 s after playing past it. Seeking or prepare() alone keeps it.
+     * An episode goes on where it was.
+     */
+    private fun start() {
+        if (rules.restart(player.currentMediaItem.isEpisode) == Restart.AtLivePoint) {
+            val items = List(player.mediaItemCount, player::getMediaItemAt)
+            log("New source at the live point")
+            player.setMediaItems(items, player.currentMediaItemIndex, C.TIME_UNSET)
+        }
+        player.prepare()
+    }
+
+    private fun facts() = PlayerFacts(
+        wantsToListen = player.playWhenReady,
+        idle = player.playbackState == Player.STATE_IDLE,
+        hasError = player.playerError != null,
+        hasItem = player.currentMediaItem != null,
+        ready = player.playbackState == Player.STATE_READY,
+    )
+
+    /** The player's state, position and duration, and nothing that names the station or its address. */
+    private fun log(message: String) = Log.d(
+        Tag,
+        "$message; state ${player.playbackState}, wants to listen ${player.playWhenReady}, " +
+            "position ${player.currentPosition} ms, duration ${player.duration.takeIf { it != C.TIME_UNSET }}",
+    )
 
     override fun onPlayerError(error: PlaybackException) {
-        if (!player.playWhenReady) return
-        handler.removeCallbacks(retry)
-        handler.postDelayed(retry, RetryDelaysMs[minOf(attempt, RetryDelaysMs.lastIndex)])
-        attempt++
+        log("${error.errorCodeName}, caused by ${causeNames(error)}")
     }
 
-    override fun onPlaybackStateChanged(playbackState: Int) {
-        if (playbackState == Player.STATE_READY) attempt = 0
-    }
-
-    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-        if (!playWhenReady) {
-            handler.removeCallbacks(retry)
-            attempt = 0
+    override fun onEvents(player: Player, events: Player.Events) {
+        if (!player.playWhenReady) handler.removeCallbacks(retry)
+        rules.afterChange(facts())?.let { delayMs ->
+            log("Stopped; trying again in $delayMs ms")
+            handler.postDelayed(retry, delayMs)
         }
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        attempt = 0
-        // Changing station after a failure tries the new one at once.
-        if (player.playWhenReady && player.playerError != null) {
-            handler.removeCallbacks(retry)
-            player.prepare()
+        // No reset of the pauses here: a new source is a transition too, and the pauses must keep growing.
+        when {
+            // A station's stream ended and starts again: with a new source, so it is live and has no end.
+            reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && !mediaItem.isEpisode -> start()
+            // Changing station after a failure tries the new one at once. An attempt already waiting then
+            // finds the player playing and does nothing.
+            rules.shouldTryNow(facts()) -> player.prepare()
         }
     }
 
@@ -298,15 +333,18 @@ private class Reconnector(private val player: ExoPlayer, private val handler: Ha
         if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
             now - since > CatchUpAfterMs && player.playWhenReady && !player.currentMediaItem.isEpisode
         ) {
-            player.stop()
-            player.prepare()
+            start()
         }
     }
 
     fun release() = handler.removeCallbacksAndMessages(null)
 
     companion object {
-        val RetryDelaysMs = longArrayOf(1_000, 2_000, 5_000, 10_000, 20_000, 30_000)
         const val CatchUpAfterMs = 5_000L
+        const val Tag = "RadioReconnect"
     }
 }
+
+/** The classes of an error's causes, such as "HttpDataSourceException > UnknownHostException": no messages, which can hold addresses. */
+internal fun causeNames(error: Throwable): String =
+    generateSequence(error.cause) { it.cause }.take(5).joinToString(" > ") { it.javaClass.simpleName }.ifEmpty { "nothing" }

@@ -1539,3 +1539,25 @@ From Rune's plan after #30 (pull request G) and his glass pictures.
   tile keeps its size while the card's left edge was scaled, which left 9 dp between them.
 - **Frame times** on the emulator, 40 s of driving on the map page: 1957 frames, median 16 ms, 99th percentile
   17 ms, 2.0 % janky, against 2020 frames, 16 ms, 20 ms and 2.1 % before. Not yet measured on the XTRONS.
+
+## 2026-12-29: the radio after a lost network
+From Rune's plan (pull request R). Found with a log in the Reconnector, on the emulator with NRK mP3.
+- **The cause.** When a connection to a live stream ends cleanly, Media3 gives the stream's source a duration
+  (what it had loaded, here about 4 s) and keeps it for the source's lifetime, also after `stop()` and
+  `prepare()`. The station repeats (REPEAT_MODE_ONE), plays past that duration, and 60 s later Media3 1.11's
+  stuck-player check ("playing past its duration") stops the player with `ERROR_CODE_TIMEOUT`. The error is
+  set only on the app side and is cleared about 20 ms later, when the playback thread confirms the stop. The
+  Reconnector tried again only while an error was there, so one second later it found none and did nothing.
+- **Live radio restarts with a new source** at the live point: the same list and station, given to the player
+  again (`setMediaItems`). This happens after a failed connection, when the stream ends and repeats, and after
+  a call. Seeking to the default position before `prepare()` was not run: the Media3 source shows it keeps the
+  same source and so its old duration. A new source starts at the live point and has none. An episode is
+  prepared again where it was.
+- **Any stop while Rune wants to listen is tried again** (`RetryRules`, plain Kotlin, tested): idle, Play
+  pressed, something in the player; with or without an error. The pauses are 1, 2, 5, 10, 20 and then every
+  30 s, and start short again once there is sound. Stop, or another app taking the sound for good, ends the
+  attempts. During a call Media3 holds the sound back without stopping, so nothing is tried.
+- **The stuck-player check stays on.** It was right: the player was playing past an end that would never come.
+  The wrong part was the duration, which the new source removes.
+- **The log.** The Reconnector writes the error's code and cause class names, the player's state, position and
+  duration, and each attempt to logcat (tag `TTL-R`), with no addresses or other personal data.

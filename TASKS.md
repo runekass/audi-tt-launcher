@@ -140,14 +140,14 @@ One pull request per step, each planned and approved on its own.
 - [x] Twelve Norwegian stations, each address checked to answer with audio (2026-12-22)
 - [x] Media3 playback in the background, with audio focus and notification and media button controls
 - [x] Reconnects after network loss; Pause stops, so Play always starts at the live point
-- [ ] Found 2026-12-28, not fixed yet: after a reconnect, a station can stop for good with "No connection,
-  trying again" until Stop and Play. On the emulator with NRK mP3, the network off for 1 and for 5 minutes:
-  it started again by itself 10-25 s after the network came back, then stopped 60-100 s later with Media3's
-  "Unexpected runtime error" and never tried again. That error is Media3 1.11's stuck-player check
-  (`StuckPlayerDetector`, `ERROR_CODE_TIMEOUT`, not logged). It is the 30 s (10 s on a real device) "playing
-  but not moving" or the 60 s "playing past its duration" check. Without an outage it played on. Why the
-  Reconnector does not prepare again after it (no new audio focus or connection was seen) is not yet known; the
-  fix starts with a log line there
+- [x] Fixed 2026-12-29 (pull request fix/radio-reconnect; emulator only, not yet in the car): the radio no
+  longer stops for good after a lost network. The cause, from the log: a connection that ends cleanly gives the
+  station's source a duration, which Media3 keeps; the repeated live stream plays past it, and 60 s later
+  Media3's stuck-player check ("playing past its duration") stops the player with an error that is cleared
+  again about 20 ms later. The Reconnector only tried again while an error was there, so it stayed on "No
+  connection, trying again" until Stop and Play (found 2026-12-28). Now live radio restarts with a new source
+  at the live point, and any stop while Rune wants to listen is tried again (`RetryRules`, tested); see
+  DECISIONS 2026-12-29 and HARDWARE_TESTS 28
 - [x] Favourites and last station per profile; Next and Previous step through favourites
 - [x] Radio widget in every size, replacing the sample; station list screen
 - [x] Show the station's own title, split into programme, song and artist. NRK P3, P1, mP3, P4, P5 Hits
