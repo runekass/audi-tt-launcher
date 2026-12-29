@@ -75,6 +75,8 @@ data class MapPageGeometry(
     val buttons: DpRect,
     val padding: MapPadding,
     val notesAboveBottom: Float,
+    /** The turn window, in place of the radio card, while it is open ([withTurnWindow]); else null. */
+    val turnWindow: DpRect? = null,
 ) {
     val mapTop get() = MapPageLayout.MapTop
     val mapHeight get() = height - MapPageLayout.MapTop

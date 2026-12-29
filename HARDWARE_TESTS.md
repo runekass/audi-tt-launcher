@@ -559,3 +559,17 @@ road (diamond) for these checks.
 | The map moves as smoothly with Blurred as with Painted (the numbers in Settings are not needed: by eye) | |
 | The streaks on the dock and the top bar can be seen | |
 | The speed card's note stands under the speed, with room under km/h | |
+
+## 30. The turn window
+
+| Check | Result |
+|---|---|
+| The window opens about 150 m before a turn, in place of the radio card, and closes after it | |
+| Two turns close together: it stays open and shows the second | |
+| The drawing shows the way to go at a glance, also at a roundabout, with the right exit | |
+| The bar fills smoothly and is never ahead of the car | |
+| The distance and road name read well in sunlight | |
+| While it is open the map's buttons stand to its left and no alert is covered | |
+| It is gone at once while Google finds a new route and when the route ends | |
+| Lanes show at a junction with lane arrows, the right ones in the accent | |
+

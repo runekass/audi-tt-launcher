@@ -1,5 +1,6 @@
 package no.kasseth.ttlauncher.feature.home
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
@@ -25,6 +26,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.app.LauncherApplication
 import no.kasseth.ttlauncher.feature.alerts.AlertBanner
@@ -62,6 +66,9 @@ import no.kasseth.ttlauncher.feature.widgets.formatTime
 import androidx.compose.runtime.SideEffect
 import no.kasseth.ttlauncher.feature.maps.MapLayer
 import no.kasseth.ttlauncher.feature.maps.MapPageGeometry
+import no.kasseth.ttlauncher.feature.maps.TurnWindowContent
+import no.kasseth.ttlauncher.feature.maps.turnWindow
+import no.kasseth.ttlauncher.feature.maps.withTurnWindow
 import no.kasseth.ttlauncher.feature.maps.NextTurn
 import no.kasseth.ttlauncher.ui.theme.LocalGlassBackdrop
 import no.kasseth.ttlauncher.ui.theme.MapCard
@@ -95,8 +102,18 @@ fun MapStartPage(
     val backdrop = rememberGlassBackdrop()
     val layer = app?.navigationSettings?.layer?.collectAsStateWithLifecycle(null)?.value
     if (backdrop != null) SideEffect { backdrop.satellite = layer == MapLayer.SATELLITE }
+    // The turn window closes when Google's last update grows old, so the time is looked at while guiding.
+    val now by produceState(SystemClock.elapsedRealtime(), guiding) {
+        while (guiding) {
+            delay(1_000)
+            value = SystemClock.elapsedRealtime()
+        }
+    }
+    val window = turnWindow(guiding, turn, maxOf(now, turn?.at ?: 0L))
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val page = remember(maxWidth, maxHeight) { mapPageGeometry(maxWidth.value, maxHeight.value) }
+        val plain = remember(maxWidth, maxHeight) { mapPageGeometry(maxWidth.value, maxHeight.value) }
+        // While the turn window is open the map's buttons, padding and alerts make room for it.
+        val page = remember(plain, window != null) { if (window != null) plain.withTurnWindow() else plain }
         // A tap on the map shows its buttons; swipes still go to the pages.
         Box(
             Modifier.fillMaxSize().padding(top = page.mapTop.dp)
@@ -105,7 +122,7 @@ fun MapStartPage(
         ) {
             MapWidget(page)
         }
-        CompositionLocalProvider(LocalGlassBackdrop provides backdrop) { MapCards(page, profileName, onHome, onProfile, guiding, turn, online, notice, noticeIsError, banner) }
+        CompositionLocalProvider(LocalGlassBackdrop provides backdrop) { MapCards(page, profileName, onHome, onProfile, guiding, turn, window, online, notice, noticeIsError, banner) }
     }
 }
 
@@ -118,13 +135,15 @@ private fun MapCards(
     onProfile: (() -> Unit)?,
     guiding: Boolean,
     turn: NextTurn?,
+    window: TurnWindowContent?,
     online: Boolean,
     notice: String?,
     noticeIsError: Boolean,
     banner: (@Composable () -> Unit)?,
 ) {
     Box(Modifier.fillMaxSize()) {
-        PageTopBar(profileName, onHome, onProfile, guiding, turn)
+        // The turn is in the window while it is open, so the top bar leaves it out.
+        PageTopBar(profileName, onHome, onProfile, guiding, turn.takeIf { window == null })
         // The start page's map always shows traffic while online, so live traffic is said then.
         arrivalCard(guiding, turn, online, trafficShown = true)?.let { arrival ->
             Scaled(page.arrival, page.scale, fixedHeight = false) {
@@ -132,9 +151,14 @@ private fun MapCards(
             }
         }
         Scaled(page.speed, page.scale) { MapCard(Modifier.fillMaxSize()) { SpeedCardContent() } }
-        val radio = LocalRadio.current
-        Scaled(page.radio, page.scale, Modifier.then(if (radio != null) Modifier.clickable(onClick = radio.onOpen) else Modifier)) {
-            MapCard(Modifier.fillMaxSize()) { RadioCardContent(touch = page.touch().dp) }
+        val place = page.turnWindow
+        if (window != null && place != null) {
+            Scaled(place, page.scale) { TurnWindowCard(window, turn?.arrow) }
+        } else {
+            val radio = LocalRadio.current
+            Scaled(page.radio, page.scale, Modifier.then(if (radio != null) Modifier.clickable(onClick = radio.onOpen) else Modifier)) {
+                MapCard(Modifier.fillMaxSize()) { RadioCardContent(touch = page.touch().dp) }
+            }
         }
         Scaled(page.alerts, page.scale, fixedHeight = false) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
