@@ -3,6 +3,7 @@ package no.kasseth.ttlauncher.feature.alerts
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import no.kasseth.ttlauncher.ui.theme.BlurredGlass
 import no.kasseth.ttlauncher.ui.theme.EleganceLook
 import no.kasseth.ttlauncher.ui.theme.GlassLight
 import org.junit.Assert.assertTrue
@@ -23,10 +24,21 @@ class AlertColoursTest {
 
     private val banner = 450f to 88f
 
-    /** The glass under the icon, at the banner's left, unlit as for urgent alerts, with a streak at its brightest. */
+    /** Behind the blurred glass: the dark map and its lightest, and white on the satellite picture. */
+    private val behind = listOf(map to false, BlurredGlass.LightestDarkMap to false, Color.White to true)
+
+    /**
+     * The glass under the icon, at the banner's left, unlit as for urgent alerts, with a streak at its brightest:
+     * painted, and blurred over each of [behind].
+     */
     private fun glassUnderIcon(accent: Color): List<Color> {
         val light = GlassLight(accent)
-        return listOf(0.08f, 0.12f, 0.16f).flatMap { x -> listOf(0.2f, 0.5f, 0.8f).map { y -> light.paintedAt(x, y, banner.first, banner.second, map, lit = false) } }
+        return listOf(0.08f, 0.12f, 0.16f).flatMap { x ->
+            listOf(0.2f, 0.5f, 0.8f).flatMap { y ->
+                listOf(light.paintedAt(x, y, banner.first, banner.second, map, lit = false)) +
+                    behind.map { (it, satellite) -> light.blurredAt(x, y, banner.first, banner.second, it, lit = false, satellite = satellite) }
+            }
+        }
     }
 
     @Test

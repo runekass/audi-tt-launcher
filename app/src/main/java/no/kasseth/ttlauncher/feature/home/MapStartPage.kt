@@ -10,7 +10,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,9 +57,17 @@ import no.kasseth.ttlauncher.feature.maps.formatDistance
 import no.kasseth.ttlauncher.feature.maps.rememberOnline
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.feature.radio.RadioCardContent
-import no.kasseth.ttlauncher.feature.speed.SpeedCardContent
+import no.kasseth.ttlauncher.feature.speed.SpeedMapCard
 import no.kasseth.ttlauncher.feature.widgets.formatTime
+import androidx.compose.runtime.SideEffect
+import no.kasseth.ttlauncher.feature.maps.MapLayer
+import no.kasseth.ttlauncher.feature.maps.MapPageGeometry
+import no.kasseth.ttlauncher.feature.maps.NextTurn
+import no.kasseth.ttlauncher.ui.theme.LocalGlassBackdrop
 import no.kasseth.ttlauncher.ui.theme.MapCard
+import no.kasseth.ttlauncher.ui.theme.glassBackdropSource
+import no.kasseth.ttlauncher.ui.theme.redOnGlass
+import no.kasseth.ttlauncher.ui.theme.rememberGlassBackdrop
 
 /**
  * The fixed first page, after Rune's map pictures: the map from the top bar to the dock, with the arrival
@@ -80,15 +91,39 @@ fun MapStartPage(
     val turn = app?.guidance?.nextTurn?.collectAsStateWithLifecycle()?.value
     val online = rememberOnline()
     val buttons = LocalMapControls.current?.buttons
+    // The cards' frosted glass shows this map, blurred; null where the glass is painted.
+    val backdrop = rememberGlassBackdrop()
+    val layer = app?.navigationSettings?.layer?.collectAsStateWithLifecycle(null)?.value
+    if (backdrop != null) SideEffect { backdrop.satellite = layer == MapLayer.SATELLITE }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val page = remember(maxWidth, maxHeight) { mapPageGeometry(maxWidth.value, maxHeight.value) }
         // A tap on the map shows its buttons; swipes still go to the pages.
         Box(
             Modifier.fillMaxSize().padding(top = page.mapTop.dp)
+                .glassBackdropSource(backdrop)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { buttons?.show() },
         ) {
             MapWidget(page)
         }
+        CompositionLocalProvider(LocalGlassBackdrop provides backdrop) { MapCards(page, profileName, onHome, onProfile, guiding, turn, online, notice, noticeIsError, banner) }
+    }
+}
+
+/** Everything over the map, on its glass. */
+@Composable
+private fun MapCards(
+    page: MapPageGeometry,
+    profileName: String,
+    onHome: () -> Unit,
+    onProfile: (() -> Unit)?,
+    guiding: Boolean,
+    turn: NextTurn?,
+    online: Boolean,
+    notice: String?,
+    noticeIsError: Boolean,
+    banner: (@Composable () -> Unit)?,
+) {
+    Box(Modifier.fillMaxSize()) {
         PageTopBar(profileName, onHome, onProfile, guiding, turn)
         // The start page's map always shows traffic while online, so live traffic is said then.
         arrivalCard(guiding, turn, online, trafficShown = true)?.let { arrival ->
@@ -96,7 +131,7 @@ fun MapStartPage(
                 ArrivalCardView(arrival.secondsLeft, arrival.metersLeft, arrival.liveTraffic)
             }
         }
-        Scaled(page.speed, page.scale) { MapCard(Modifier.fillMaxSize()) { SpeedCardContent() } }
+        Scaled(page.speed, page.scale) { SpeedMapCard() }
         val radio = LocalRadio.current
         Scaled(page.radio, page.scale, Modifier.then(if (radio != null) Modifier.clickable(onClick = radio.onOpen) else Modifier)) {
             MapCard(Modifier.fillMaxSize()) { RadioCardContent(touch = page.touch().dp) }
@@ -133,18 +168,27 @@ private fun Scaled(
     }
 }
 
-/** "Waiting for the phone", or that the pages could not be loaded, under any alert. */
+/**
+ * "Waiting for the phone", or that the pages could not be loaded, under any alert. The text is always in the
+ * text's colour: neither the accent nor the alert red reaches 4.5:1 on the glass over a light map, so an error
+ * is marked by a red bar at the left, as an alert is.
+ */
 @Composable
 private fun MapNotice(text: String, isError: Boolean) {
     MapCard(Modifier.fillMaxWidth()) {
-        Text(
-            text,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.titleMedium,
-            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            if (isError) {
+                Box(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp).width(4.dp).fillMaxHeight().background(redOnGlass(MaterialTheme.colorScheme.error), RoundedCornerShape(2.dp)))
+            }
+            Text(
+                text,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

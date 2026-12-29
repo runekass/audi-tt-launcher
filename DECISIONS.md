@@ -1560,4 +1560,63 @@ From Rune's plan (pull request R). Found with a log in the Reconnector, on the e
 - **The stuck-player check stays on.** It was right: the player was playing past an end that would never come.
   The wrong part was the duration, which the new source removes.
 - **The log.** The Reconnector writes the error's code and cause class names, the player's state, position and
-  duration, and each attempt to logcat (tag `TTL-R`), with no addresses or other personal data.
+  duration, and each attempt to logcat (tag `RadioReconnect`), with no addresses or other personal data.
+
+## 2026-12-29: frosted glass over the map
+From Rune's plan after #33 (pull request H): the painted glass was too flat and dark beside his picture with
+the turn window.
+- **How.** The map page's map is drawn once for each frame into a graphics layer and from there, unchanged, to
+  the screen (`ui/theme/GlassBackdrop.kt`). Each card over it draws that layer again in a layer of its own,
+  moved to its place, blurred by 24 dp (`BlurEffect`), dimmed by a colour matrix and clipped to its shape, then
+  its tint, light, streaks and edge (`Modifier.glass(behind = …)`). A card records this only when it or the
+  map moves on the screen; the GPU then draws the map's new frames into it by itself. Standing still, the map
+  page drew 2 frames in 20 s with the blur and 0 without. No new dependency. Nothing is drawn outside the
+  cards, so the map, Google's logo and its copyright line are as before.
+- **What can be recorded.** Google's map on the start page and the Navigation SDK's `NavigationView` both draw
+  through a `GLTextureView` (seen in the view tree while guiding on the emulator), which a layer can record. A
+  `SurfaceView` cannot. The launcher looks for one in its window after each layout; while one is shown, the
+  cards are painted glass, and logcat says so (tag `Glass`).
+- **When it is painted.** Below Android 12 (no `RenderEffect`), while a SurfaceView is shown, with Settings'
+  "Glass: Painted", in Neutral and Sport (they have tiles, not glass) and where there is no map behind: the
+  dock, the top bar and every card or alert on the other pages. "Glass: Blurred" is the default
+  (`blurred_glass` in the settings, `GlobalSettings.blurredGlass`).
+- **The colours.** A tint 70 % opaque over the blurred map, with its own colour for each kind of map. Over the
+  dark map it runs from #3A5C76 at the top to #304F66 at the bottom: in Rune's picture the cards are lighter
+  than the map, and Google's dark map (#133949 on the emulator) is lighter than the one in the picture, so a
+  tint as dark as the picture's cards made them darker than the map. Over satellite it runs from #1F3750 to
+  #1A2E3F, as there the blurred picture can be nearly white. A tint alone could not keep text at 7:1 over a
+  light satellite picture between 65 and 75 %, so the map is also dimmed: its colour kept to 35 % and its light
+  to 45 % on the dark map and 25 % on satellite. The dark map blurred is never light, as its white names and
+  icons are small: in the middle of Trondheim its lightest was #455D89, where the blurred satellite picture
+  reached #CDCED9 (emulator, measured with a blur of the same size). The cards are tested to be lighter than
+  #133949 and the lightest streets show as soft light. Under an urgent alert the tint is the painted fill at
+  92 %, so red and amber stand out as before.
+- **The light** in the top left corner reaches a third of the card's width (it reached 60 dp), on the
+  blurred and the painted glass. On the blurred glass it is #2C5372 at 70 %, clearly lighter than the middle;
+  it cannot be lighter, or white text over the lightest streets falls under 7:1.
+- **Contrast** (Rune: 7:1 for main text, 4.5:1 for secondary text; the rule "at least as good as the old card"
+  is gone). Tested in every colour, inside the cards' padding, on the speed, radio and arrival cards, the alert
+  banner and the turn window's size, with a streak at its brightest: the painted glass, and the blurred glass
+  over the dark map up to #6A84B0 and over satellite up to white. On the map's glass the accent is used only
+  for icons, the alert's bar and edges, never for text, so it is held to 3:1, as for anything that is not
+  text; the map page's notice ("Waiting for the phone") is now in the text's colour, not the accent. The alert
+  red (#FF3B30) cannot reach 4.5:1 there either, so an error notice is white with a red bar at its left, in a
+  lighter red (`redOnGlass`, 3:1 where it is drawn).
+- **Streaks** on the dock and the top bar are twice as bright as on the cards (`BarStreaks`).
+- **The speed card's note** ("Unsure which road" and the like) is centred under the speed, 8 dp under km/h,
+  and the speed shrinks before km/h is cut.
+- **Frame times** on the emulator, 45 s on the map page each, median / 90th / 99th percentile, GPU in brackets:
+  without a route, driving north, blurred 16 / 17 / 22 ms (13 / 14 / 18), 2.3 % janky; painted 16 / 17 / 17 ms
+  (13 / 14 / 15), 2.1 %. With a route and the SDK's simulator, blurred 16 / 16 / 17 ms (14 / 14 / 15), 1.6 %;
+  painted 16 / 16 / 18 ms (14 / 15 / 16), 1.5 %. The app's memory (PSS) was within the same range with and
+  without (241 to 261 MB without a route, 282 to 307 MB with). Not yet measured on the XTRONS.
+- **Over the speed limit** (Rune's review of #34) the speed card is like an urgent alert: the nearly opaque
+  glass without the light, with a red edge, and the speed number in a lighter red. The sign's red (#D0101E)
+  was about 1.85:1 on the blurred glass and 2.8:1 on the painted. Rune asked for about #FF453A; that reaches
+  only 3.9:1 at the glass's lightest point (a streak at its brightest), so it is #FF645A, the nearest red that
+  reaches 4.5:1 (4.66 painted, 4.54 blurred, in every colour, over the dark map and satellite;
+  `SpeedCardLookTest`). The sign itself keeps the real sign red, and the home page's speed widget is unchanged.
+- **The map's own round buttons** (layers, mute, open in Maps) and the layer choices have the cards' painted
+  glass, its dark ring and thin edge in Elegance (dark as before in Neutral and Sport). They are painted, not
+  blurred: they are part of the map that is recorded for the blur, so they cannot show it blurred behind them.
+- **The accent at 3:1** for icons, bars and edges on the map's glass is approved by Rune.

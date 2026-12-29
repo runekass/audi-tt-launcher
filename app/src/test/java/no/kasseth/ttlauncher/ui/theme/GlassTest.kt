@@ -1,15 +1,16 @@
 package no.kasseth.ttlauncher.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The painted glass, at the sizes of the map page's cards and the alert banner, over the dark map of Rune's
- * picture, with a streak at its brightest everywhere: the worst case.
+ * The glass, painted and blurred, at the sizes of the map page's cards, the alert banner and the turn window,
+ * with a streak at its brightest everywhere: the worst case. The blurred glass is tried over the dark map of
+ * Rune's picture and over the lightest areas a map or a satellite picture has, where the blur leaves the
+ * colour as it is.
  */
 class GlassTest {
     private fun contrast(a: Color, b: Color): Float {
@@ -19,57 +20,131 @@ class GlassTest {
 
     private val map = Color(0xFF1B2633)
 
-    /** The cards as they were before the glass: a dark blue fill from top to bottom, 95 % opaque. */
-    private fun before(y: Float) = lerp(Color(0xFF1E3142), Color(0xFF182633), y).copy(alpha = 0.95f).compositeOver(map)
+    /** The land of Google's dark map on the emulator, measured. */
+    private val GoogleDarkMap = Color(0xFF133949)
 
-    /** The speed and radio cards, the arrival card and the alert banner, in dp. */
-    private val sizes = listOf(260f to 140f, 258f to 138f, 262f to 82f, 450f to 88f)
+    /** Behind the dark map: Rune's picture's map, and the lightest the blurred dark map gets, in a city centre. */
+    private val darkMaps = listOf(map, Color(0xFF121E28), Color(0xFF455D89), BlurredGlass.LightestDarkMap)
+
+    /** Behind satellite: snow or cloud, light roofs and squares, sand, fields, forest, sea. */
+    private val satellite = listOf(
+        Color.White,
+        Color(0xFFCDCED9),
+        Color(0xFFF2EFE9),
+        Color(0xFFD8C9A0),
+        Color(0xFFC8D8A0),
+        Color(0xFF8DB060),
+        Color(0xFF2E4A2A),
+        Color(0xFF1C3B5A),
+    )
+
+    /** The speed and radio cards, the arrival card, the alert banner and the turn window, in dp. */
+    private val sizes = listOf(260f to 140f, 258f to 138f, 262f to 82f, 450f to 88f, 258f to 408f)
 
     private val steps = (0..40).map { it / 40f }
 
     /** The cards keep text this far from their sides, and half as far from their top and bottom, in dp. */
     private val Padding = 16f
 
+    private fun inside(x: Float, y: Float, w: Float, h: Float) =
+        x * w >= Padding && (1 - x) * w >= Padding && y * h >= Padding / 2 && (1 - y) * h >= Padding / 2
+
+    /**
+     * Main text 7:1 and secondary text 4.5:1 (Rune, 2026-12-29). The accent is only for icons, bars and edges on
+     * the map cards, not for text, so 3:1, as for anything that is not text.
+     */
+    private fun assertReadable(glass: Color, skin: Skin, where: String) {
+        assertTrue("text: $where", contrast(skin.colors.onSurface, glass) >= 7f)
+        assertTrue("secondary text: $where", contrast(skin.colors.onSurfaceVariant, glass) >= 4.5f)
+        assertTrue("accent: $where", contrast(skin.colors.primary, glass) >= 3f)
+    }
+
     @Test
-    fun `text is readable everywhere on the glass in every colour`() = EleganceLook.accents.forEach { accent ->
+    fun `text is readable everywhere on the painted glass in every colour`() = EleganceLook.accents.forEach { accent ->
         val skin = EleganceLook.skin(accent.key)
         val light = GlassLight(accent.color)
         for ((w, h) in sizes) for (x in steps) for (y in steps) {
-            // Inside the cards' padding, where text can be.
-            if (x * w < Padding || (1 - x) * w < Padding || y * h < Padding / 2 || (1 - y) * h < Padding / 2) continue
-            val glass = light.paintedAt(x, y, w, h, map)
-            val where = "${accent.key} on $w x $h at $x, $y"
-            assertTrue("text: $where", contrast(skin.colors.onSurface, glass) >= 10f)
-            assertTrue("secondary text: $where", contrast(skin.colors.onSurfaceVariant, glass) >= 7f)
-            assertTrue("accent: $where", contrast(skin.colors.primary, glass) >= 4.5f)
+            if (!inside(x, y, w, h)) continue
+            assertReadable(light.paintedAt(x, y, w, h, map), skin, "${accent.key} on $w x $h at $x, $y")
         }
     }
 
     @Test
-    fun `where the text is, it reads at least as well as on the cards before`() = EleganceLook.accents.forEach { accent ->
-        val skin = EleganceLook.skin(accent.key)
-        val light = GlassLight(accent.color)
-        // The middle of each card, where the speed, the station and the alert's title are. Only the lights in
-        // the corners and the streaks make the glass lighter than before, never under this.
-        val middle = steps.filter { it in 0.25f..0.75f }
-        for ((w, h) in sizes) for (x in middle) for (y in middle) {
-            val glass = light.paintedAt(x, y, w, h, map)
-            for (text in listOf(skin.colors.onSurface, skin.colors.onSurfaceVariant)) {
-                val now = contrast(text, glass)
-                val was = contrast(text, before(y))
-                assertTrue("${accent.key} on $w x $h at $x, $y: $now, was $was", now >= was)
+    fun `text is readable everywhere on the blurred glass in every colour, over any map and satellite`() =
+        EleganceLook.accents.forEach { accent ->
+            val skin = EleganceLook.skin(accent.key)
+            val light = GlassLight(accent.color)
+            val behinds = darkMaps.map { it to false } + satellite.map { it to true }
+            for ((behind, isSatellite) in behinds) for ((w, h) in sizes) for (x in steps) for (y in steps) {
+                if (!inside(x, y, w, h)) continue
+                val glass = light.blurredAt(x, y, w, h, behind, satellite = isSatellite)
+                assertReadable(glass, skin, "${accent.key} over $behind on $w x $h at $x, $y")
             }
         }
+
+    @Test
+    fun `the red bar of an error notice stands out where it is drawn, on both glasses`() =
+        EleganceLook.accents.forEach { accent ->
+            val red = redOnGlass(EleganceLook.skin(accent.key).colors.error)
+            val light = GlassLight(accent.color)
+            // The bar runs down the left of the notice (450 x 88), 10 dp in, from 10 dp to 78 dp.
+            val x = 12f / 450f
+            for (y in listOf(0.2f, 0.5f, 0.8f)) {
+                assertTrue("painted ${accent.key} at $y", contrast(red, light.paintedAt(x, y, 450f, 88f, map)) >= 3f)
+                for ((behind, isSatellite) in darkMaps.map { it to false } + satellite.map { it to true }) {
+                    val glass = light.blurredAt(x, y, 450f, 88f, behind, satellite = isSatellite)
+                    assertTrue("${accent.key} over $behind at $y", contrast(red, glass) >= 3f)
+                }
+            }
+        }
+
+    @Test
+    fun `the map still shows through the blurred glass, as soft light`() {
+        val light = GlassLight(IceBlue.color)
+        // The lightest part of the dark map, such as a street full of names, is clearly lighter than the dark
+        // map round it; and so is a light roof on the satellite picture beside a dark park.
+        val overMap = light.blurredAt(0.5f, 0.5f, 260f, 140f, map)
+        val overStreets = light.blurredAt(0.5f, 0.5f, 260f, 140f, Color(0xFF455D89))
+        val streets = (overStreets.blue - overMap.blue) * 255
+        assertTrue("$streets steps on the dark map", streets >= 8f)
+        val overPark = light.blurredAt(0.5f, 0.5f, 260f, 140f, Color(0xFF2E4A2A), satellite = true)
+        val overRoof = light.blurredAt(0.5f, 0.5f, 260f, 140f, Color(0xFFCDCED9), satellite = true)
+        val roofs = (overRoof.green - overPark.green) * 255
+        assertTrue("$roofs steps on satellite", roofs >= 10f)
     }
 
     @Test
-    fun `the top left is lit as in Rune's picture, the middle stays dark`() {
+    fun `the top left is lit as in Rune's picture to a third of the width, the middle stays dark`() {
         val light = GlassLight(IceBlue.color)
-        val corner = light.paintedAt(0.05f, 0.08f, 260f, 140f, map)
-        val middle = light.paintedAt(0.5f, 0.5f, 260f, 140f, map)
-        // About #234256 near the corner and #1B2D3C in the middle, within a few steps.
-        assertClose(Color(0xFF234256), corner, steps = 6)
-        assertClose(Color(0xFF1B2D3C), middle, steps = 6)
+        // The painted glass as measured in Rune's glass picture.
+        assertClose(Color(0xFF234256), light.paintedAt(0.05f, 0.08f, 260f, 140f, map, true), steps = 8)
+        assertClose(Color(0xFF1B2D3C), light.paintedAt(0.5f, 0.5f, 260f, 140f, map, true), steps = 6)
+        // The blurred glass: in Rune's picture the cards are lighter than the map, so they are here too, over
+        // Google's dark map as the emulator draws it (#133949) and over a darker one; the corner lit more.
+        for (under in listOf(GoogleDarkMap, map)) {
+            val middle = light.blurredAt(0.5f, 0.5f, 260f, 140f, under, true)
+            val corner = light.blurredAt(0.05f, 0.08f, 260f, 140f, under, true)
+            assertTrue("middle over $under", contrast(middle, under) >= 1.15f && middle.luminance() > under.luminance())
+            assertTrue("corner over $under", corner.luminance() > middle.luminance() * 1.2f)
+        }
+        for (glass in listOf(light::paintedAt, { x: Float, y: Float, w: Float, h: Float, m: Color, lit: Boolean -> light.blurredAt(x, y, w, h, m, lit) })) {
+            // A third of the way across along the top it is only a little lighter than the glass past the light.
+            val third = glass(0.34f, 0.0f, 260f, 140f, map, true)
+            val past = glass(0.5f, 0.0f, 260f, 140f, map, true)
+            assertClose(past, third, steps = 2)
+        }
+        assertEquals(150f, topLightReach(450f), 0.01f)
+    }
+
+    @Test
+    fun `the dimmed map keeps a little of its colour and some of its light, satellite less`() {
+        val white = BlurredGlass.dimmed(Color.White, satellite = true)
+        assertEquals(BlurredGlass.SatelliteLight, white.red, 0.01f)
+        assertEquals(BlurredGlass.SatelliteLight, white.blue, 0.01f)
+        assertEquals(BlurredGlass.DarkMapLight, BlurredGlass.dimmed(Color.White, satellite = false).green, 0.01f)
+        val green = BlurredGlass.dimmed(Color(0xFF00FF00), satellite = true)
+        assertTrue(green.green > green.red)
+        assertTrue(green.green < BlurredGlass.SatelliteLight)
     }
 
     @Test

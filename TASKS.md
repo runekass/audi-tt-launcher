@@ -129,6 +129,18 @@ One pull request per step, each planned and approved on its own.
   keep amber and red with an edge in their colour, the mute a quiet round glass button. The map page and
   the widget pages share one top bar with the Messages corner (dimmed). The media card joined to the large
   tile at 1280 x 720. Tests: text contrast on the glass in every colour, the alert colours, the card's place
+- [x] Real frosted glass (built 2026-12-29, pull request feature/real-glass, stacked on fix/radio-reconnect;
+  seen on the emulator, not yet in the car): over the map page's map the cards and alerts show the map
+  blurred, dimmed and under a blue tint 70 % opaque, lighter than the dark map as in Rune's picture, also while guiding (NavigationView draws through a
+  TextureView too). The light in the top left corner reaches a third of the card. Painted glass below
+  Android 12, while a SurfaceView is shown, and with Settings' "Glass: Painted"; the dock and the top bar
+  stay painted, with clearer streaks. Urgent alerts on nearly opaque glass. The speed card's note under the
+  speed with room under km/h. The map page's notice in the text's colour, an error one with a red bar.
+  Tests: 7:1 for text, 4.5:1 for secondary text and 3:1 for the accent (icons and bars only) in every
+  colour over the dark map and satellite, the alert colours, the setting. After Rune's review: over the
+  limit the speed card has an urgent alert's glass and red edge and the speed in #FF645A (4.5:1, tested); the
+  map's round buttons and layer choices on painted glass with a thin edge. See DECISIONS 2026-12-29 and
+  HARDWARE_TESTS 29
 - [ ] 3 The turn window: opens 150 m before a turn (one named constant), on the right, x 739-997, y 83-491,
   in place of the radio card (the arrival card is top left now). The distance, the road name, a progress bar, a large arrow, and the lanes when
   Google gives them. Data from `NavUpdatesService`. Closes after the turn; stays open if the next turn is also

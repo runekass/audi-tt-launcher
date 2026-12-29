@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import no.kasseth.ttlauncher.ui.theme.glass
+import no.kasseth.ttlauncher.ui.theme.LocalSkin
+import no.kasseth.ttlauncher.ui.theme.GlassRadius
+import no.kasseth.ttlauncher.ui.theme.GlassLight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -400,7 +405,7 @@ private fun BoxScope.MapButtons(guidance: Guidance?, look: MapLook, guiding: Boo
             Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = end + across + 12.dp, bottom = bottom)
-                .background(Color.Black.copy(alpha = 0.85f), MaterialTheme.shapes.medium)
+                .then(mapControlLook(radius = GlassRadius))
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -478,7 +483,11 @@ private fun LayerChoice(layer: MapLayer, chosen: Boolean, height: Dp, onClick: (
     }
 }
 
-/** Dark and round, so it reads on both the light and the dark map; [highlighted] is for a muted voice. */
+/**
+ * Round, on the cards' glass with its thin edge in Elegance, dark in the other themes, so it reads on both the
+ * light and the dark map; [highlighted] is for a muted voice. The glass is painted: the buttons stand inside the
+ * map the frosted glass is made from, so they cannot show it blurred.
+ */
 @Composable
 private fun MapButton(
     @DrawableRes icon: Int,
@@ -490,8 +499,8 @@ private fun MapButton(
     Box(
         Modifier
             .size(size)
+            .then(mapControlLook(radius = size / 2))
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.75f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -679,5 +688,17 @@ private fun MapMessage(text: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** The map's own controls: the cards' painted glass, its dark ring and thin edge in Elegance; dark in the other themes. */
+@Composable
+private fun mapControlLook(radius: Dp): Modifier {
+    val accent = MaterialTheme.colorScheme.primary
+    return if (LocalSkin.current.topBar != null) {
+        val light = remember(accent) { GlassLight(accent) }
+        Modifier.glass(light, radius = radius)
+    } else {
+        Modifier.background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(radius))
     }
 }
