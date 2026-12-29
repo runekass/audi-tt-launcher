@@ -52,13 +52,13 @@ import no.kasseth.ttlauncher.app.LauncherApplication
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.ui.theme.CarSpeedWhite
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
+import no.kasseth.ttlauncher.ui.theme.MapCard
 import no.kasseth.ttlauncher.ui.theme.WarningAmber
 
 /** A touch target big enough to hit while driving. */
 private val SoundButtonSize = 52.dp
 
 private val SignWhite = Color(0xFFF2F2F2)
-private val SignRed = Color(0xFFD0101E)
 private val SignBlack = Color(0xFF111111)
 private val LiveGreen = Color(0xFF4CAF50)
 private val HeldAmber = Color(0xFFFFB300)
@@ -100,21 +100,30 @@ fun SpeedLimitWidget() {
 }
 
 /**
- * The start page's speed card: the car's speed large, the limit's sign beside it, from the same
+ * The start page's speed card, on its glass: the car's speed large, the limit's sign beside it, from the same
  * [SpeedSignModel] as the speed widget, so its warnings are the same. A limit that is not live is faded, with
  * the bolt saying so; the speed turns red over a live limit only.
  */
 @Composable
-fun SpeedCardContent(modifier: Modifier = Modifier) {
+fun SpeedMapCard(modifier: Modifier = Modifier) {
     if (LocalInspectionMode.current) {
-        SpeedCardLayout(speedCard(SpeedSignState(SignState(80, live = true), SyncStatus.LIVE, speed = 78)), priorityRoad = false, modifier)
+        SpeedCardOnGlass(speedCard(SpeedSignState(SignState(80, live = true), SyncStatus.LIVE, speed = 78)), priorityRoad = false, modifier)
         return
     }
     val context = LocalContext.current
     val app = remember { context.applicationContext as LauncherApplication }
     val state by app.speedSign.state.collectAsStateWithLifecycle()
     val priorityRoad by app.roadAlerts.priorityRoad.collectAsStateWithLifecycle()
-    SpeedCardLayout(speedCard(state), priorityRoad, modifier)
+    SpeedCardOnGlass(speedCard(state), priorityRoad, modifier)
+}
+
+/** The card on its glass, which turns urgent while the car is over the limit ([speedCardLook]). */
+@Composable
+private fun SpeedCardOnGlass(card: SpeedCard, priorityRoad: Boolean, modifier: Modifier) {
+    val look = speedCardLook(card.over)
+    MapCard(modifier.fillMaxSize(), edge = look.edge, tileEdge = look.edge?.first(), lit = look.lit) {
+        SpeedCardLayout(card, priorityRoad)
+    }
 }
 
 /** The card's sign, as large as the card's height allows. */
@@ -147,7 +156,7 @@ internal fun SpeedCardLayout(card: SpeedCard, priorityRoad: Boolean, modifier: M
                             // The room km/h leaves: the speed shrinks before km/h is cut, as with a note under it.
                             modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = description },
                             style = TextStyle(
-                                color = if (card.over) SignRed else CarSpeedWhite,
+                                color = speedCardLook(card.over).number,
                                 fontWeight = if (card.over) FontWeight.Bold else FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
                             ),
