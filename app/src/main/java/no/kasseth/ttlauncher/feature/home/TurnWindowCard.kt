@@ -221,6 +221,24 @@ private fun DrawScope.drawTurn(shape: TurnShape, accent: Color, style: TurnStyle
     drawPath(Path().apply { moveTo(tip.x, tip.y); lineTo(left.x, left.y); lineTo(right.x, right.y); close() }, accent)
 }
 
+/** Every roundabout's small sign at its size in the window: counterclockwise above, clockwise below. */
+@Preview(widthDp = 8 * 56 + 8, heightDp = 2 * 56 + 8, backgroundColor = 0xFF0F1A26, showBackground = true)
+@Composable
+private fun RoundaboutSignsPreview() {
+    no.kasseth.ttlauncher.ui.theme.LauncherTheme(no.kasseth.ttlauncher.core.model.ThemeId.ELEGANCE) {
+        val accent = MaterialTheme.colorScheme.primary
+        Column(Modifier.padding(4.dp)) {
+            listOf(false, true).forEach { clockwise ->
+                Row {
+                    listOf(-135f, -90f, -45f, 0f, 45f, 90f, 135f, 180f).forEach { exit ->
+                        TurnSign(TurnShape.Roundabout(exit, clockwise), null, accent, Modifier.padding(4.dp).size(48.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Every drawing at once, to look at them side by side. */
 @Preview(widthDp = 1620, heightDp = 2556, backgroundColor = 0xFF0F1A26, showBackground = true)
 @Composable

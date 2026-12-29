@@ -66,8 +66,32 @@ fun direction(angle: Float): Offset {
     return Offset(sin(r).toFloat(), -cos(r).toFloat())
 }
 
-/** The roundabout's ring: above the middle, so the way in has room below it. */
+/** The roundabout's ring in the picture: above the middle, so the way in has room below it. */
 fun roundaboutRing(w: Float, h: Float) = TurnRing(Offset(w / 2, h * 0.42f), min(w * 0.24f, h * 0.2f))
+
+/** Room left round the small ring of the sign and a lane, as a share of the arrow's width. */
+private const val SmallRingRoom = 1.1f
+
+/**
+ * The ring of the small sign and a lane: in the middle of the arrow's box and small enough that the way in
+ * and every exit, up, down or to a side, have a straight part longer than the arrow is wide.
+ */
+private fun smallRing(box: Rect, width: Float) =
+    TurnRing(box.center, max(min(box.width, box.height) / 2 - width * SmallRingRoom, width * 0.5f))
+
+/**
+ * The way the arrow's head points: out of the roundabout along the exit, up for straight on and a merge, down
+ * for a U-turn, else along the turn. Null for a roundabout whose exit Google did not give.
+ */
+fun wayOut(shape: TurnShape): Offset? = when (shape) {
+    is TurnShape.Roundabout -> shape.exit?.let { direction(it) }
+    is TurnShape.Road -> when (shape.kind) {
+        TurnKind.STRAIGHT, TurnKind.MERGE -> Offset(0f, -1f)
+        TurnKind.U_TURN -> Offset(0f, 1f)
+        else -> direction(shape.angle)
+    }
+    else -> null
+}
 
 /** The drawing of [shape] in a box of [w] x [h], or null for a shape drawn as an icon. */
 fun turnDrawing(shape: TurnShape, w: Float, h: Float, style: TurnStyle): TurnDrawing? {
@@ -83,13 +107,14 @@ fun turnDrawing(shape: TurnShape, w: Float, h: Float, style: TurnStyle): TurnDra
     // The arrow's ends stay this far from every edge, so its head and glow are inside.
     val inset = width * (if (glow) EndRoomGlow else EndRoomPlain) + EdgeMargin
     val box = Rect(inset, inset, w - inset, h - inset)
-    val geometry = Geometry(w, h, small, box)
+    val ring = if (style == TurnStyle.PICTURE) roundaboutRing(w, h) else smallRing(box, width)
+    val geometry = Geometry(w, h, small, box, ring, width)
     val arrow = geometry.arrow(shape)
     return TurnDrawing(
         roads = if (style == TurnStyle.PICTURE) geometry.roads(shape) else emptyList(),
-        ring = if (style == TurnStyle.PICTURE && shape is TurnShape.Roundabout) roundaboutRing(w, h) else null,
+        ring = if (style == TurnStyle.PICTURE && shape is TurnShape.Roundabout) ring else null,
         arrow = arrow,
-        head = head(arrow, width),
+        head = head(arrow, width, wayOut(shape)),
         roadWidth = road,
         arrowWidth = width,
         glow = glow,
@@ -106,7 +131,7 @@ private fun reach(from: Offset, d: Offset, box: Rect, most: Float): Float {
     return max(t, 0f)
 }
 
-private class Geometry(val w: Float, val h: Float, small: Float, val box: Rect) {
+private class Geometry(val w: Float, val h: Float, small: Float, val box: Rect, val ring: TurnRing, val width: Float) {
     val cx = w / 2
     val junction = Offset(cx, h * 0.5f)
     val roadFar = small * 0.62f
@@ -122,7 +147,6 @@ private class Geometry(val w: Float, val h: Float, small: Float, val box: Rect) 
     fun roads(shape: TurnShape): List<TurnLine> = when (shape) {
         // The ring, the way in and the exit to take; Google says nothing of the others.
         is TurnShape.Roundabout -> {
-            val ring = roundaboutRing(w, h)
             listOfNotNull(
                 line(Offset(cx, h), ring.centre + Offset(0f, ring.radius)),
                 shape.exit?.takeIf { abs(it) < 180f }?.let { e ->
@@ -177,7 +201,6 @@ private class Geometry(val w: Float, val h: Float, small: Float, val box: Rect) 
 
     fun arrow(shape: TurnShape): TurnLine = when (shape) {
         is TurnShape.Roundabout -> {
-            val ring = roundaboutRing(w, h)
             val exit = shape.exit
             // A whole round is drawn just short of 360, as a path's arc of 360 draws nothing.
             val sweep = if (exit == null) 90f else roundaboutSweep(exit, shape.clockwise).coerceAtMost(359f)
@@ -204,9 +227,13 @@ private class Geometry(val w: Float, val h: Float, small: Float, val box: Rect) 
         else -> TurnLine(start, emptyList())
     }
 
-    /** Up to [at], a soft bend, then out along [angle] as far as there is room. */
-    fun bent(at: Offset, angle: Float): TurnLine {
+    /**
+     * Up to [turnAt], a soft bend, then out along [angle] as far as there is room. A way back down is bent higher
+     * where the box is too short below for a straight part one arrow width long after the bend.
+     */
+    fun bent(turnAt: Offset, angle: Float): TurnLine {
         val d = direction(angle)
+        val at = if (d.y > 0f) Offset(turnAt.x, min(turnAt.y, box.bottom - (bend + width + 1f) * d.y)) else turnAt
         return TurnLine(
             start,
             listOf(
@@ -252,12 +279,15 @@ fun TurnLine.points(step: Float = 1f): List<Offset> {
 
 private fun lerp(a: Offset, b: Offset, t: Float) = a + (b - a) * t
 
-/** The head at the line's end, along its last part: tip, left corner, right corner. */
-private fun head(line: TurnLine, width: Float): List<Offset> {
+/**
+ * The head at the line's end: tip, left corner, right corner. It points the [way] out when that is known, not
+ * along the line's last points, which on a short exit would still be the ring's arc; else along the last part.
+ */
+private fun head(line: TurnLine, width: Float, way: Offset?): List<Offset> {
     val points = line.points(0.5f)
     val end = points.last()
     val back = points.lastOrNull { (end - it).getDistance() >= width * 0.5f } ?: points.first()
-    val d = (end - back).let { v -> val n = v.getDistance(); if (n == 0f) Offset(0f, -1f) else v / n }
+    val d = way ?: (end - back).let { v -> val n = v.getDistance(); if (n == 0f) Offset(0f, -1f) else v / n }
     val normal = Offset(-d.y, d.x)
     return listOf(
         end + d * width * HeadLength,

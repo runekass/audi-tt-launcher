@@ -576,3 +576,5 @@ road (diamond) for these checks.
 | Lanes show at a junction with lane arrows, the right ones in the accent | |
 | Stopped at a red light or in a queue within 150 m of a turn, the window stays open | |
 | Every arrow is whole, head and glow, in the window and the small sign; a turn shows no road that is not there | |
+| At a roundabout the small sign's arrow points out along the exit, also straight on and both ways round | |
+| "Finding the route to …" stands on the same glass as the map's buttons and reads well | |

@@ -155,6 +155,8 @@ One pull request per step, each planned and approved on its own.
   HARDWARE_TESTS 30
   After Rune's review: no made-up roads (a turn shows only the way in and the road to take, a roundabout only
   the ring, the way in and the exit), and the whole arrow, head and glow inside every drawing (tested).
+  After the second review: every arrow's head points the way out, on a straight part at least one arrow
+  width long, the small sign with its own smaller ring (tested); "Finding the route to …" on the buttons' glass.
 - [ ] 4 Later: the junction's real shape from NVDB, only when Google's route surely matches the road;
   otherwise the large arrow stays
 

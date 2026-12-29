@@ -1647,6 +1647,15 @@ Rune's plan B after the map start page (step 3 of the new look), in the glass of
   an arrow out to the side is shortened where the box ends. Tested for every shape Google's manoeuvres give,
   every roundabout exit both ways round and every lane arrow, in the picture with and without the lanes row,
   the small sign and the lanes (`TurnDrawingTest`, which failed before). A lane with a U-turn is drawn as one.
+- **The head points the way out** (Rune's second review of #35): out along a roundabout's exit, straight up
+  for straight on and a merge, straight down for a U-turn, else along the turn; it is not taken from the line's
+  last points, which on the 48 dp sign were still the ring's arc (straight on, counterclockwise, pointed 81°
+  off, up to the left). The small sign and a lane have their own ring, in the middle of the arrow's box and
+  small enough that the way in and every exit have a straight part at least one arrow width long; a way back
+  down (an off-ramp at -135°) bends higher where the box is too short below. Tested for every shape and
+  roundabout exit both ways round, as picture, sign and lane: the head within 5° of the way out, on a straight
+  last part along it (`TurnDrawingTest`, which failed before). A roundabout without a known exit is left out.
+- **"Finding the route to …"** stands on the map buttons' painted glass in Elegance, like them.
 - **The exit number** in a roundabout is Google's `StepInfo.getRoundaboutTurnNumber()`, shown only in a
   roundabout and only when Google gives one above 0.
 - **Lanes** are Google's `StepInfo.getLanes()`, shown only when there are two or more, Google says to take some
