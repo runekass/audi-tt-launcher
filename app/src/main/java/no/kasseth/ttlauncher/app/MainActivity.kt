@@ -23,6 +23,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.ui.fit.FitScreen
 import no.kasseth.ttlauncher.core.model.AppShortcutConfig
 import no.kasseth.ttlauncher.core.model.GOOGLE_MAPS
 import no.kasseth.ttlauncher.feature.maps.GuidanceProblem
@@ -100,19 +101,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             // A home screen has nothing behind it, so Back must not close it.
             BackHandler {}
-            CompositionLocalProvider(LocalAppIcons provides launcher.appCatalog::icon) {
-                LauncherApp(
-                    viewModel = viewModel,
-                    profileViewModel = profileViewModel,
-                    radioViewModel = radioViewModel,
-                    podcastViewModel = podcastViewModel,
-                    homePresses = homePressFlow,
-                    onOpenApp = ::openApp,
-                    onNavigate = ::navigate,
-                    onContinueInMaps = ::continueInMaps,
-                    onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
-                    onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
-                )
+            // At least 1024 x 600 dp on every screen, as the launcher is laid out for the head unit at 160 dpi.
+            FitScreen {
+                CompositionLocalProvider(LocalAppIcons provides launcher.appCatalog::icon) {
+                    LauncherApp(
+                        viewModel = viewModel,
+                        profileViewModel = profileViewModel,
+                        radioViewModel = radioViewModel,
+                        podcastViewModel = podcastViewModel,
+                        homePresses = homePressFlow,
+                        onOpenApp = ::openApp,
+                        onNavigate = ::navigate,
+                        onContinueInMaps = ::continueInMaps,
+                        onOpenSettings = { openSettings(Settings.ACTION_SETTINGS) },
+                        onChooseHomeApp = { openSettings(Settings.ACTION_HOME_SETTINGS) },
+                    )
+                }
             }
         }
     }

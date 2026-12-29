@@ -504,3 +504,15 @@ road (diamond) for these checks.
 | "Looking for phones..." shows on the map page under any alert while the phone is not found yet | |
 | The muted sign shows beside the internet sign on the map page after Mute | |
 | The pages, favourites and profiles are the same after the update as before | |
+
+## 26. The launcher fits the head unit's screen
+
+| Check | Result |
+|---|---|
+| Settings' last line: the real size, dpi, text size, and "Drawn at ... %" with about 1024 x 600 dp | |
+| The dock shows every name, Settings included, at the normal size | |
+| The map page, a widget page, Media, the place search with the keyboard, Settings and the page editor look as on the emulator at 160 dpi | |
+| Google's map labels and logo are readable, and the logo is between the cards | |
+| Text is still readable at arm's length while parked | |
+| Swiping the system bars in does not make the screen jump | |
+

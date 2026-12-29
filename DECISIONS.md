@@ -1485,3 +1485,28 @@ the layout and the positions, in dp on 1024 x 600).
   distance, so a long name is cut with dots there; when the middle cannot be kept, it takes the room between
   them, and under 40 dp it is left out. Seen on the emulator at 160 dpi: name centred at 511, distance ending
   at 726 (the glyph's edge in its 729 box), arrow 754-773.
+
+## 2026-12-28: the launcher draws at least 1024 x 600 dp
+From Rune's plan after #30. The launcher is laid out for the XTRONS at 160 dpi, and a denser screen gave
+fewer dp, so Media, the place search and the map page had to be fitted screen by screen (2026-12-23). Now the
+root of the UI (`FitScreen`, around `LauncherApp`) gives Compose a density that makes the screen at least
+1024 x 600 dp: the system's density times min(1, width / 1024, height / 600) in the system's dp
+(`screenFit`, plain Kotlin with tests). Never larger than the system's, so a screen that already has the
+room is unchanged. Android's text size setting still counts.
+- **The whole screen, not the window,** is measured (`WindowManager.maximumWindowMetrics`, the real display
+  metrics on Android 10), so the density does not change when the system bars are swiped in. With bars
+  showing the page is lower, and `mapPageGeometry` still scales the map page to fit; it is kept as a safety net.
+- **What does not follow:** Google's maps (the live map and `NavigationView`) draw their labels, logo,
+  copyright and buttons at the system's density, so on a denser screen they are larger and the map shows a
+  smaller area at the same zoom. Their padding is given in px from the launcher's density, so the car and
+  the logo stay between the cards. Toasts and Google's terms dialog are drawn by Android at the system's
+  density. The launcher has no other dialogs; its questions are screens. The station wall, the glows, app
+  icons and every touch area are sized in dp through Compose, so they follow.
+- **Settings' last line** shows the real size, the system's dpi and dp, the text size, and the factor and
+  the dp the launcher draws at ("Drawn at 67 %: 1024 x 600 dp").
+- Seen on the emulator at 1024 x 600 at 160, 213 and 240 dpi, and 1280 x 720 at 240 dpi (drawn at 80 %:
+  1067 x 600 dp): Home, a widget page, Media, place search with results above the keyboard, Settings and
+  the page editor. At 160 dpi every screen is the same as before, pixel for pixel, apart from the live map,
+  the clock and the new end of Settings' last line. At 213 and 240 they are the same as at 160 apart from
+  Google's maps. Not yet seen on the XTRONS.
+

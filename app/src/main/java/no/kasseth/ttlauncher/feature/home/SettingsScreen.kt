@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import no.kasseth.ttlauncher.R
+import no.kasseth.ttlauncher.ui.fit.LocalScreenFit
 import no.kasseth.ttlauncher.ui.theme.HomeButton
 import no.kasseth.ttlauncher.ui.theme.TabTitle
 
@@ -95,21 +96,29 @@ fun SettingsScreen(
     }
 }
 
-/** The screen's size and density, for HARDWARE_TESTS.md on a head unit without a shell. */
+/**
+ * The screen's real size, the system's density and text size, and the factor the launcher draws with to get at
+ * least 1024 x 600 dp ([LocalScreenFit]), for HARDWARE_TESTS.md on a head unit without a shell.
+ */
 @Composable
 private fun ScreenInfo() {
     // The launcher's window, which on the head unit is the whole screen less any system bars.
     val size = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
+    val fit = LocalScreenFit.current
+    val system = fit?.systemDensity ?: density.density
     Text(
         stringResource(
             R.string.settings_screen_info,
             size.width,
             size.height,
-            (density.density * 160).roundToInt(),
+            (system * 160).roundToInt(),
+            (size.width / system).roundToInt(),
+            (size.height / system).roundToInt(),
+            (density.fontScale * 100).roundToInt(),
+            ((fit?.factor ?: 1f) * 100).roundToInt(),
             (size.width / density.density).roundToInt(),
             (size.height / density.density).roundToInt(),
-            (density.fontScale * 100).roundToInt(),
         ),
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
