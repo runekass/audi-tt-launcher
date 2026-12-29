@@ -36,7 +36,7 @@ class SkinTest {
     private fun Skin.backgrounds(): List<Color> {
         val screen = screenColors + colors.background
         val tiles = tileColors.flatMap { tile -> screen.map { tile.compositeOver(it) } }
-        return screen + tiles + colors.surface + listOfNotNull(topBar?.color, dock.color)
+        return screen + tiles + colors.surface + listOfNotNull(topBar?.color, topBar?.bottom, dock.color)
     }
 
     @Test
@@ -112,7 +112,9 @@ class SkinTest {
         val skin = EleganceLook.skin()
         assertEquals(Color(0xFF0F1923), skin.colors.background)
         val topBar = skin.topBar!!
-        assertEquals(Color(0xFF0F2030), topBar.color)
+        // Slightly lighter towards the bottom, as in Rune's glass picture.
+        assertEquals(Color(0xFF0E1F2F), topBar.color)
+        assertEquals(Color(0xFF13283C), topBar.bottom)
         assertClose(Color(0xFF6DB8E2), topBar.line)
         assertClose(Color(0xFF5684A5), (skin.tileBorder!!.brush as SolidColor).value)
         val chosen = skin.chosen!!

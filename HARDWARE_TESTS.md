@@ -516,3 +516,17 @@ road (diamond) for these checks.
 | Text is still readable at arm's length while parked | |
 | Swiping the system bars in does not make the screen jump | |
 
+## 27. Frosted glass, alerts and the Messages corner
+
+| Check | Result |
+|---|---|
+| The map cards, the dock and the top bar look like glass, with soft light at the top left and faint streaks; no map text shows through a card | |
+| Text on the cards is as easy to read in sunlight as before | |
+| Road works: the banner in glass, the bar and icon in the theme's colour | |
+| An accident (red) and a speed camera (amber) stand out at least as much as before, with an edge in their colour | |
+| The mute button is a round glass button and is as easy to hit while driving | |
+| The banner is readable over the satellite map and in daylight | |
+| Swiping between the map page and a widget page: the top bar stays the same, with "2 of 3" on the widget pages | |
+| The Messages corner at the top right is dimmed, cannot be tapped, and covers nothing | |
+| In another colour (such as coral) the light and the edges follow it | |
+| The map moves as smoothly as before behind the cards | |

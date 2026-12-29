@@ -69,7 +69,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import no.kasseth.ttlauncher.feature.radio.BarTop
 import no.kasseth.ttlauncher.feature.radio.CardBottom
-import no.kasseth.ttlauncher.feature.radio.CardLeft
+import no.kasseth.ttlauncher.feature.radio.mediaCardSpan
 import no.kasseth.ttlauncher.feature.radio.CardLine
 import no.kasseth.ttlauncher.feature.radio.CardName
 import no.kasseth.ttlauncher.feature.radio.CardRight
@@ -145,7 +145,8 @@ fun PodcastStage(podcast: PodcastHandle, onOpenSeasons: () -> Unit, modifier: Mo
             state.playing?.imageUrl,
             Modifier.offset((LargeLeft * sx).dp, LargeTop.dp).size(side.dp).largeTileLight(colors).clip(shape),
         )
-        MediaCard(Modifier.offset((CardLeft * sx).dp, CardTop.dp).size(((CardRight - CardLeft) * sx).dp, (CardBottom - CardTop).dp)) {
+        val (cardLeft, cardWidth) = mediaCardSpan(sx)
+        MediaCard(Modifier.offset(cardLeft.dp, CardTop.dp).size(cardWidth.dp, (CardBottom - CardTop).dp)) {
             PodcastCard(podcast)
         }
         val listLeft = (CardRight + 20f) * sx

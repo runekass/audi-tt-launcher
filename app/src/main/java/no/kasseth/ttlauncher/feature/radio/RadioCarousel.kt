@@ -281,7 +281,8 @@ fun RadioCarousel(
             longClickLabel = longPressLabel(stations[Math.floorMod(rest, count)]),
             modifier = Modifier.offset((LargeLeft * sx).dp, LargeTop.dp).size((LargeRight - LargeLeft).dp),
         )
-        MediaCard(Modifier.offset((CardLeft * sx).dp, CardTop.dp).size(((CardRight - CardLeft) * sx).dp, (CardBottom - CardTop).dp), card)
+        val (cardLeft, cardWidth) = mediaCardSpan(sx)
+        MediaCard(Modifier.offset(cardLeft.dp, CardTop.dp).size(cardWidth.dp, (CardBottom - CardTop).dp), card)
     }
 }
 

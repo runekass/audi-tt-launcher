@@ -11,6 +11,18 @@ class CarouselCurveTest {
     private val positions = (FirstSlot * 20..LastSlot * 20).map { it / 20f }
 
     @Test
+    fun cardIsJoinedToTheLargeTileOnEveryWidth() {
+        // 1024 x 600, and 1280 x 720 drawn at 1067 x 600 dp, where the card stood 9 dp away.
+        for (sx in listOf(1f, 1066.67f / FrameWidth, 1.3f)) {
+            val (left, width) = mediaCardSpan(sx)
+            val tileRight = LargeLeft * sx + (LargeRight - LargeLeft)
+            assertEquals("at $sx", tileRight, left, 0.01f)
+            assertEquals("at $sx", CardRight * sx, left + width, 0.01f)
+        }
+        assertEquals(332f to 272f, mediaCardSpan(1f))
+    }
+
+    @Test
     fun wallHeightFollowsRunesPoints() {
         assertEquals(186f, wallHeight(0f), 0.01f)
         assertEquals(92f, wallHeight(230f), 0.01f)

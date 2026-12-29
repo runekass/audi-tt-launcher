@@ -54,6 +54,15 @@ const val CardRight = 604f
 const val CardTop = 190f
 const val CardBottom = 352f
 
+/**
+ * The card's left edge and width, in dp, on a stage [sx] times as wide as the frame. The large tile keeps its
+ * size, so the card starts at its right edge to stay joined to it, and ends where the frame's card ends.
+ */
+fun mediaCardSpan(sx: Float): Pair<Float, Float> {
+    val left = LargeLeft * sx + (LargeRight - LargeLeft)
+    return left to (CardRight * sx - left)
+}
+
 /** The tabs' text is centred at this y, and their line at this y. */
 const val TabsMiddle = 67f
 const val TabsLine = 90f

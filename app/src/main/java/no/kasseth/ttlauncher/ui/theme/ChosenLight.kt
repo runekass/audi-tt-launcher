@@ -16,8 +16,9 @@ import androidx.compose.ui.unit.dp
  */
 class DockLight(private val accent: Color) {
     private fun tint(color: Long) = tintOf(Color(color), accent, IceBlue.color)
-    val bandTop = tint(0xFF121C26)
-    val bandBottom = tint(0xFF141824)
+    // The band's glass, from Rune's glass picture; the streaks are drawn over it.
+    val bandTop = tint(0xFF142029)
+    val bandBottom = tint(0xFF171F2A)
     val lineMiddle = tint(0xFF54CDEE)
     val lineSide = tint(0xFF2B4052)
     val chosenTop = tint(0xFF142C3F)

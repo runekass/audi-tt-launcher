@@ -23,10 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -41,7 +37,6 @@ import no.kasseth.ttlauncher.core.model.DestinationConfig
 import no.kasseth.ttlauncher.core.model.Page
 import no.kasseth.ttlauncher.core.model.WidgetType
 import no.kasseth.ttlauncher.feature.alerts.AlertBanner
-import no.kasseth.ttlauncher.feature.alerts.AlertMutedIndicator
 import no.kasseth.ttlauncher.feature.apps.InstalledApp
 import no.kasseth.ttlauncher.feature.maps.LocalMapAllowed
 import no.kasseth.ttlauncher.feature.maps.LocalMapControls
@@ -50,10 +45,6 @@ import no.kasseth.ttlauncher.feature.maps.MapWidget
 import no.kasseth.ttlauncher.feature.radio.LocalRadio
 import no.kasseth.ttlauncher.ui.theme.Tile
 import no.kasseth.ttlauncher.feature.widgets.LauncherWidget
-import no.kasseth.ttlauncher.feature.widgets.formatTime
-import no.kasseth.ttlauncher.ui.theme.HomeButton
-import no.kasseth.ttlauncher.ui.theme.TopButton
-import no.kasseth.ttlauncher.ui.theme.TopButtons
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
 import no.kasseth.ttlauncher.ui.theme.LocalSkin
 
@@ -120,7 +111,7 @@ fun HomeScreen(
                 } else {
                     pages.getOrNull(saved)?.let { page ->
                         Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            StatusBar(profileName, pagerState.pageCount, index, notice, noticeIsError, now, onHome, onProfile)
+                            StatusBar(profileName, pagerState.pageCount, index, notice, noticeIsError, onHome, onProfile)
                             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenMargin)) {
                                 val currentOnEdit by rememberUpdatedState(onEdit)
                                 Box(Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { currentOnEdit?.invoke() }) }) {
@@ -145,7 +136,10 @@ fun HomeScreen(
 /** The map page's key in the pager; the saved pages have their ids. */
 private const val MapPageKey = "map-start-page"
 
-/** Home and the driver's name at the top left, then which page this is, any notice and the time. */
+/**
+ * The widget pages' top bar: the map page's ([PageTopBar]), with which page this is and any notice in the
+ * middle, where the map page has the next turn.
+ */
 @Composable
 private fun StatusBar(
     profileName: String,
@@ -153,47 +147,29 @@ private fun StatusBar(
     current: Int,
     notice: String?,
     noticeIsError: Boolean,
-    now: ZonedDateTime,
     onHome: () -> Unit,
     onProfile: (() -> Unit)?,
 ) {
-    val bar = LocalSkin.current.topBar
-    val look = if (bar != null) {
-        Modifier.background(bar.color).drawBehind {
-            // The thin line along the bottom of the bar.
-            val line = 1.dp.toPx()
-            drawRect(bar.line, topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+    PageTopBar(profileName, onHome, onProfile) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (pageCount > 1) {
+                Text(
+                    stringResource(R.string.page_position, current + 1, pageCount),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            if (notice != null) {
+                Text(
+                    notice,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-    } else {
-        Modifier
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().then(look).padding(horizontal = ScreenMargin),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TopButtons {
-            HomeButton(onHome, more = true)
-            TopButton(R.drawable.ic_person, profileName, onClick = { onProfile?.invoke() }, maxWidth = 260.dp)
-        }
-        if (pageCount > 1) {
-            Text(
-                stringResource(R.string.page_position, current + 1, pageCount),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        Text(
-            notice.orEmpty(),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleLarge,
-            color = if (noticeIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        AlertMutedIndicator()
-        Text(formatTime(now), style = MaterialTheme.typography.titleLarge, maxLines = 1)
     }
 }
 
