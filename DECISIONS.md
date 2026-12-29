@@ -1620,3 +1620,45 @@ the turn window.
   glass, its dark ring and thin edge in Elegance (dark as before in Neutral and Sport). They are painted, not
   blurred: they are part of the map that is recorded for the blur, so they cannot show it blurred behind them.
 - **The accent at 3:1** for icons, bars and edges on the map's glass is approved by Rune.
+
+## 2026-12-29: the turn window
+Rune's plan B after the map start page (step 3 of the new look), in the glass of H.
+- **When.** It opens when Google's distance to the next turn is 150 m or less (`TurnWindowMeters`). The rule
+  has no memory: after a turn Google gives the next one, so the window stays when that is within 150 m too and
+  closes when it is farther. It is gone when guidance stops, while Google finds a new route (the turn may be
+  old), and when Google's last update is over 5 s old (`TurnDataOldMillis`; they come about once a second).
+  It opens and closes without an animation.
+- **Where.** In place of the radio card, from the arrival card's top to the radio card's bottom (x 739-997,
+  y 83-491 on 1024 x 600; `withTurnWindow`, scaled as the rest of the page). The map's buttons stand in a column
+  at its left, and the alerts and the map's padding end before them, so nothing covers an alert. The top bar
+  leaves the turn out while the window shows it.
+- **The drawing** is made from Google's `StepInfo.getManeuver()` (66 values in SDK 8.2.0, read from the SDK
+  itself, `TurnWindow.kt`): turns at 45, 90 and 135 degrees, keep, forks, on and off ramps, merges, U-turns
+  (clockwise is round to the right), roundabouts driven the way Google says with the exit at its angle, and a
+  large icon for a ferry (boat or train) and the destination. Depart and name change are straight on. For
+  UNKNOWN, or a value a later SDK adds, Google's own arrow is shown large. The junction's real shape from NVDB
+  stays step 4.
+- **Only the roads Google's manoeuvre says are there** (Rune's review of #35): Google gives only the way to
+  go. A turn or an on-ramp shows the car's road up to the junction and the road to take, with no road straight
+  on or opposite; a roundabout shows the ring, the way in and the exit to take. Keep, fork, off-ramp and merge
+  show the other road too, as the manoeuvre itself says it is there. Real side roads come with NVDB in step 4.
+- **The whole arrow inside.** The geometry is plain Kotlin (`TurnDrawing.kt`); the card only paints it. The
+  arrow's ends stay the glow's half width (or, without glow, the head's corners) plus 2 px from every edge, and
+  an arrow out to the side is shortened where the box ends. Tested for every shape Google's manoeuvres give,
+  every roundabout exit both ways round and every lane arrow, in the picture with and without the lanes row,
+  the small sign and the lanes (`TurnDrawingTest`, which failed before). A lane with a U-turn is drawn as one.
+- **The head points the way out** (Rune's second review of #35): out along a roundabout's exit, straight up
+  for straight on and a merge, straight down for a U-turn, else along the turn; it is not taken from the line's
+  last points, which on the 48 dp sign were still the ring's arc (straight on, counterclockwise, pointed 81°
+  off, up to the left). The small sign and a lane have their own ring, in the middle of the arrow's box and
+  small enough that the way in and every exit have a straight part at least one arrow width long; a way back
+  down (an off-ramp at -135°) bends higher where the box is too short below. Tested for every shape and
+  roundabout exit both ways round, as picture, sign and lane: the head within 5° of the way out, on a straight
+  last part along it (`TurnDrawingTest`, which failed before). A roundabout without a known exit is left out.
+- **"Finding the route to …"** stands on the map buttons' painted glass in Elegance, like them.
+- **The exit number** in a roundabout is Google's `StepInfo.getRoundaboutTurnNumber()`, shown only in a
+  roundabout and only when Google gives one above 0.
+- **Lanes** are Google's `StepInfo.getLanes()`, shown only when there are two or more, Google says to take some
+  but not all, and every arrow is one the launcher knows.
+- **The bar** is 0 at 150 m and full at the turn. It moves forward over a second to each new distance, so it
+  is up to a second behind the car and never ahead; for a new turn it goes back at once.

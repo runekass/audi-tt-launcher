@@ -593,7 +593,15 @@ private fun GuidanceMap(guidance: Guidance, state: GuidanceState, look: MapLook,
         // Keeps every touch from Google's map, so a tap reaches the widget around it and shows the buttons.
         Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
         if (state is GuidanceState.Routing) {
-            MapNote(stringResource(R.string.navigation_routing, state.name), Modifier.align(Alignment.Center))
+            // On the map buttons' glass, as it stands over the map like them.
+            Text(
+                stringResource(R.string.navigation_routing, state.name),
+                modifier = Modifier.align(Alignment.Center)
+                    .then(mapControlLook(radius = GlassRadius))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
         }
         // On the start page the next turn is in the top bar and the arrival in its own card.
         if (!startPage) {

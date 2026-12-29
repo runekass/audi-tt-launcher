@@ -141,10 +141,22 @@ One pull request per step, each planned and approved on its own.
   limit the speed card has an urgent alert's glass and red edge and the speed in #FF645A (4.5:1, tested); the
   map's round buttons and layer choices on painted glass with a thin edge. See DECISIONS 2026-12-29 and
   HARDWARE_TESTS 29
-- [ ] 3 The turn window: opens 150 m before a turn (one named constant), on the right, x 739-997, y 83-491,
-  in place of the radio card (the arrival card is top left now). The distance, the road name, a progress bar, a large arrow, and the lanes when
-  Google gives them. Data from `NavUpdatesService`. Closes after the turn; stays open if the next turn is also
-  within 150 m. Never covers the speed, the limit or an alert. Gone when guidance stops or its data is old
+- [x] 3 The turn window (built 2026-12-29, pull request feature/turn-window, stacked on feature/real-glass;
+  seen on the emulator, not yet in the car): opens 150 m before a turn (`TurnWindowMeters`) in place of the
+  radio card, x 739-997, y 83-491, in the same glass as the cards. The distance, the arrow and the road at the
+  top, a thin line, a bar of the way to the turn (forward smoothly, never ahead of Google's distance) and a
+  drawing of the turn from Google's Maneuver value: the car's road in grey with light edges, the way to go
+  glowing. Every one of the 66 values but UNKNOWN has a drawing (turns, keep, forks, ramps, merges, U-turns,
+  roundabouts with the exit in the right direction and Google's exit number, a large icon for a ferry and the
+  destination); an unknown one shows Google's own arrow large. Lanes from Google when they say which to take.
+  Closes after the turn, stays while the next turn is near too, gone when guidance stops, while rerouting and
+  when Google's update is over 5 s old. While open the map's buttons stand at its left, the alerts and the
+  map's padding end before them, and the top bar leaves the turn out. See DECISIONS 2026-12-29 and
+  HARDWARE_TESTS 30
+  After Rune's review: no made-up roads (a turn shows only the way in and the road to take, a roundabout only
+  the ring, the way in and the exit), and the whole arrow, head and glow inside every drawing (tested).
+  After the second review: every arrow's head points the way out, on a straight part at least one arrow
+  width long, the small sign with its own smaller ring (tested); "Finding the route to …" on the buttons' glass.
 - [ ] 4 Later: the junction's real shape from NVDB, only when Google's route surely matches the road;
   otherwise the large arrow stays
 

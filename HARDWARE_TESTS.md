@@ -561,3 +561,20 @@ road (diamond) for these checks.
 | The speed card's note stands under the speed, with room under km/h | |
 | Over the limit the speed card has a red edge and the speed reads well in a lighter red, also in sunlight; the sign keeps its red | |
 | The map's round buttons (layers and the others) and the layer choices look like glass with a thin edge, not flat black | |
+
+## 30. The turn window
+
+| Check | Result |
+|---|---|
+| The window opens about 150 m before a turn, in place of the radio card, and closes after it | |
+| Two turns close together: it stays open and shows the second | |
+| The drawing shows the way to go at a glance, also at a roundabout, with the right exit | |
+| The bar fills smoothly and is never ahead of the car | |
+| The distance and road name read well in sunlight | |
+| While it is open the map's buttons stand to its left and no alert is covered | |
+| It is gone at once while Google finds a new route and when the route ends | |
+| Lanes show at a junction with lane arrows, the right ones in the accent | |
+| Stopped at a red light or in a queue within 150 m of a turn, the window stays open | |
+| Every arrow is whole, head and glow, in the window and the small sign; a turn shows no road that is not there | |
+| At a roundabout the small sign's arrow points out along the exit, also straight on and both ways round | |
+| "Finding the route to …" stands on the same glass as the map's buttons and reads well | |
