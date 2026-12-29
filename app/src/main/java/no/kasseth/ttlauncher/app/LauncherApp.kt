@@ -88,6 +88,7 @@ import no.kasseth.ttlauncher.feature.radio.RadioViewModel
 import no.kasseth.ttlauncher.feature.keyboard.WithLauncherKeyboard
 import no.kasseth.ttlauncher.feature.widgets.rememberCurrentTime
 import no.kasseth.ttlauncher.ui.theme.LauncherTheme
+import no.kasseth.ttlauncher.ui.theme.LocalBlurredGlass
 import no.kasseth.ttlauncher.ui.theme.screenBackground
 
 private enum class Destination {
@@ -141,6 +142,7 @@ fun LauncherApp(
     val accents = globalSettings.accents
     LauncherTheme(theme, accents[theme]) {
         WithLauncherKeyboard(globalSettings.ownKeyboard) {
+        CompositionLocalProvider(LocalBlurredGlass provides globalSettings.blurredGlass) {
         Surface(
             modifier = Modifier.fillMaxSize().screenBackground(),
             color = Color.Transparent,
@@ -337,6 +339,8 @@ fun LauncherApp(
                     onTheme = { destination = Destination.THEME }.takeUnless { loadFailed || activeProfile == null },
                     ownKeyboard = globalSettings.ownKeyboard,
                     onOwnKeyboard = profileViewModel::setOwnKeyboard,
+                    blurredGlass = globalSettings.blurredGlass,
+                    onBlurredGlass = profileViewModel::setBlurredGlass,
                     onClose = goHome,
                 )
                 destination == Destination.THEME && activeProfile != null -> {
@@ -660,6 +664,7 @@ fun LauncherApp(
                     onCancel = { destination = Destination.HOME },
                 )
             }
+        }
         }
         }
     }

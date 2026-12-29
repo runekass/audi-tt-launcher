@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import no.kasseth.ttlauncher.ui.theme.DockLight
 import no.kasseth.ttlauncher.ui.theme.chosenGlass
+import no.kasseth.ttlauncher.ui.theme.BarStreaks
 import no.kasseth.ttlauncher.ui.theme.drawStreaks
 import no.kasseth.ttlauncher.ui.theme.glassStreaks
 import androidx.compose.ui.geometry.Rect
@@ -198,7 +199,7 @@ private fun LitDock(buttons: List<MenuButton>, chosen: Int?, height: Dp, buttonW
         Box(
             Modifier.fillMaxWidth().height(height).drawWithCache {
                 val band = Brush.verticalGradient(listOf(light.bandTop, light.bandBottom))
-                val streaks = glassStreaks()
+                val streaks = glassStreaks(BarStreaks)
                 // The line and the light round it fall off along the same curve from the centre.
                 val stops = dockLightStops(centre.value, size.width / density)
                 val line = Brush.horizontalGradient(

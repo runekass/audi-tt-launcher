@@ -230,6 +230,8 @@ class ProfileViewModel(
 
     fun setOwnKeyboard(on: Boolean) = save { settingsRepository.setOwnKeyboard(on) }
 
+    fun setBlurredGlass(on: Boolean) = save { settingsRepository.setBlurredGlass(on) }
+
     fun setInHub(profileId: String, hub: AppHub, packageName: String, shown: Boolean) =
         save { repository.setInHub(profileId, hub, packageName, shown) }
 

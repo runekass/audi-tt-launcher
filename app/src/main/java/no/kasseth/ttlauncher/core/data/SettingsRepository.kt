@@ -33,6 +33,9 @@ interface SettingsRepository {
     /** [key] is one of the theme's colours; each theme remembers its own. */
     suspend fun setAccent(theme: ThemeId, key: String)
     suspend fun setOwnKeyboard(on: Boolean)
+
+    /** Settings' Glass: Blurred (true) or Painted. */
+    suspend fun setBlurredGlass(on: Boolean)
 }
 
 class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : SettingsRepository {
@@ -58,6 +61,7 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
                     ?: defaults.speedWarningDelaySeconds,
                 accents = ThemeId.entries.mapNotNull { theme -> saved[accentKey(theme)]?.let { theme to it } }.toMap(),
                 ownKeyboard = saved[OwnKeyboard] ?: defaults.ownKeyboard,
+                blurredGlass = saved[BlurredGlass] ?: defaults.blurredGlass,
             )
         }
 
@@ -122,6 +126,10 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         store.edit { it[OwnKeyboard] = on }
     }
 
+    override suspend fun setBlurredGlass(on: Boolean) {
+        store.edit { it[BlurredGlass] = on }
+    }
+
     private companion object {
         val Mode = stringPreferencesKey("startup_mode")
         val Timeout = intPreferencesKey("discovery_timeout_seconds")
@@ -134,6 +142,7 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
         val MarginPercent = intPreferencesKey("speed_margin_percent")
         val SpeedDelay = intPreferencesKey("speed_warning_delay_seconds")
         val OwnKeyboard = booleanPreferencesKey("own_keyboard")
+        val BlurredGlass = booleanPreferencesKey("blurred_glass")
 
         val OldMarginLimits = listOf(30, 50, 60, 80, 90, 110)
 

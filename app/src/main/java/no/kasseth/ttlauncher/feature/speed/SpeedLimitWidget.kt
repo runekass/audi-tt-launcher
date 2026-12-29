@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
@@ -117,6 +120,9 @@ fun SpeedCardContent(modifier: Modifier = Modifier) {
 /** The card's sign, as large as the card's height allows. */
 private val CardSign = 96.dp
 
+/** Between km/h and a note under it, such as Unsure which road. */
+private val NoteGap = 8.dp
+
 /** A limit that is not live is this faint, so it is never read as live. */
 private const val HeldAlpha = 0.45f
 
@@ -128,13 +134,18 @@ internal fun SpeedCardLayout(card: SpeedCard, priorityRoad: Boolean, modifier: M
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     val speed = card.speed
                     if (speed != null) {
                         val description = stringResource(R.string.speed_current, speed)
                         BasicText(
                             speed.toString(),
-                            modifier = Modifier.semantics { contentDescription = description },
+                            // The room km/h leaves: the speed shrinks before km/h is cut, as with a note under it.
+                            modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = description },
                             style = TextStyle(
                                 color = if (card.over) SignRed else CarSpeedWhite,
                                 fontWeight = if (card.over) FontWeight.Bold else FontWeight.SemiBold,
@@ -165,15 +176,19 @@ internal fun SpeedCardLayout(card: SpeedCard, priorityRoad: Boolean, modifier: M
                 )
             }
             if (note != null) {
-                Text(
-                    note,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // Under the speed, centred on it, with room under km/h; the sign keeps its own column.
+                Row(Modifier.fillMaxWidth().padding(top = NoteGap)) {
+                    Text(
+                        note,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.width(CardSign - 20.dp))
+                }
             }
         }
         SignStatus(card.sync, card.note?.let { stringResource(it) }, Modifier.align(Alignment.TopStart), box = 34.dp, icon = 20.dp)

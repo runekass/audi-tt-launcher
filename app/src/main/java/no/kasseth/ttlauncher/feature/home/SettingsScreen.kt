@@ -21,6 +21,7 @@ import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.ui.fit.LocalScreenFit
 import no.kasseth.ttlauncher.ui.theme.HomeButton
 import no.kasseth.ttlauncher.ui.theme.TabTitle
+import no.kasseth.ttlauncher.ui.theme.blurPossible
 
 /**
  * The launcher's own settings, and the way to Android's. [onEdit], [onPages], [onProfiles] and [onTheme] are
@@ -39,6 +40,8 @@ fun SettingsScreen(
     onTheme: (() -> Unit)?,
     ownKeyboard: Boolean,
     onOwnKeyboard: (Boolean) -> Unit,
+    blurredGlass: Boolean,
+    onBlurredGlass: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
     BackHandler(onBack = onClose)
@@ -83,6 +86,21 @@ fun SettingsScreen(
                 { onOwnKeyboard(false) },
                 Modifier.weight(1f),
                 chosen = !ownKeyboard,
+            )
+            // In the same row, so the screen's facts at the bottom still fit. Below Android 12 the glass can only be painted.
+            val blurPossible = blurPossible()
+            LauncherButton(
+                stringResource(R.string.settings_glass_blurred),
+                { onBlurredGlass(true) },
+                Modifier.weight(1f),
+                enabled = blurPossible,
+                chosen = blurredGlass && blurPossible,
+            )
+            LauncherButton(
+                stringResource(R.string.settings_glass_painted),
+                { onBlurredGlass(false) },
+                Modifier.weight(1f),
+                chosen = !blurredGlass || !blurPossible,
             )
         }
         LauncherButton(stringResource(R.string.settings_android), onAndroidSettings, Modifier.fillMaxWidth())

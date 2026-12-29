@@ -67,6 +67,7 @@ class ProfileViewModelTest {
         override suspend fun setSpeedWarningDelay(seconds: Int) = settings.update { it.copy(speedWarningDelaySeconds = seconds) }
         override suspend fun setAccent(theme: ThemeId, key: String) = settings.update { it.copy(accents = it.accents + (theme to key)) }
         override suspend fun setOwnKeyboard(on: Boolean) = settings.update { it.copy(ownKeyboard = on) }
+        override suspend fun setBlurredGlass(on: Boolean) = settings.update { it.copy(blurredGlass = on) }
     }
 
     private class FakePhones(override val isAvailable: Boolean = true) : PhoneSource {

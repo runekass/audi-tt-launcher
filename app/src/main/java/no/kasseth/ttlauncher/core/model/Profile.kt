@@ -61,6 +61,11 @@ data class GlobalSettings(
     val accents: Map<ThemeId, String> = emptyMap(),
     /** The launcher's own keyboard in its text fields; false gives Android's. */
     val ownKeyboard: Boolean = true,
+    /**
+     * Elegance's glass over the map: blurred, or painted as on the dock. Blurred needs Android 12; below that,
+     * and wherever the map cannot be recorded, the glass is painted whatever this says.
+     */
+    val blurredGlass: Boolean = true,
 ) {
     /** The margin in km/h for any limit, by [speedMarginMode]. */
     fun speedMarginFor(limit: Int): Int = when (speedMarginMode) {

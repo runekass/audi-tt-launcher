@@ -542,3 +542,20 @@ road (diamond) for these checks.
 | A podcast episode through a dead zone goes on where it stopped | |
 | Stop during a drop: the radio stays silent and does not start again by itself | |
 | A phone call during the radio: it is silent during the call and comes back after it | |
+
+## 29. Real frosted glass
+
+| Check | Result |
+|---|---|
+| Settings shows "Glass: Blurred" chosen (the head unit has Android 14) | |
+| On the map page the cards and alerts show the map behind as soft light that moves with it; no map text can be read through them | |
+| Text on the cards reads well in sunlight, also over the satellite map | |
+| The light in each card's top left corner is clearly visible | |
+| The cards look a little lighter than the dark map round them, as in the picture | |
+| While guiding the cards are still blurred (not painted) | |
+| The map, Google's logo and its copyright line look as before around the cards | |
+| An accident (red) and a speed camera (amber) stand out as well as with the painted glass | |
+| "Glass: Painted" gives the old glass at once; "Glass: Blurred" brings the blur back | |
+| The map moves as smoothly with Blurred as with Painted (the numbers in Settings are not needed: by eye) | |
+| The streaks on the dock and the top bar can be seen | |
+| The speed card's note stands under the speed, with room under km/h | |

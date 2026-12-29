@@ -531,4 +531,6 @@
     <string name="keyboard_period">Full stop</string>
     <string name="settings_keyboard_own">Launcher\'s keyboard</string>
     <string name="settings_keyboard_android">Android\'s keyboard</string>
+    <string name="settings_glass_blurred">Glass: Blurred</string>
+    <string name="settings_glass_painted">Glass: Painted</string>
 </resources>
