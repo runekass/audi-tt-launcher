@@ -153,6 +153,8 @@ One pull request per step, each planned and approved on its own.
   when Google's update is over 5 s old. While open the map's buttons stand at its left, the alerts and the
   map's padding end before them, and the top bar leaves the turn out. See DECISIONS 2026-12-29 and
   HARDWARE_TESTS 30
+  After Rune's review: no made-up roads (a turn shows only the way in and the road to take, a roundabout only
+  the ring, the way in and the exit), and the whole arrow, head and glow inside every drawing (tested).
 - [ ] 4 Later: the junction's real shape from NVDB, only when Google's route surely matches the road;
   otherwise the large arrow stays
 

@@ -574,3 +574,5 @@ road (diamond) for these checks.
 | While it is open the map's buttons stand to its left and no alert is covered | |
 | It is gone at once while Google finds a new route and when the route ends | |
 | Lanes show at a junction with lane arrows, the right ones in the accent | |
+| Stopped at a red light or in a queue within 150 m of a turn, the window stays open | |
+| Every arrow is whole, head and glow, in the window and the small sign; a turn shows no road that is not there | |

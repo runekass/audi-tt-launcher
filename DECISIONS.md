@@ -1638,6 +1638,15 @@ Rune's plan B after the map start page (step 3 of the new look), in the glass of
   large icon for a ferry (boat or train) and the destination. Depart and name change are straight on. For
   UNKNOWN, or a value a later SDK adds, Google's own arrow is shown large. The junction's real shape from NVDB
   stays step 4.
+- **Only the roads Google's manoeuvre says are there** (Rune's review of #35): Google gives only the way to
+  go. A turn or an on-ramp shows the car's road up to the junction and the road to take, with no road straight
+  on or opposite; a roundabout shows the ring, the way in and the exit to take. Keep, fork, off-ramp and merge
+  show the other road too, as the manoeuvre itself says it is there. Real side roads come with NVDB in step 4.
+- **The whole arrow inside.** The geometry is plain Kotlin (`TurnDrawing.kt`); the card only paints it. The
+  arrow's ends stay the glow's half width (or, without glow, the head's corners) plus 2 px from every edge, and
+  an arrow out to the side is shortened where the box ends. Tested for every shape Google's manoeuvres give,
+  every roundabout exit both ways round and every lane arrow, in the picture with and without the lanes row,
+  the small sign and the lanes (`TurnDrawingTest`, which failed before). A lane with a U-turn is drawn as one.
 - **The exit number** in a roundabout is Google's `StepInfo.getRoundaboutTurnNumber()`, shown only in a
   roundabout and only when Google gives one above 0.
 - **Lanes** are Google's `StepInfo.getLanes()`, shown only when there are two or more, Google says to take some

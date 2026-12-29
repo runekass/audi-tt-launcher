@@ -175,4 +175,17 @@ class TurnWindowTest {
         }
         assertNull(mapPageGeometry(1024f, 518f).turnWindow)
     }
+
+    @Test
+    fun `standing still before a turn the window stays open, as Google goes on sending`() {
+        // Measured on the emulator: the SDK's simulator paused 109 m before a turn for 35 s. Google went on
+        // sending, about every 1.3 s instead of every second, all at the same distance (81 m).
+        val start = now
+        for (t in 0L..35_000L step 1_000L) {
+            val lastUpdate = start + (t / 1_300L) * 1_300L
+            val open = turnWindow(true, turn(81, at = lastUpdate), start + t)
+            assertNotNull("after ${t / 1000} s", open)
+            assertEquals(81, open!!.meters)
+        }
+    }
 }

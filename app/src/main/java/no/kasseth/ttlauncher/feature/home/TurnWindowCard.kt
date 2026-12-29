@@ -52,10 +52,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sign
-import kotlin.math.sin
 import no.kasseth.ttlauncher.R
 import no.kasseth.ttlauncher.feature.maps.TurnIcon
 import no.kasseth.ttlauncher.feature.maps.TurnKind
@@ -63,7 +59,12 @@ import no.kasseth.ttlauncher.feature.maps.TurnLane
 import no.kasseth.ttlauncher.feature.maps.TurnShape
 import no.kasseth.ttlauncher.feature.maps.TurnWindowContent
 import no.kasseth.ttlauncher.feature.maps.formatDistance
-import no.kasseth.ttlauncher.feature.maps.roundaboutSweep
+import no.kasseth.ttlauncher.feature.maps.ArrowGlowWidth
+import no.kasseth.ttlauncher.feature.maps.TurnLine
+import no.kasseth.ttlauncher.feature.maps.TurnSegment
+import no.kasseth.ttlauncher.feature.maps.TurnStyle
+import no.kasseth.ttlauncher.feature.maps.roundaboutRing
+import no.kasseth.ttlauncher.feature.maps.turnDrawing
 import no.kasseth.ttlauncher.ui.theme.MapCard
 
 /** Google's updates come about once a second; the bar moves to each over that time, so it never runs ahead. */
@@ -131,7 +132,7 @@ private fun TurnSign(shape: TurnShape, arrow: Bitmap?, accent: Color, modifier: 
     when (shape) {
         is TurnShape.Large -> Icon(painterResource(iconOf(shape.icon)), contentDescription = null, modifier = modifier, tint = accent)
         TurnShape.Google -> arrow?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = modifier) }
-        else -> Canvas(modifier) { drawTurn(shape, accent, roads = false) }
+        else -> Canvas(modifier) { drawTurn(shape, accent, TurnStyle.SIGN) }
     }
 }
 
@@ -149,9 +150,9 @@ private fun TurnPicture(shape: TurnShape, exitNumber: Int?, arrow: Bitmap?, acce
             val measurer = rememberTextMeasurer()
             val number = MaterialTheme.colorScheme.onSurface
             Canvas(modifier.clipToBounds()) {
-                drawTurn(shape, accent, roads = true)
+                drawTurn(shape, accent, TurnStyle.PICTURE)
                 if (shape is TurnShape.Roundabout && exitNumber != null) {
-                    val ring = roundabout(this)
+                    val ring = roundaboutRing(size.width, size.height)
                     val text = measurer.measure(exitNumber.toString(), TextStyle(color = number, fontSize = 26.sp, fontWeight = FontWeight.Bold))
                     drawText(text, topLeft = Offset(ring.centre.x - text.size.width / 2f, ring.centre.y - text.size.height / 2f))
                 }
@@ -168,7 +169,10 @@ private fun Lanes(lanes: List<TurnLane>, accent: Color, modifier: Modifier) {
         lanes.forEach { lane ->
             Canvas(Modifier.size(32.dp)) {
                 val colour = if (lane.recommended) accent else other
-                lane.angles.forEach { angle -> drawArrow(arrowPath(TurnShape.Road(angle, TurnKind.TURN), size.width, size.height), colour, size.width * 0.12f, glow = false) }
+                lane.angles.forEach { angle ->
+                    val kind = if (abs(angle) == 180f) TurnKind.U_TURN else TurnKind.TURN
+                    drawTurn(TurnShape.Road(angle, kind), colour, TurnStyle.LANE)
+                }
             }
         }
     }
@@ -179,184 +183,46 @@ private fun iconOf(icon: TurnIcon) = when (icon) {
     TurnIcon.FERRY, TurnIcon.FERRY_TRAIN -> R.drawable.ic_ferry
 }
 
-/* The drawing. Angles are degrees from straight up, positive to the right, as in TurnShape. */
+/* The drawing: the geometry is TurnDrawing's (plain Kotlin, tested to stay inside); this only paints it. */
 
 private val RoadFill = Color(0xFF3A4553)
 private val RoadEdge = Color(0xFF8E9DAF).copy(alpha = 0.55f)
 
-private fun dir(angle: Float): Offset {
-    val r = Math.toRadians(angle.toDouble())
-    return Offset(sin(r).toFloat(), -cos(r).toFloat())
-}
-
-private class Ring(val centre: Offset)
-
-private fun roundabout(scope: DrawScope): Ring = with(scope) {
-    Ring(Offset(size.width / 2, size.height * 0.42f))
-}
-
-/** The car's road and the others at the junction; the car always comes from the bottom middle. */
-private fun roadPaths(shape: TurnShape, w: Float, h: Float): List<Path> {
-    val cx = w / 2
-    val jy = h * 0.5f
-    val far = min(w, h) * 0.62f
-    fun line(from: Offset, to: Offset) = Path().apply { moveTo(from.x, from.y); lineTo(to.x, to.y) }
-    val junction = Offset(cx, jy)
-    return when (shape) {
-        is TurnShape.Roundabout -> {
-            val c = Offset(cx, h * 0.42f)
-            val r = min(w * 0.24f, h * 0.2f)
-            val exits = (listOf(0f, -90f, 90f) + listOfNotNull(shape.exit)).distinct().filter { abs(it) < 180f }
-            listOf(
-                Path().apply { addOval(Rect(c, r)) },
-                line(Offset(cx, h), Offset(cx, c.y + r)),
-            ) + exits.map { e -> line(c + dir(e) * r, c + dir(e) * (r + far)) }
-        }
-        is TurnShape.Road -> when (shape.kind) {
-            TurnKind.STRAIGHT -> listOf(line(Offset(cx, h), Offset(cx, 0f)))
-            TurnKind.U_TURN -> listOf(uTurnPath(shape.angle, w, h, endY = h))
-            TurnKind.KEEP, TurnKind.FORK -> listOf(
-                line(Offset(cx, h), junction),
-                line(junction, junction + dir(-abs(shape.angle)) * far),
-                line(junction, junction + dir(abs(shape.angle)) * far),
-            )
-            TurnKind.MERGE -> {
-                val side = -sign(shape.angle)
-                val car = if (side == 0f) Offset(cx, h) else Offset(cx + side * w * 0.3f, h)
-                val other = if (side == 0f) Offset(cx - w * 0.3f, h) else Offset(cx, h)
-                listOf(line(other, junction), line(car, junction), line(junction, Offset(cx, 0f)))
-            }
-            TurnKind.OFF_RAMP -> {
-                val ramp = Offset(cx, h * 0.62f)
-                listOf(line(Offset(cx, h), Offset(cx, 0f)), line(ramp, ramp + dir(shape.angle) * far))
-            }
-            TurnKind.TURN, TurnKind.ON_RAMP -> {
-                val roads = mutableListOf(line(Offset(cx, h), junction), line(junction, Offset(cx, 0f)), line(junction, junction + dir(shape.angle) * far))
-                // A crossing: at a right angle the road goes on at the other side too.
-                if (shape.kind == TurnKind.TURN && abs(shape.angle) == 90f) roads += line(junction, junction + dir(-shape.angle) * far)
-                roads
-            }
-        }
-        else -> emptyList()
-    }
-}
-
-/** Up, round and back down beside, to the side [angle] says. */
-private fun uTurnPath(angle: Float, w: Float, h: Float, endY: Float, startY: Float = h): Path {
-    val s = sign(angle).takeIf { it != 0f } ?: -1f
-    val r = w * 0.17f
-    val x0 = w / 2 - s * r
-    val top = h * 0.3f
-    return Path().apply {
-        moveTo(x0, startY)
-        lineTo(x0, top + r)
-        val rect = Rect(Offset(x0 + s * r, top + r), r)
-        arcTo(rect, 180f.takeIf { s > 0 } ?: 0f, if (s > 0) 180f else -180f, false)
-        lineTo(x0 + 2 * s * r, endY)
-    }
-}
-
-/** The way to go, from near the bottom to its end. */
-private fun arrowPath(shape: TurnShape, w: Float, h: Float): Path {
-    val cx = w / 2
-    val jy = h * 0.5f
-    val far = min(w, h) * 0.5f
-    val start = Offset(cx, h * 0.94f)
-    val bend = min(w, h) * 0.12f
-    return Path().apply {
-        moveTo(start.x, start.y)
-        when (shape) {
-            is TurnShape.Roundabout -> {
-                val c = Offset(cx, h * 0.42f)
-                val r = min(w * 0.24f, h * 0.2f)
-                lineTo(cx, c.y + r)
-                val exit = shape.exit
-                // A whole round is drawn just short of 360, as a path's arc of 360 draws nothing.
-                val sweep = if (exit == null) 90f else roundaboutSweep(exit, shape.clockwise).coerceAtMost(359f)
-                arcTo(Rect(c, r), 90f, if (shape.clockwise) sweep else -sweep, false)
-                if (exit != null) {
-                    val out = c + dir(exit) * (r + far * 0.9f)
-                    lineTo(out.x, out.y)
-                }
-            }
-            is TurnShape.Road -> when (shape.kind) {
-                TurnKind.STRAIGHT -> lineTo(cx, h * 0.1f)
-                TurnKind.U_TURN -> addPath(uTurnPath(shape.angle, w, h, endY = h * 0.9f, startY = h * 0.94f))
-                TurnKind.MERGE -> {
-                    val side = -sign(shape.angle)
-                    val from = Offset(cx + side * w * 0.3f * 0.88f, h * 0.94f)
-                    moveTo(from.x, from.y)
-                    lineTo(cx, jy)
-                    lineTo(cx, h * 0.1f)
-                }
-                TurnKind.OFF_RAMP -> {
-                    val ramp = Offset(cx, h * 0.62f)
-                    lineTo(cx, ramp.y + bend)
-                    val into = ramp + dir(shape.angle) * bend
-                    quadraticTo(cx, ramp.y, into.x, into.y)
-                    val end = ramp + dir(shape.angle) * far
-                    lineTo(end.x, end.y)
-                }
-                else -> {
-                    val a = shape.angle
-                    lineTo(cx, jy + bend)
-                    val junction = Offset(cx, jy)
-                    val into = junction + dir(a) * bend
-                    quadraticTo(cx, jy, into.x, into.y)
-                    val end = junction + dir(a) * far
-                    lineTo(end.x, end.y)
-                }
-            }
-            else -> Unit
+private fun TurnLine.path(): Path = Path().apply {
+    moveTo(start.x, start.y)
+    segments.forEach { s ->
+        when (s) {
+            is TurnSegment.Line -> lineTo(s.to.x, s.to.y)
+            is TurnSegment.Curve -> quadraticTo(s.control.x, s.control.y, s.to.x, s.to.y)
+            is TurnSegment.Arc -> arcTo(Rect(s.centre, s.radius), s.startDegrees, s.sweepDegrees, false)
         }
     }
 }
 
-/** A line in the accent with a soft glow and a head at its end. */
-private fun DrawScope.drawArrow(path: Path, colour: Color, width: Float, glow: Boolean = true) {
+/** The roads in grey with light edges, then the way to go glowing over them, with its head. */
+private fun DrawScope.drawTurn(shape: TurnShape, accent: Color, style: TurnStyle) {
+    val drawing = turnDrawing(shape, size.width, size.height, style) ?: return
+    val roads = drawing.roads.map { it.path() } + listOfNotNull(drawing.ring?.let { Path().apply { addOval(Rect(it.centre, it.radius)) } })
+    if (roads.isNotEmpty()) {
+        val edge = Stroke(drawing.roadWidth + 3.dp.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Round)
+        val fill = Stroke(drawing.roadWidth, cap = StrokeCap.Butt, join = StrokeJoin.Round)
+        roads.forEach { drawPath(it, RoadEdge, style = edge) }
+        roads.forEach { drawPath(it, RoadFill, style = fill) }
+    }
+    val path = drawing.arrow.path()
     val round = { w: Float -> Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round) }
-    if (glow) {
-        drawPath(path, colour.copy(alpha = 0.16f), style = round(width * 3.2f))
-        drawPath(path, colour.copy(alpha = 0.32f), style = round(width * 1.9f))
+    val width = drawing.arrowWidth
+    if (drawing.glow) {
+        drawPath(path, accent.copy(alpha = 0.16f), style = round(width * ArrowGlowWidth))
+        drawPath(path, accent.copy(alpha = 0.32f), style = round(width * 1.9f))
     }
-    drawPath(path, colour, style = round(width))
-    // The head: along the last part of the path.
-    val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
-    val length = measure.length
-    if (length <= 0f) return
-    val end = measure.getPosition(length)
-    val back = measure.getPosition((length - width * 1.2f).coerceAtLeast(0f))
-    val d = (end - back).let { v -> val n = v.getDistance(); if (n == 0f) Offset(0f, -1f) else v / n }
-    val normal = Offset(-d.y, d.x)
-    val tip = end + d * width * 1.2f
-    val head = Path().apply {
-        moveTo(tip.x, tip.y)
-        val l = end - d * width * 0.6f + normal * width * 1.25f
-        val r = end - d * width * 0.6f - normal * width * 1.25f
-        lineTo(l.x, l.y)
-        lineTo(r.x, r.y)
-        close()
-    }
-    drawPath(head, colour)
-}
-
-/** The roads in grey with light edges, then the way to go glowing over them. */
-private fun DrawScope.drawTurn(shape: TurnShape, accent: Color, roads: Boolean) {
-    val w = size.width
-    val h = size.height
-    val road = min(w, h) * 0.17f
-    if (roads) {
-        val paths = roadPaths(shape, w, h)
-        val edge = Stroke(road + 3.dp.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Round)
-        val fill = Stroke(road, cap = StrokeCap.Butt, join = StrokeJoin.Round)
-        paths.forEach { drawPath(it, RoadEdge, style = edge) }
-        paths.forEach { drawPath(it, RoadFill, style = fill) }
-    }
-    drawArrow(arrowPath(shape, w, h), accent, if (roads) road * 0.42f else w * 0.13f, glow = roads)
+    drawPath(path, accent, style = round(width))
+    val (tip, left, right) = drawing.head
+    drawPath(Path().apply { moveTo(tip.x, tip.y); lineTo(left.x, left.y); lineTo(right.x, right.y); close() }, accent)
 }
 
 /** Every drawing at once, to look at them side by side. */
-@Preview(widthDp = 1620, heightDp = 2140, backgroundColor = 0xFF0F1A26, showBackground = true)
+@Preview(widthDp = 1620, heightDp = 2556, backgroundColor = 0xFF0F1A26, showBackground = true)
 @Composable
 private fun TurnShapesPreview() {
     val shapes = listOf(
@@ -370,15 +236,23 @@ private fun TurnShapesPreview() {
         TurnShape.Roundabout(0f, false), TurnShape.Roundabout(-90f, false), TurnShape.Roundabout(-180f, false),
         TurnShape.Roundabout(45f, false), TurnShape.Roundabout(-135f, false), TurnShape.Roundabout(null, false),
         TurnShape.Roundabout(-90f, true), TurnShape.Large(TurnIcon.FERRY), TurnShape.Large(TurnIcon.DESTINATION),
+    ).map { it to emptyList<TurnLane>() } + listOf(
+        // The last row with lanes, the ones to take in the accent.
+        TurnShape.Road(90f, TurnKind.TURN) to listOf(TurnLane(listOf(-90f), false), TurnLane(listOf(0f), false), TurnLane(listOf(0f, 90f), true), TurnLane(listOf(90f), true)),
+        TurnShape.Road(-90f, TurnKind.TURN) to listOf(TurnLane(listOf(-180f, -90f), true), TurnLane(listOf(0f), false), TurnLane(listOf(45f), false)),
+        TurnShape.Road(0f, TurnKind.STRAIGHT) to listOf(TurnLane(listOf(-90f, 0f), true), TurnLane(listOf(0f), true), TurnLane(listOf(135f), false)),
+        TurnShape.Road(25f, TurnKind.KEEP) to listOf(TurnLane(listOf(0f), false), TurnLane(listOf(0f), false), TurnLane(listOf(45f), true)),
+        TurnShape.Road(-45f, TurnKind.TURN) to listOf(TurnLane(listOf(-45f), true), TurnLane(listOf(0f), false)),
+        TurnShape.Roundabout(90f, false) to listOf(TurnLane(listOf(0f), false), TurnLane(listOf(90f), true)),
     )
     no.kasseth.ttlauncher.ui.theme.LauncherTheme(no.kasseth.ttlauncher.core.model.ThemeId.ELEGANCE) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             shapes.chunked(6).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { shape ->
+                    row.forEach { (shape, lanes) ->
                         Box(Modifier.size(width = 258.dp, height = 408.dp)) {
                             TurnWindowCard(
-                                TurnWindowContent(80, "Vanvikbakkan", shape, emptyList(), if (shape is TurnShape.Roundabout) 2 else null, 0.45f),
+                                TurnWindowContent(80, "Vanvikbakkan", shape, lanes, if (shape is TurnShape.Roundabout) 2 else null, 0.45f),
                                 arrow = null,
                             )
                         }
