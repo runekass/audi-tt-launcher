@@ -1676,7 +1676,7 @@ up to 45 px, and stood about 70 px from the camera's target, as it took its own 
   trips keep the real fixes.
 - **No guessing for long:** carried on at most 2 s past the last fix, then slowed to a stop over 1 s, so a
   tunnel stops the car 2.5 s' way on. Not carried on without a speed, below 3 m/s (`HeadingFromSpeedMps`), with
-  a heading over 30° unsure, a speed over 3 m/s unsure or a position rougher than 50 m. Standing still (under
+  a heading over 30° unsure, a speed over 5 m/s unsure or a position rougher than 50 m. Standing still (under
   1 m/s) the car stays where it is while the fixes wander up to 10 m. A fix over 100 m away, or after 5 s
   without one, is moved to straight away. The heading is kept while slow, as before (`cameraHeading`), and
   blended the short way round through north.
@@ -1700,3 +1700,12 @@ up to 45 px, and stood about 70 px from the camera's target, as it took its own 
   15 s screen recording with the simulator the screen changed every frame (60 a second, no gap over 19 ms),
   against 52 a second with 15 gaps of up to 168 ms on the start page before this change and 59 a second with
   one gap of 50 ms after it.
+- **Replayed with Rune's two drives of 2026-12-31** (the XTRONS's fixes, 55 min, in a JVM test, not in the repo):
+  a GPS fix every second, with speed, heading and their accuracies; a straight-line guess from one fix lands
+  within 3 m of the next in 99 % of cases. The car never stood still while moving nor jumped, at most 0.49 m a
+  frame. Two things were changed after it. The head unit gives speeds up to 3.9 m/s unsure at 60 km/h, so the
+  limit of 3 m/s stopped the carry for a second now and then; it is 5 m/s now (none over 5 while moving), as a
+  speed 4 m/s off moves the guess at most 4 m before the next fix blends it out. And a fix not carried on
+  while the car was (a poor heading, slowing below 3 m/s) pulled the car back along the road to the fix for a
+  second; now it waits where it is drawn for the next fix, and only the part to the side is blended. Left: after
+  a slow turn (around 3 m/s) the heading kept while slow swings to the real one over a second, as before.

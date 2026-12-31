@@ -19,9 +19,34 @@ class SmoothPositionTest {
     private fun at(east: Double, north: Double) =
         lat0 + north / 111_320.0 to lon0 + east / (111_320.0 * cos(Math.toRadians(lat0)))
 
-    private fun fix(t: Long, east: Double, north: Double, speed: Float?, bearing: Float?, accuracy: Float = 5f, bearingAccuracy: Float? = 5f): DrawFix {
+    private fun fix(
+        t: Long, east: Double, north: Double, speed: Float?, bearing: Float?, accuracy: Float = 5f,
+        bearingAccuracy: Float? = 5f, speedAccuracy: Float = 0.5f,
+    ): DrawFix {
         val (lat, lon) = at(east, north)
-        return DrawFix(t, lat, lon, accuracy, speed, 0.5f, bearing, bearingAccuracy)
+        return DrawFix(t, lat, lon, accuracy, speed, speedAccuracy, bearing, bearingAccuracy)
+    }
+
+    /**
+     * 16 m/s north with a fix every second arriving 100 ms late, the fix at 5 s made by [odd]; the drawn
+     * northward positions of every frame from 1 s to 9 s.
+     */
+    private fun steadyWithOddFix(odd: (Long, Double) -> DrawFix): List<Double> {
+        val s = SmoothPosition()
+        val norths = mutableListOf<Double>()
+        var next = 0L
+        var i = 0
+        while (i * frame <= 9_000) {
+            val now = (i * frame).toLong()
+            while (next * 1000 + 100 <= now) {
+                val t = next * 1000
+                s.update(if (next == 5L) odd(t, 16.0 * next) else fix(t, 0.0, 16.0 * next, 16f, 0f), now)
+                next++
+            }
+            if (now >= 1_000) norths += meters(s.at(now)!!).second
+            i++
+        }
+        return norths
     }
 
     private fun meters(p: DrawnPosition): Pair<Double, Double> = metersBetween(lat0, lon0, p.lat, p.lon)
@@ -186,6 +211,29 @@ class SmoothPositionTest {
             assertEquals("$f", 20.0, meters(s.at(2_000)!!).second, 0.01)
             assertEquals("$f", 20.0, meters(s.at(3_500)!!).second, 0.01)
         }
+    }
+
+    @Test
+    fun `a speed 3 to 5 m per s unsure, as the head unit gives at 60 km per h, is still carried on`() {
+        // Rune's drive on 2026-12-31: up to 3.9 m/s unsure while moving, so the car stuttered each time.
+        val norths = steadyWithOddFix { t, n -> fix(t, 0.0, n, 16f, 0f, speedAccuracy = 3.9f) }
+        val real = 16.0 * frame / 1000
+        norths.zipWithNext { a, b -> assertTrue("step ${b - a}, real $real", b - a in real * 0.9..real * 1.1) }
+    }
+
+    @Test
+    fun `a fix that is not carried on while driving does not pull the car back along its way`() {
+        // A heading too unsure to carry on: the car waits for the next fix, it never slides backwards.
+        val norths = steadyWithOddFix { t, n -> fix(t, 0.0, n, 16f, 0f, bearingAccuracy = 40f) }
+        norths.zipWithNext { a, b -> assertTrue("went back ${a - b} m", b - a >= -0.001) }
+        // And it is on the way again after the next fix.
+        assertEquals(16.0 * 9, norths.last(), 1.5)
+    }
+
+    @Test
+    fun `slowing below 3 m per s, the car is not pulled back to the fix either`() {
+        val norths = steadyWithOddFix { t, n -> fix(t, 0.0, n, 2.5f, 0f) }
+        norths.zipWithNext { a, b -> assertTrue("went back ${a - b} m", b - a >= -0.001) }
     }
 
     @Test

@@ -44,8 +44,8 @@ const val GapMillis = 5_000L
 const val StillMps = 1f
 /** A still car stays where it is drawn while the fixes wander this little. */
 const val StillHoldMeters = 10.0
-/** Speeds less sure than this are not carried on. */
-const val SpeedAccuracyMps = 3f
+/** Speeds less sure than this are not carried on; the head unit gives up to 3.9 m/s at 60 km/h. */
+const val SpeedAccuracyMps = 5f
 /** The sharpest bend carried on, as one over its radius in metres. */
 private const val MaxCurvature = 1.0 / 20.0
 /** The strongest braking and acceleration carried on, m/s². */
@@ -78,6 +78,7 @@ class SmoothPosition {
         val previous = last
         if (previous != null && fix.timeMillis <= previous.timeMillis) return
         val drawn = if (started) at(nowMillis) else null
+        val wasCarried = motion != null
         val moves = carries(fix)
         // Kept while the car is slow or the bearing poor, so the map does not spin.
         val heading = cameraHeading(heldHeading?.toFloat(), fix.bearing, fix.speedMps, fix.bearingAccuracy)?.toDouble()
@@ -108,8 +109,24 @@ class SmoothPosition {
                 clearOffset(nowMillis)
             }
             else -> {
-                offsetEast = east
-                offsetNorth = north
+                var e = east
+                var n = north
+                // Carried on until now, but not from this fix: the car waits where it is drawn along its way
+                // for the next fix rather than sliding back to this one, which is already behind it.
+                val h = drawn.heading
+                if (wasCarried && newMotion == null && h != null) {
+                    val ue = sin(Math.toRadians(h.toDouble()))
+                    val un = cos(Math.toRadians(h.toDouble()))
+                    val ahead = e * ue + n * un
+                    if (ahead > 0) {
+                        anchorLat += ahead * un / MetersPerDegree
+                        anchorLon += ahead * ue / (MetersPerDegree * cos(Math.toRadians(anchorLat)))
+                        e -= ahead * ue
+                        n -= ahead * un
+                    }
+                }
+                offsetEast = e
+                offsetNorth = n
                 offsetHeading = if (drawn.heading != null && predicted.heading != null) {
                     shortestTurn(predicted.heading.toDouble(), drawn.heading.toDouble())
                 } else {

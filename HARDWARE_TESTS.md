@@ -587,6 +587,7 @@ Without a route, on the start page and in the map widget. With a route Google mo
 |---|---|
 | At a steady speed the car and the map glide, with no jump or pause once a second | |
 | Braking to a stop at a light the car stops where the car stops, without going back | |
+| Slowing down to a crawl and through a slow turn the car never slides back along the road | |
 | The arrow stands on the road the car is on, also on the start page's tilted map | |
 | In a bend the arrow turns with the road and does not cut the corner | |
 | Into a tunnel the car goes on about 2 s, then stops and turns grey; out of it, it moves straight to the car | |

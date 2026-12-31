@@ -737,8 +737,8 @@ In this order, each planned and approved on its own (Rune, 2026-12-26).
 ## Fixes from Rune's drive with main (reported 2026-12-31)
 - [x] The car jumped forward on the map instead of gliding, without a route: the map now follows one smooth
   position frame by frame (`SmoothPosition`), and the car is the launcher's own arrow at the camera's target
-  instead of Google's dot. Measured on the emulator; not yet in the car (HARDWARE_TESTS.md, section 31). See
-  DECISIONS 2026-12-31.
+  instead of Google's dot. Measured on the emulator and replayed with the head unit's fixes from Rune's two
+  drives; not yet in the car (HARDWARE_TESTS.md, section 31). See DECISIONS 2026-12-31.
 
 ## Milestones 5-7
 Not started. One check is brought forward from Milestone 7: whether the XTRONS firmware
