@@ -43,6 +43,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.repeatOnLifecycle
+import com.google.maps.android.compose.CameraPositionState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,9 +92,8 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import no.kasseth.ttlauncher.R
 
 /** Above this, or when older than [STALE_AFTER_MILLIS], the position is shown as uncertain. */
@@ -239,6 +247,78 @@ fun MapWidget(page: MapPageGeometry? = null) {
     }
 }
 
+/** The map is moved this often at most: every frame at 60 a second. */
+private const val MapFramesPerSecond = 60
+private const val MapFrameNanos = 1_000_000_000L / MapFramesPerSecond * 8 / 10
+
+private fun Location.toDrawFix() = DrawFix(
+    timeMillis = elapsedRealtimeNanos / 1_000_000,
+    lat = latitude,
+    lon = longitude,
+    accuracyMeters = accuracy.takeIf { hasAccuracy() },
+    speedMps = speed.takeIf { hasSpeed() },
+    speedAccuracyMps = speedAccuracyMetersPerSecond.takeIf { hasSpeedAccuracy() },
+    bearing = bearing.takeIf { hasBearing() },
+    bearingAccuracy = bearingAccuracyDegrees.takeIf { hasBearingAccuracy() },
+)
+
+/** The camera on [p]: heading up and tilted on the start page, north up in the widget. */
+private fun CameraPositionState.follow(p: DrawnPosition, startPage: Boolean) {
+    val zoomFollow = if (startPage) StartZoom else FollowZoom
+    // The first fix: straight to the car, not a long flight from the overview. A move asked for before the map
+    // is ready is kept and made once it is, even offline.
+    val zoom = if (position.zoom < zoomFollow - 1) zoomFollow else position.zoom
+    val target = LatLng(p.lat, p.lon)
+    move(
+        CameraUpdateFactory.newCameraPosition(
+            if (startPage) {
+                CameraPosition.Builder().target(target).zoom(zoom).tilt(StartTilt).bearing(p.heading ?: 0f).build()
+            } else {
+                CameraPosition.fromLatLngZoom(target, zoom)
+            },
+        ),
+    )
+}
+
+/**
+ * The car: an arrow in the theme's accent where the heading is known, a dot where it is not, grey when the
+ * position is old or uncertain. [heading] is on the screen, degrees clockwise from up; [tilt] the map's.
+ */
+@Composable
+private fun CarArrow(heading: Float?, tilt: Float, fresh: Boolean, modifier: Modifier) {
+    val fill = if (fresh) MaterialTheme.colorScheme.primary else CarStale
+    Canvas(
+        modifier.size(40.dp).graphicsLayer {
+            // Lying on the road, as the map is tilted.
+            rotationX = tilt
+            cameraDistance = 12 * density
+        },
+    ) {
+        val r = size.minDimension / 2
+        val c = center
+        drawCircle(fill.copy(alpha = 0.18f), radius = r, center = c)
+        val edge = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round)
+        if (heading == null) {
+            drawCircle(fill, radius = r * 0.42f, center = c)
+            drawCircle(Color.White, radius = r * 0.42f, center = c, style = edge)
+            return@Canvas
+        }
+        val arrow = Path().apply {
+            moveTo(c.x, c.y - r * 0.78f)
+            lineTo(c.x + r * 0.58f, c.y + r * 0.62f)
+            lineTo(c.x, c.y + r * 0.32f)
+            lineTo(c.x - r * 0.58f, c.y + r * 0.62f)
+            close()
+        }
+        rotate(heading, c) {
+            drawPath(arrow, fill)
+            drawPath(arrow, Color.White, style = edge)
+        }
+    }
+}
+
+private val CarStale = Color(0xFF8E9DAF)
+
 /** The kind of map shown, and how to change it. */
 private class MapLook(val layer: MapLayer, val onLayer: (MapLayer) -> Unit)
 
@@ -260,42 +340,39 @@ private fun LiveMap(look: MapLook, page: MapPageGeometry?) {
         }
     }
     val camera = rememberCameraPositionState { position = Overview }
-    // The start page's heading, kept while the car is slow or still so the map does not spin.
-    var heading by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(location?.latitude, location?.longitude) {
+    // The car glides between the GPS's fixes, a second apart; the camera follows it frame by frame and the car's
+    // arrow stands at the camera's target, so the two never part. For drawing only: the speed sign, alerts and
+    // trips keep the real fixes.
+    val smooth = remember { SmoothPosition() }
+    var drawn by remember { mutableStateOf<DrawnPosition?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // One frame loop for all fixes: started over for each, it lost a frame a second.
+    val wake = remember { Channel<Unit>(Channel.CONFLATED) }
+    LaunchedEffect(location) {
         if (location == null) return@LaunchedEffect
-        val here = LatLng(location.latitude, location.longitude)
-        if (startPage) {
-            heading = cameraHeading(
-                heading,
-                location.bearing.takeIf { location.hasBearing() },
-                location.speed.takeIf { location.hasSpeed() },
-                location.bearingAccuracyDegrees.takeIf { location.hasBearingAccuracy() },
-            )
-        }
-        fun at(zoom: Float) = if (startPage) {
-            CameraUpdateFactory.newCameraPosition(
-                CameraPosition.Builder().target(here).zoom(zoom).tilt(StartTilt).bearing(heading ?: 0f).build(),
-            )
-        } else {
-            CameraUpdateFactory.newLatLngZoom(here, zoom)
-        }
-        val follow = if (startPage) StartZoom else FollowZoom
-        if (camera.position.zoom < follow - 1) {
-            // The first fix: straight to the car, not a long flight from the overview. A move asked for
-            // before the map is ready is kept and made once it is, even offline.
-            camera.move(at(follow))
-            return@LaunchedEffect
-        }
-        val update = at(camera.position.zoom)
-        try {
-            camera.animate(update, 800)
-        } catch (e: CancellationException) {
-            // The map stops an animation of its own accord too, such as while it is still starting; that
-            // used to leave it on all of Norway until the car moved. A new position cancels this effect
-            // itself, and then the next one takes over.
-            if (!isActive) throw e
-            camera.move(update)
+        smooth.update(location.toDrawFix(), SystemClock.elapsedRealtime())
+        wake.trySend(Unit)
+    }
+    LaunchedEffect(Unit) {
+        // Only while the map is shown, and only while the car moves on it.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                wake.receive()
+                var last = 0L
+                while (true) {
+                    val frame = withFrameNanos { it }
+                    if (frame - last < MapFrameNanos) continue
+                    last = frame
+                    val now = SystemClock.elapsedRealtime()
+                    val p = smooth.at(now) ?: break
+                    // A fix that changes nothing, as when standing still, moves nothing and draws no frame.
+                    if (p != drawn) {
+                        drawn = p
+                        camera.follow(p, startPage)
+                    }
+                    if (!smooth.moving(now)) break
+                }
+            }
         }
     }
 
@@ -305,7 +382,8 @@ private fun LiveMap(look: MapLook, page: MapPageGeometry?) {
             cameraPositionState = camera,
             contentPadding = page?.padding?.toPaddingValues() ?: PaddingValues(),
             properties = MapProperties(
-                isMyLocationEnabled = permitted,
+                // The car's own arrow below, at the camera's target: Google's dot had a position of its own.
+                isMyLocationEnabled = false,
                 isTrafficEnabled = online,
                 mapType = look.layer.composeType,
             ),
@@ -322,6 +400,19 @@ private fun LiveMap(look: MapLook, page: MapPageGeometry?) {
             ),
             mapColorScheme = ComposeMapColorScheme.DARK,
         )
+        drawn?.let { p ->
+            val fresh = markerFresh(smooth.ageMillis(now), smooth.accuracyMeters)
+            // The camera's target is the middle of the map inside its padding, with or without tilt.
+            Box(Modifier.matchParentSize().padding(page?.padding?.toPaddingValues() ?: PaddingValues())) {
+                CarArrow(
+                    // Heading up on the start page, so the arrow points up; north up in the widget.
+                    heading = p.heading?.let { if (startPage) 0f else it },
+                    tilt = if (startPage) StartTilt else 0f,
+                    fresh = fresh,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
         // Keeps every touch from the map, so taps, long presses and page swipes reach the launcher.
         Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
         val status = when (positionStatus(permitted, location?.accuracy, location?.let { now - it.elapsedRealtimeMillis() })) {
@@ -710,3 +801,4 @@ private fun mapControlLook(radius: Dp): Modifier {
         Modifier.background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(radius))
     }
 }
+

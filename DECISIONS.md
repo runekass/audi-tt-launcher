@@ -1662,3 +1662,41 @@ Rune's plan B after the map start page (step 3 of the new look), in the glass of
   but not all, and every arrow is one the launcher knows.
 - **The bar** is 0 at 150 m and full at the turn. It moves forward over a second to each new distance, so it
   is up to a second behind the car and never ahead; for a new turn it goes back at once.
+
+## 2026-12-31: the car glides on the map
+
+Rune saw the car jump forward on the map instead of gliding (reported 2026-12-31). Measured on
+the emulator with a straight drive at 50 and 80 km/h, one fix a second, before the change: the camera stood
+still in 21 to 31 % of frames, in runs of about 0.2 s every second (`camera.animate(..., 800)` eased to a stop
+before the next fix) and then moved up to 1.5 times too fast; Google's My Location dot jumped once a fix, by
+up to 45 px, and stood about 70 px from the camera's target, as it took its own position.
+- **One smooth position for drawing only** (`SmoothPosition.kt`, plain Kotlin): between fixes the car goes on
+  with the fix's speed, its change of speed and the bend it is in (from the heading before); a new fix is
+  blended in over 1 s (`BlendMillis`, smoothstep), never jumped to. The speed sign, alerts, road matching and
+  trips keep the real fixes.
+- **No guessing for long:** carried on at most 2 s past the last fix, then slowed to a stop over 1 s, so a
+  tunnel stops the car 2.5 s' way on. Not carried on without a speed, below 3 m/s (`HeadingFromSpeedMps`), with
+  a heading over 30° unsure, a speed over 3 m/s unsure or a position rougher than 50 m. Standing still (under
+  1 m/s) the car stays where it is while the fixes wander up to 10 m. A fix over 100 m away, or after 5 s
+  without one, is moved to straight away. The heading is kept while slow, as before (`cameraHeading`), and
+  blended the short way round through north.
+- **The camera follows it frame by frame**, heading and tilt on the start page, north up in the widget; one
+  frame loop for all fixes (started over for each, it lost a frame a second), only while the map is shown
+  (`repeatOnLifecycle(STARTED)`), only while the drawn position changes, and the camera is moved only when it
+  does. Standing still the start page draws 1 frame in 10 s (main: 10); with Settings over it, none.
+- **The car's own arrow**, as Google's dot had a position of its own: 40 dp, in the theme's accent with a white
+  edge and a light halo, lying on the road with the map's tilt, at the middle of the map inside its padding,
+  which is the camera's target with and without tilt. A dot where no heading is known yet. Grey
+  (`markerFresh`) when the last fix is over 4 s old (one missing fix does not grey it) or rougher than 50 m;
+  the map's note says "uncertain" from 10 s as before.
+- **60 updates a second, not 30:** on the emulator, 45 s at 80 km/h each, janky frames were 1.41 % (60/s) and
+  1.25 % (30/s) with Blurred glass and 1.05 % and 1.09 % with Painted; the 99th percentile 48 and 32 ms Blurred,
+  32 and 32 ms Painted. The app draws about 58 frames a second either way while the map moves, so 30 saves
+  nothing and moves the car in steps twice as large. To be measured on the XTRONS.
+- **After the change**, same drive: the camera stands still in 0 to 4 frames of 1 660 and moves the real
+  distance each frame (median 0.22 m at 50 km/h, 0.37 m at 80 km/h); the larger steps are frames the emulator
+  drew late, and right for the time that passed.
+- **With a route** Google's navigation map moves its own marker and camera; not changed. It glides: in a
+  15 s screen recording with the simulator the screen changed every frame (60 a second, no gap over 19 ms),
+  against 52 a second with 15 gaps of up to 168 ms on the start page before this change and 59 a second with
+  one gap of 50 ms after it.
