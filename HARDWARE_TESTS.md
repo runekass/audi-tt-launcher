@@ -578,3 +578,18 @@ road (diamond) for these checks.
 | Every arrow is whole, head and glow, in the window and the small sign; a turn shows no road that is not there | |
 | At a roundabout the small sign's arrow points out along the exit, also straight on and both ways round | |
 | "Finding the route to …" stands on the same glass as the map's buttons and reads well | |
+
+## 31. The car glides on the map
+
+Without a route, on the start page and in the map widget. With a route Google moves the car, as before.
+
+| Check | Result |
+|---|---|
+| At a steady speed the car and the map glide, with no jump or pause once a second | |
+| Braking to a stop at a light the car stops where the car stops, without going back | |
+| Slowing down to a crawl and through a slow turn the car never slides back along the road | |
+| The arrow stands on the road the car is on, also on the start page's tilted map | |
+| In a bend the arrow turns with the road and does not cut the corner | |
+| Into a tunnel the car goes on about 2 s, then stops and turns grey; out of it, it moves straight to the car | |
+| Standing still the arrow stays still and points the way the car stands | |
+| Blurred and Painted glass both stay smooth while the map moves (frame times on the XTRONS) | |
